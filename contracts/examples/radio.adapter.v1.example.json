@@ -1,6 +1,6 @@
 {
   "kind": "command",
-  "adapter_tier": "chatter",
+  "adapter_type": "chatter",
   "mode": "sim-comms",
   "action": "tune",
   "freq_mhz": 118.7,

@@ -34,7 +34,7 @@
     "hdg_deg": {
       "type": "number",
       "minimum": 0.0,
-      "maximum": 360.0,
+      "exclusiveMaximum": 360.0,
       "description": "Proa da aeronave em graus (0 a 360)."
     },
     "ts_utc": {

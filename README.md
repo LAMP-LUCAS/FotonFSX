@@ -1,5 +1,21 @@
 # Plêiades FSX (FotonFSX)
 
+## Setup rápido
+
+```powershell
+# Execute a partir da raiz do repositório
+.\scripts\bootstrap.ps1
+just validate
+```
+
+Pré-requisitos: `just`, `git`, `git lfs`, `.NET 8 SDK x86` e Python.
+
+Confirme o ambiente antes de implementar:
+
+```powershell
+just check-env
+```
+
 > *"Motor de 2006, cérebro de 2026, custo de comunidade."*
 
 Ecossistema modular, open source e gratuito por padrão para modernizar o **Flight Simulator X: Steam Edition (FSX:SE)** mantendo o processo de 32-bit livre de sobrecarga: **o FSX só renderiza; todo o resto roda fora via contratos JSON Schema e WebSocket.**

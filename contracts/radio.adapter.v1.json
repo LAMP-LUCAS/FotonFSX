@@ -4,20 +4,22 @@
   "title": "RadioAdapterV1",
   "description": "Contrato de interface dos adapters do radio-svc (comandos tune/play/pause/mute/status/health e respostas de estado), respeitando os 3 modos operacionais e 5 tiers.",
   "type": "object",
-  "required": ["kind", "adapter_tier", "mode", "ts_utc"],
+  "additionalProperties": false,
+  "required": ["kind", "adapter_type", "mode", "ts_utc"],
   "properties": {
     "kind": {
       "type": "string",
       "enum": ["command", "response"],
       "description": "Discriminador entre requisição ao adapter ('command') e retorno de telemetria/estado ('response')."
     },
-    "adapter_tier": {
+    "adapter_type": {
       "type": "string",
       "enum": [
         "chatter",
         "liveatc",
         "sdr-local",
         "sdr-web",
+        "mumble",
         "mumble-propagation"
       ],
       "description": "Tier do adapter de áudio: T0 chatter, T1 liveatc, T2 sdr-local, T3 sdr-web, T4 mumble-propagation."
@@ -78,7 +80,7 @@
         "additionalProperties": false,
         "properties": {
           "kind": true,
-          "adapter_tier": true,
+          "adapter_type": true,
           "mode": true,
           "ts_utc": true,
           "action": true,
@@ -96,7 +98,7 @@
         "additionalProperties": false,
         "properties": {
           "kind": true,
-          "adapter_tier": true,
+          "adapter_type": true,
           "mode": true,
           "ts_utc": true,
           "ok": true,
