@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/event.envelope.v1.json",
+  "title": "EventEnvelopeV1",
+  "description": "Envelope canônico para todas as mensagens no barramento WebSocket (ws://localhost:9001/sim) e linhas da Blackbox (.jsonl).",
+  "type": "object",
+  "required": ["version", "topic", "source", "seq", "ts_utc", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "const": "1.0",
+      "description": "Versão do envelope de evento."
+    },
+    "topic": {
+      "type": "string",
+      "enum": [
+        "sim.state",
+        "vas.metrics",
+        "radio.state",
+        "radio.degraded",
+        "system.health"
+      ],
+      "description": "Tópico do evento publicado no barramento."
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "sim-bridge",
+        "sim-mock",
+        "synthetic",
+        "live",
+        "radio-svc",
+        "orchestrator"
+      ],
+      "description": "Origem do evento. Em gravações Blackbox (INV06), identifica se o dado é 'live' ou 'synthetic'."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Contador monotônico por sessão para detectar perda ou reordenação."
+    },
+    "ts_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da publicação no barramento."
+    },
+    "payload": {
+      "type": "object",
+      "minProperties": 1,
+      "description": "Objeto de dados específico do tópico (validado pelo schema correspondente ao tópico)."
+    }
+  }
+}

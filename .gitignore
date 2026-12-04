@@ -1,0 +1,39 @@
+# === Plêiades FSX (FotonFSX) ===
+
+# Binários e artefatos de build (.NET / C++ / Python)
+*.exe
+*.dll
+!contracts/examples/**
+bin/
+obj/
+.vs/
+*.pdb
+*.user
+
+# Ambientes e caches Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+
+# Node / Web
+node_modules/
+
+# Gravações Blackbox (exceto seeds versionados)
+recordings/*.jsonl
+!recordings/seed-*.jsonl
+
+# Demos e mídia (usar Git LFS para demos oficiais; ignorar capturas locais)
+demos/*.mp4
+!demos/wave-*.mp4
+
+# Logs, backups e segredos locais
+logs/
+*.log
+*.bak
+.env
+.env.*
+tests/perf/ram_report.json

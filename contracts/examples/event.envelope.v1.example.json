@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "topic": "sim.state",
+  "source": "sim-bridge",
+  "seq": 42,
+  "ts_utc": "2026-12-04T18:15:30.500Z",
+  "payload": {
+    "lat": -16.63201,
+    "lon": -49.22067,
+    "alt_ft": 2450.5,
+    "ias_kts": 105.2,
+    "hdg_deg": 142.0,
+    "ts_utc": "2026-12-04T18:15:30.480Z"
+  }
+}

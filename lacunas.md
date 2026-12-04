@@ -1,0 +1,47 @@
+# Registro de Lacunas — Projeto Plêiades FSX (FotonFSX)
+
+> Fonte de rastreamento do `#PromptArchitect` (G02 / G04 / G14).
+> Nenhuma lacuna marcada como `ABERTA (não bloqueante)` impede o início da Onda 0.
+
+---
+
+## 1. Lacunas de Definição (Resolvidas & Ratificadas)
+
+| ID | Lacuna | Pergunta / Origem | Resposta / Decisão Final | Status |
+|---|---|---|---|---|
+| **L01** | Task runner e empacotamento | Qual tooling unifica Python + .NET + Web? | `just` como runner único + tooling nativo por package | ✅ Resolvida |
+| **L02** | Protocolo de barramento IPC | WebSocket, MQTT ou HTTP? | WebSocket (`ws://localhost:9001/sim`) + JSON Lines (`.jsonl`) para Blackbox | ✅ Resolvida |
+| **L03** | Estrutura da base de conhecimento | Como organizar POHs e checklists no `kb-rag`? | Arquitetura em 3 camadas (Onda 2/3) | ✅ Resolvida |
+| **L04** | Restrição real de hardware | Qual a RAM do host alvo? | Host alvo de **12 GB de RAM** (dev host local medido: ~15,7 GB) | ✅ Resolvida |
+| **L05** | Estratégia de LLM (custo vs RAM) | Local puro ou cloud-first? | Cloud-first (OpenRouter tier gratuito) + fallback local `<= 3B` params | ✅ Resolvida |
+| **L06** | Janela de entrega da Onda 0 | Qual o prazo real da 1ª entrega? | Live em `05/12/2026 19:00` (~28h), com escopo cortado para MVP streamável | ✅ Resolvida |
+| **L07** | Estratégia de rádio e proteção ATC | Como evitar quebrar o ATC simulado? | `sim-comms` como padrão; `T0` chatter prioritário; `T1` condicional | ✅ Resolvida |
+| **PR05** | Modelo exato OpenRouter | Confirmar modelo free no OpenRouter | `nemotron-3.5-super-vl:free` (validar slug exato no painel antes da Onda 3) | ⚠️ Ratificada (validar slug pós-Onda 0) |
+| **PR08** | Sistema operacional do host | Windows 64-bit confirmado? | Windows 64-bit confirmado | ✅ Ratificada |
+| **PR09** | Validador humano | Haverá segundo revisor humano? | Não; o operador/usuário é o único validador humano (`T3`) | ✅ Ratificada |
+| **PR10** | Stack do `sim-bridge` | `.NET 8 x86`, C++ ou Python x86? | `.NET 8 SDK x86` com DLL gerenciada legacy do SDK do FSX | ✅ Ratificada |
+
+---
+
+## 2. Lacunas Surgidas das Correções da Onda 0
+
+| ID | Lacuna | Pergunta / Risco | Resolução / Premissa Adotada | Status |
+|---|---|---|---|---|
+| **X09** | Bootstrap local pendente | `just`, `.NET 8 SDK x86` e `git init` ainda não estão ativos na máquina | Operador executa o bloco `BOOTSTRAP` em paralelo ao Bloco 2 (`contracts/`) | ⚠️ Pré-requisito de execução (`M0.2`) |
+| **X10** | Métrica exata de VAS em .NET 8 x86 | `VirtualMemorySize64` vs `PrivateMemorySize64` para prever OOM de 4 GiB | Padronizar `VirtualMemorySize64` do processo `fsx` (Win32 Virtual Size, teto `4 GiB = 4_294_967_296` bytes); alertas em `3.4 GiB` e `3.6 GiB` | ✅ Resolvida no contrato `vas.metrics.v1` |
+| **X11** | Origem de `services_ram_bytes` na Onda 0 | Como `sim-bridge` (.NET) mede RAM dos serviços sem depender de Python externo em tempo real? | `sim-bridge` mede seu próprio `WorkingSet64` + processo do `companion-hud` (`python` na porta `8080`) via `System.Diagnostics.Process`; `just wave-check` audita o total via `psutil` | ✅ Resolvida (documentar em `sim-bridge.md`) |
+
+---
+
+## 3. Lacunas Abertas (Ondas Futuras — Não Bloqueiam Onda 0)
+
+| ID | Lacuna | Impacto | Quando / Quem resolve | Status |
+|---|---|---|---|---|
+| **X01** | Viabilidade do TileProxy em host de 12 GB | Alto consumo de VAS/RAM durante streaming | Benchmark manual pós-live (Onda 2+) — Operador | 🟡 Aberta |
+| **X02** | Slug exato do modelo no OpenRouter (`nemotron-3.5-super-vl:free`) | Pode exigir ajuste de nome na config | Conferir no painel OpenRouter antes da Onda 3 — Operador | 🟡 Aberta |
+| **X03** | Runtime para `LFM3-omni:2b` (Ollama vs `llama.cpp`) | Consumo de RAM em 12 GB | Benchmark na Onda 3 — `A6` + Operador | 🟡 Aberta |
+| **X04** | Whisper `base` vs `tiny` em 12 GB | Latência e RAM no STT local | Benchmark na Onda 3 — Operador | 🟡 Aberta |
+| **X05** | UI de ingestão do POH Camada C (documentos do usuário) | Usabilidade do `kb-rag` | Onda 4+ — `A6` | 🟡 Aberta |
+| **X06** | Hardware SDR específico (RTL-SDR vs Airspy) | Compatibilidade de `radio-svc` T2 | Se `L07` evoluir para SDR físico — Operador | 🟡 Aberta |
+| **X07** | Portabilidade Linux para serviços auxiliares | FSX exige Windows, mas HUD/IA poderiam rodar em outro host | Assumido Windows-only na Onda 0/1; revisar se houver 2º PC | 🟡 Aberta |
+| **X08** | Política de retenção da Blackbox (`.jsonl`) | Arquivos podem crescer em voos longos | Definir rotação de 30 dias em `docs/` na Onda 1 — `A6` | 🟡 Aberta |

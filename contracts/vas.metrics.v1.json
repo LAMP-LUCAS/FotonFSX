@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/vas.metrics.v1.json",
+  "title": "VasMetricsV1",
+  "description": "Métricas de memória VAS do processo fsx.exe (teto 32-bit de 4 GiB = 4294967296 bytes) e consumo RAM dos serviços Plêiades, publicadas a 1 Hz (tópico 'vas.metrics'). Alerta visual em >= 3.4 GiB (3650722202 bytes); crítico em >= 3.6 GiB (3865470566 bytes).",
+  "type": "object",
+  "required": ["fsx_vas_bytes", "services_ram_bytes", "ts_utc"],
+  "additionalProperties": false,
+  "properties": {
+    "fsx_vas_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967296,
+      "description": "VirtualMemorySize64 (Win32 Virtual Size) do processo fsx.exe em bytes. Em modo mock/replay sem FSX aberto, representa o valor simulado."
+    },
+    "services_ram_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Soma do Working Set (RAM física) dos serviços Plêiades ativos no host em bytes."
+    },
+    "ts_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da medição."
+    },
+    "alert_level": {
+      "type": "string",
+      "enum": ["normal", "warning", "critical"],
+      "description": "Nível calculado opcional: normal (< 3.4 GiB), warning (>= 3.4 GiB), critical (>= 3.6 GiB)."
+    }
+  }
+}

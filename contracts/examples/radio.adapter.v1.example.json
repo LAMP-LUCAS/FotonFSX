@@ -1,0 +1,9 @@
+{
+  "kind": "command",
+  "adapter_tier": "chatter",
+  "mode": "sim-comms",
+  "action": "tune",
+  "freq_mhz": 118.7,
+  "gain_db": -20.0,
+  "ts_utc": "2026-12-04T18:15:32.000Z"
+}

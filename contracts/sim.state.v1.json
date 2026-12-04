@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/sim.state.v1.json",
+  "title": "SimStateV1",
+  "description": "Telemetria primária de voo extraída via SimConnect a 2 Hz (tópico 'sim.state').",
+  "type": "object",
+  "required": ["lat", "lon", "alt_ft", "ias_kts", "hdg_deg", "ts_utc"],
+  "additionalProperties": false,
+  "properties": {
+    "lat": {
+      "type": "number",
+      "minimum": -90.0,
+      "maximum": 90.0,
+      "description": "Latitude da aeronave em graus decimais (WGS84)."
+    },
+    "lon": {
+      "type": "number",
+      "minimum": -180.0,
+      "maximum": 180.0,
+      "description": "Longitude da aeronave em graus decimais (WGS84)."
+    },
+    "alt_ft": {
+      "type": "number",
+      "minimum": -1500.0,
+      "maximum": 100000.0,
+      "description": "Altitude indicada/MSL em pés."
+    },
+    "ias_kts": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1200.0,
+      "description": "Velocidade indicada no ar (Indicated Airspeed) em nós."
+    },
+    "hdg_deg": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 360.0,
+      "description": "Proa da aeronave em graus (0 a 360)."
+    },
+    "ts_utc": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da amostra coletada no simulador (base para cálculo de latência A02)."
+    }
+  }
+}
