@@ -147,13 +147,13 @@ public class SimConnectClientTests
 
         // Assert
         Assert.NotNull(received);
-        Assert.Equal(expected.Lat, received!.Value.Lat);
-        Assert.Equal(expected.Lon, received!.Value.Lon);
-        Assert.Equal(expected.AltFt, received!.Value.AltFt);
-        Assert.Equal(expected.IasKts, received!.Value.IasKts);
-        Assert.Equal(expected.HdgDeg, received!.Value.HdgDeg);
-        Assert.Equal(expected.TsUtc, received.Value.TsUtc);
-        Assert.True(received.Value.TsUtc != default);
+        Assert.Equal(expected.Lat, received!.Lat);
+        Assert.Equal(expected.Lon, received!.Lon);
+        Assert.Equal(expected.AltFt, received!.AltFt);
+        Assert.Equal(expected.IasKts, received!.IasKts);
+        Assert.Equal(expected.HdgDeg, received!.HdgDeg);
+        Assert.Equal(expected.TsUtc, received!.TsUtc);
+        Assert.True(received!.TsUtc != default);
     }
 
     /// <summary>
