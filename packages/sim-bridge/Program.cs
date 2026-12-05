@@ -43,6 +43,8 @@ internal static class Program
         }
 
         using var cts = new CancellationTokenSource();
+        readonly object _fallbackLock = new();
+        bool _fallbackRequested = false;
 
         Console.CancelKeyPress += (_, e) =>
         {
@@ -106,12 +108,21 @@ internal static class Program
             {
                 // Modo live: tenta SimConnectClient nativo (P/Invoke).
                 var native = new SimConnectClient();
+                native.ConnectionLost += OnNativeConnectionLost;
                 native.Connect();
 
                 // Aguarda até 3s para ver se a conexão live foi estabelecida.
                 bool connected = false;
                 for (int i = 0; i < 30; i++)
                 {
+                    lock (_fallbackLock)
+                    {
+                        if (_fallbackRequested)
+                        {
+                            break;
+                        }
+                    }
+
                     if (native.IsConnected)
                     {
                         connected = true;
@@ -120,25 +131,29 @@ internal static class Program
                     await Task.Delay(100, cts.Token).ConfigureAwait(false);
                 }
 
-                if (connected)
+                lock (_fallbackLock)
                 {
-                    simReader = native;
-                    Console.WriteLine("[sim-bridge] Modo live: SimConnect nativo conectado ao FSX.");
-                }
-                else
-                {
-                    // FSX fechado: fallback para MockSimConnectClient (dados sintéticos).
-                    Console.WriteLine("[sim-bridge] AVISO: FSX não disponível via SimConnect nativo. Usando MockSimConnectClient (dados sintéticos).");
-                    var mock = new MockSimConnectClient();
-                    mock.Connect();
-                    simReader = mock;
+                    if (_fallbackRequested)
+                    {
+                        // O callback de perda de conexão já instalou o leitor de fallback.
+                        Console.WriteLine("[sim-bridge] Fallback já ativo (FSX desconectou durante a espera de conexão).");
+                    }
+                    else if (connected)
+                    {
+                        simReader = native;
+                        Console.WriteLine("[sim-bridge] Modo live: SimConnect nativo conectado ao FSX.");
+                    }
+                    else
+                    {
+                        simReader = CreateFallbackReader(native);
+                    }
                 }
             }
 
             // --- S4: Publisher (sim.state a 2 Hz + vas.metrics a 1 Hz) ---
             // Converte o IObservable<SimState> em Func<Task<SimState>> com buffer.
             var buffer = new SimStateBuffer();
-            using var sub = simReader.StateStream.Subscribe(new AnonymousObserver<SimState>(s => buffer.TryWrite(s)));
+            IDisposable? stateSubscription = simReader.StateStream.Subscribe(new AnonymousObserver<SimState>(s => buffer.TryWrite(s)));
 
             Func<Task<Publisher.SimState>> readSimState = async () =>
             {
@@ -152,6 +167,86 @@ internal static class Program
             Console.WriteLine($"[sim-bridge] Iniciado (rate={cfg.RateHz}Hz, ws-port={cfg.WsPort}, record={cfg.Record}, replay={cfg.ReplayPath ?? "(nenhum)"}, mock={cfg.Mock}).");
             Console.WriteLine("[sim-bridge] Pressione Ctrl+C para encerrar.");
 
+            // --- M2: fallback graceful quando o FSX se desconecta (QUIT / hr != 0) ---
+            // Executado no thread de recepção do SimConnect: nunca bloqueia nem lança.
+            // O Publisher continua lendo do buffer; a troca de leitor reabastece o buffer
+            // e o WS 9001 nunca cai.
+            void OnNativeConnectionLost(object? sender, EventArgs e)
+            {
+                _ = Task.Run(() =>
+                {
+                    lock (_fallbackLock)
+                    {
+                        if (_fallbackRequested)
+                        {
+                            return;
+                        }
+                        _fallbackRequested = true;
+                    }
+
+                    try
+                    {
+                        ISimConnectReader fallback = CreateFallbackReader((SimConnectClient)sender!);
+
+                        lock (_fallbackLock)
+                        {
+                            stateSubscription?.Dispose();
+                            simReader = fallback;
+                            stateSubscription = simReader.StateStream.Subscribe(
+                                new AnonymousObserver<SimState>(s => buffer.TryWrite(s)));
+                        }
+
+                        Console.WriteLine("[sim-bridge] Fallback concluído: leitor alternativo alimentando o buffer; publicação WS 9001 ininterrupta.");
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"[sim-bridge] ERRO ao estabelecer fallback sem FSX: {ex.Message}");
+                    }
+                });
+            }
+
+            /// <summary>
+            /// Cria o leitor de fallback (replay de arquivo, se houver; senão mock sintético)
+            /// e libera os recursos nativos do cliente que falhou (SimConnect_Close + timers).
+            /// </summary>
+            ISimConnectReader CreateFallbackReader(SimConnectClient native)
+            {
+                Console.WriteLine("[sim-bridge] FSX não detectado ou desconectado. Alternando para modo seguro/replay.");
+
+                native.Disconnect();
+
+                ISimConnectReader fallback;
+                if (!string.IsNullOrEmpty(cfg.ReplayPath))
+                {
+                    var replay = new ReplaySimConnectClient();
+                    replay.SetReplayPath(cfg.ReplayPath);
+                    replay.Connect();
+                    fallback = replay;
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            await replay.RunReplayAsync(cts.Token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) { }
+                        catch (Exception ex)
+                        {
+                            Console.Error.WriteLine($"[sim-bridge] Erro no replay de fallback: {ex.Message}");
+                        }
+                    }, cts.Token);
+                    Console.WriteLine($"[sim-bridge] Fallback: ReplaySimConnectClient ({cfg.ReplayPath}).");
+                }
+                else
+                {
+                    var mock = new MockSimConnectClient();
+                    mock.Connect();
+                    fallback = mock;
+                    Console.WriteLine("[sim-bridge] Fallback: MockSimConnectClient (dados sintéticos).");
+                }
+
+                return fallback;
+            }
+
             await Task.Delay(Timeout.Infinite, cts.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -160,6 +255,7 @@ internal static class Program
         }
         finally
         {
+            stateSubscription?.Dispose();
             recorder?.Dispose();
             Console.WriteLine("[sim-bridge] Encerrado graciosamente.");
         }
