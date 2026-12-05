@@ -140,7 +140,7 @@ public class SimConnectClientTests
 
         SimState? received = null;
         using var subscription = fake.StateStream.Subscribe(
-            new Observer<SimState>(s => received = s));
+            new FakeSimConnectReader.Observer<SimState>(s => received = s));
 
         // Act
         fake.Push(expected);
@@ -183,7 +183,7 @@ public class SimConnectClientTests
 
         SimState? received = null;
         using var subscription = fake.StateStream.Subscribe(
-            new Observer<SimState>(s => received = s));
+            new FakeSimConnectReader.Observer<SimState>(s => received = s));
 
         var estado = new SimState(-16.63201, -49.22067, 2450.5, 105.2, 142.0, now);
         fake.Push(estado);
