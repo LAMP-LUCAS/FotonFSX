@@ -146,6 +146,19 @@ just stream      # sobe sim-bridge + companion-hud
 
 ---
 
+## Plano C — Backup de demonstração (pré-live)
+
+Como contingência para falha de hardware/internet na live das 19h, é mantida uma gravação de tela de um run perfeito do ciclo completo (Plano C):
+
+- Abrir FSX → Conectar (P/Invoke nativo) → Mover avião (mapa responde em tempo real) → Fechar FSX (fallback gracioso, HUD continua) → Reconectar.
+- O vídeo é gravado localmente pelo operador durante o ensaio geral (OBS ou similar).
+- Se o repo usar Git LFS para `demos/`, o vídeo é commitado em `demos/wave-0-backup-run.mp4` (o `.gitignore` já designora `demos/wave-*.mp4`). Caso o arquivo seja muito grande, fica fora do repo e o caminho local é documentado neste README como "Backup de demonstração disponível localmente".
+- O vídeo é um seguro, não a entrega principal: a entrega principal é a live real.
+
+Roteiro do ensaio: `docs/demo-script.md` (seções Money Shot e Caos Controlado). Estado congelado: tag `wave0-live`.
+
+---
+
 ## Licença
 
 Open source e gratuito por padrão. Consulte `docs/` para decisões arquiteturais (ADR-001 a ADR-005) e `lacunas.md` para rastreamento de pendências.
