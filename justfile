@@ -45,6 +45,9 @@ cleanup:
 stream:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stream.py } else { & python scripts/stream.py }
 
+doctor:
+    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/validate_stream.py --seconds 20 } else { & python scripts/validate_stream.py --seconds 20 }
+
 demo:
     Start-Process powershell -ArgumentList '-NoProfile', '-Command', 'just hud' -WindowStyle Hidden
     Start-Sleep -Seconds 2; dotnet run -c Release -p:DefineConstants= --project packages/sim-bridge/sim-bridge.csproj -- --replay recordings/synthetic-source.jsonl --ws-port 9001 --record
