@@ -1,0 +1,184 @@
+# Agent Architecture — PromptArchitect v2 + Orchestra
+
+SSOT (single source of truth) da infraestrutura de agentes deste repositório.
+Este documento é o **ponteiro de repo**: a fonte executável das skills está no diretório global de skills do OpenCode (`<dir-opencode-skills>/prompt-architect/SKILL.md` e `<dir-opencode-skills>/orchestra/SKILL.md`). Este repo apenas aponta, configura por projeto e valida.
+
+> Consistência cruzada: o schema de `status.json` aqui deve bater com o schema usado hoje em `../foton-orchestra` (quando o hub estiver acessível — ver lacuna L-M3).
+
+---
+
+## 1. Paths resolvidos do OpenCode
+
+Resolvido no build instalado (lacuna **L-M1**). As skills foram de fato descobertas pelo OpenCode após
+serem colocadas no diretório global canônico `~/.config/opencode/skills` — confirmado pelas docs oficiais.
+
+### Locais de descoberta de skills (docs: opencode.ai/docs/skills)
+
+| Escopo | Diretório |
+|---|---|
+| **Global** (canônico) | `~/.config/opencode/skills` |
+| Global compatibilidade | `~/.claude/skills`, `~/.agents/skills` |
+| Projeto | `.opencode/skills` (relativo ao cwd), `.claude/skills`, `.agents/skills` |
+
+> No Windows, `~` = `%USERPROFILE%` = `C:\Users\Lucas`. O ID da skill é derivado do **nome da pasta**
+> (`prompt-architect/SKILL.md` → ID `prompt-architect`; `orchestra/SKILL.md` → ID `orchestra`).
+> A skill só é anunciada ao modelo se tiver `description` no frontmatter.
+
+### Paths resolvidos neste ambiente
+
+| Item | Caminho resolvido | Observação |
+|---|---|---|
+| Diretório global de skills | `C:\Users\Lucas\.config\opencode\skills` | **Verificado**: OpenCode descobre as skills daqui (confirmado nesta sessão após mover de `.opencode\skills`, que **não** é varrido) |
+| Skill prompt-architect v2 | `C:\Users\Lucas\.config\opencode\skills\prompt-architect\SKILL.md` | SSOT de geração de prompts (ID `prompt-architect`) |
+| Skill orchestra | `C:\Users\Lucas\.config\opencode\skills\orchestra\SKILL.md` | SSOT de runtime multi-executor (ID `orchestra`) |
+| CLI OpenCode | `C:\nvm4w\nodejs\opencode.ps1` (wrapper) → `node_modules/@opencode/cli/bin/opencode.exe` | Subcomandos: `run`, `session`, `service` |
+| Camada de repo (este repo) | `.opencode/commands/`, `tools/`, `docs/agent-architecture.md` | Configuração por projeto |
+| Hub (somente leitura para copiar fixtures) | `L:\LABORATORIO\foton-orchestra` | **Não existe neste ambiente** (gap L-M3) |
+
+> Correção registrada: `C:\Users\Lucas\.opencode\skills` **não** é um local de descoberta. Skills criadas
+> ali são invisíveis para o OpenCode. Sempre usar `~/.config/opencode/skills` (global) ou `.opencode/skills`
+> dentro do projeto.
+
+---
+
+## 2. Schema `status.json` (por lane)
+
+Cada lane grava `hub/<lane>/status.json` ao iniciar e ao terminar. O orquestrador agrega em `hub/status.json`.
+
+```json
+{
+  "lane": "lane1",
+  "state": "MILESTONE",
+  "milestone": "M0.2 - contrato de telemetria",
+  "ts": "2026-12-05T06:30:00Z",
+  "note": "aguardando gate de entrada",
+  "pid": 1234
+}
+```
+
+Campos:
+- `lane`: identificador da lane (ex.: `lane1`, `lane2`, `lane3`).
+- `state` ∈ {`MILESTONE`, `DONE`, `FAIL`}. `MILESTONE` = em progresso; `DONE` = concluído com sucesso; `FAIL` = falhou (desencadeia rollback da lane).
+- `milestone`: nome do marco atingido.
+- `ts`: timestamp ISO 8601 da última atualização (evidência temporal, L4).
+- `note`: observação livre com evidência (commit/log/saída de comando).
+- `pid`: PID do processo headless da lane (usado pelo watcher para kill em timeout e teste de não-vacuidade).
+
+---
+
+## 3. Formatos de artefatos do hub
+
+### `STATE.md` — estado externo para resume (L6/G16)
+
+Local: `hub/STATE.md`. Lido ao retomar sessão; nunca estado na memória da conversa.
+
+```markdown
+# Estado da sessão — hub
+
+Última atualização: 2026-12-05T06:30:00Z
+Lanes: lane1=DONE, lane2=MILESTONE, lane3=FAIL
+Próxima ação ao retomar: reexecutar lane3 após rollback
+Artefatos esperados: hub/lane*/status.json, worktrees proj-laneN
+```
+
+### `HANDOFF.md` — entrega de lane
+
+Local: `hub/<lane>/HANDOFF.md`. Escrito pelo comando `handoff`.
+
+```markdown
+# Handoff — lane <laneN>
+
+Gerado em: 2026-12-05T06:30:00Z
+Lane: <laneN>
+Estado: DONE | FAIL | MILESTONE
+Último commit: <hash>
+Artefatos: <lista de arquivos>
+Próxima ação: <o que fazer ao retomar>
+Notas: <evidência / commit / log>
+```
+
+### `ALERTS.md` — alertas do hub
+
+Local: `hub/ALERTS.md`. Criado quando alguma lane entra em `FAIL` ou watcher expira timeout.
+
+```markdown
+# Alertas — hub
+
+Gerado em: 2026-12-05T06:35:00Z
+lane3: FAIL — timeout excedido (pid 1234 morto), rollback acionado
+lane1: DONE — merge liberado
+Ação requerida: revisar logs em hub/lane3/lane.log
+```
+
+---
+
+## 4. Template de matriz de posse
+
+Preencher antes de qualquer sessão multi-executor. Posse deve ser disjunta; diff-intersection entre lanes deve estar vazio antes do merge (L7/G18).
+
+| Lane | Arquivos de posse (exclusivos) | Estado | Modelo principal | Fallback 1 | Fallback 2 | Watcher timeout |
+|---|---|---|---|---|---|---|
+| lane1 | `contracts/telemetria.schema.json`, `packages/sim-bridge/` | MILESTONE | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+| lane2 | `packages/companion-hud/`, `docs/00-prompt-executavel-onda0.md` | MILESTONE | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+| lane3 | `tests/verification/`, `scripts/check-wave.js` | MILESTONE | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+
+Regra de ouro: nenhuma lista de "Arquivos de posse" se sobrepõe entre duas lanes.
+
+---
+
+## 5. Protocolo de merge
+
+1. Todas as lanes reportam `state: DONE` em `hub/<lane>/status.json` (watcher bloqueante com timeout + pid + kill).
+2. Verificar diff-intersection vazio entre as lanes:
+   ```
+   git diff main...lane1 --name-only
+   git diff main...lane2 --name-only
+   # intersecção das duas listas deve estar vazia
+   ```
+3. Verificar posse disjunta na matriz de posse (seção 4).
+4. Executar gates parametrizados (`.opencode/commands/gate.md`) contra cada artefato.
+5. Apenas então fazer o merge das branches das lanes em `main`.
+6. Se alguma lane for `FAIL`: rollback da lane (reverter worktree), não houve merge das outras, registrar motivo.
+
+---
+
+## 6. Tabela de cadeia de modelos (fallback de quota, L8)
+
+Cada lane declara cadeia ordenada. Quando a quota do modelo principal esgota, avança para o próximo e registra a troca em `status.json.note` com timestamp (evidência, L4).
+
+| Lane | Modelo principal | Fallback 1 | Fallback 2 | Condição de troca |
+|---|---|---|---|---|
+| lane1 | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | quota esgotada / erro 429 |
+| lane2 | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | quota esgotada / erro 429 |
+| lane3 | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | quota esgotada / erro 429 |
+
+Cadeia padrão desta sessão (exemplo, do plano): `DeepSeek V4.1 Flash → Big Pickle → Flint 40B`.
+
+---
+
+## 7. Ligaduras com o resto do repo
+
+- `.opencode/commands/wave.md` — invoca skill `prompt-architect` (geração).
+- `.opencode/commands/lane.md` — invoca skill `orchestra` (execução).
+- `.opencode/commands/gate.md` — gates parametrizados.
+- `.opencode/commands/state.md` — lê `STATE.md`.
+- `.opencode/commands/handoff.md` — escreve `HANDOFF.md`.
+- `.opencode/commands/freeze.md` — bloqueia merges, cria tag.
+- `tools/guard_lint.py` — valida prompt gerado (9 seções, PREMISSAS com data+flag, MÓDULOS com entrada/saída/verificador/rollback, regex anti-"parece bom|está ok", matriz de posse se ORQUESTRAÇÃO).
+- `tools/tests/` — 3 prompts plantados (devem falhar) + 2 fixtures de passagem.
+- `PromptArchitect.md` (raiz) — ponteiro de 1 linha para a skill global (D4).
+
+### Restrições do repositório (não tocar)
+
+Não editar: `justfile`, `scripts/**`, `packages/**`, `contracts/**`, `docs/adr/**`, `README.md`.
+Não deletar: `PromptArchitect.md` (vira ponteiro).
+
+---
+
+## 8. Lacunas conhecidas desta entrega
+
+| ID | Lacuna | Status |
+|---|---|---|
+| L-M1 | Diretórios de skill/command no build opencode instalado | Registrado acima (paths resolvidos); fallback documentado |
+| L-M2 | guard_lint sem target no justfile | Invocar via `python tools/guard_lint.py`; target entra numa wave futura |
+| L-M3 | Fixtures reais = prompts do hub (fora do repo) | Hub `L:\LABORATORIO\foton-orchestra` não existe neste ambiente; fixtures criadas em `tools/tests/` como substitutos até o hub estar acessível |
