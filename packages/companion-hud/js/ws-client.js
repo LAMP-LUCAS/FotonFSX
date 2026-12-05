@@ -1,178 +1,125 @@
+/*
+ * ws-client.js — Cliente WebSocket do companion-hud (Onda 0).
+ * Conecta em ws://<host>:9001/sim, parseia envelopes event.envelope.v1,
+ * expõe fluxos de sim.state / vas.metrics e o estado derivado do campo `source`.
+ *
+ * Badge: LIVE (source live/sim-bridge), REPLAY (source synthetic/sim-mock),
+ * DESCONECTADO (readyState != OPEN). Reconexão automática com backoff.
+ */
 (function () {
   'use strict';
 
-  // URL hard-coded do sim-bridge (conforme ADR-005)
-  var WS_URL = 'ws://localhost:9001/sim';
+  var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':9001/sim';
+  var RECONNECT_MIN_MS = 1000;
+  var RECONNECT_MAX_MS = 30000;
 
-  // Backoff automático de reconexão: 2s, 4s, 8s, teto 30s
-  var BACKOFF_STEPS = [2000, 4000, 8000];
-  var BACKOFF_CAP = 30000;
-
-  var ws = null;
+  var socket = null;
+  var reconnectDelay = RECONNECT_MIN_MS;
   var reconnectTimer = null;
-  var reconnectIndex = 0;
-  var intentionalClose = false;
+  var stopped = false;
 
-  // Status da conexão: 'conectado' | 'desconectado'
-  window.connectionStatus = 'desconectado';
+  var state = 'DESCONECTADO'; // LIVE | REPLAY | DESCONECTADO
+  var source = null;
+  var parseErrors = 0;
 
-  // Callbacks preenchidos pelos demais scripts (map.js, vas-panel.js, telemetry.js)
-  window.onSimState = null;
-  window.onVasMetrics = null;
-  window.onStatusChange = null;
+  var stateListeners = [];
+  var vasListeners = [];
+  var statusListeners = [];
 
-  function setStatus(status) {
-    if (window.connectionStatus !== status) {
-      window.connectionStatus = status;
-      if (typeof window.onStatusChange === 'function') {
-        try {
-          window.onStatusChange(status);
-        } catch (err) {
-          console.log('[ws-client] erro no callback onStatusChange:', err);
-        }
-      }
+  function emit(listeners, value) {
+    for (var i = 0; i < listeners.length; i++) {
+      try { listeners[i](value); } catch (e) { console.warn('[ws-client] listener falhou:', e); }
     }
   }
 
-  function clearReconnectTimer() {
-    if (reconnectTimer !== null) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
-    }
+  function setStatus(next, src) {
+    state = next;
+    source = src === undefined ? source : src;
+    emit(statusListeners, { state: state, source: source, parseErrors: parseErrors });
   }
 
-  function nextBackoffDelay() {
-    var delay = BACKOFF_STEPS[reconnectIndex];
-    if (delay === undefined) {
-      delay = BACKOFF_CAP;
-    }
-    // Avança o índice, mas mantém no teto após o último degrau
-    if (reconnectIndex < BACKOFF_STEPS.length - 1) {
-      reconnectIndex += 1;
-    }
-    return delay;
+  function statusFromSource(src) {
+    if (src === 'live' || src === 'sim-bridge') return 'LIVE';
+    if (src === 'synthetic' || src === 'sim-mock') return 'REPLAY';
+    return 'REPLAY'; // qualquer outra origem não-live é tratada como replay
   }
 
-  function resetBackoff() {
-    reconnectIndex = 0;
-  }
-
-  function scheduleReconnect() {
-    clearReconnectTimer();
-    var delay = nextBackoffDelay();
-    console.log('[ws-client] reconectando em ' + (delay / 1000) + 's...');
-    reconnectTimer = setTimeout(connect, delay);
-  }
-
-  function closeSocket() {
-    if (ws) {
-      try {
-        ws.close();
-      } catch (err) {
-        console.log('[ws-client] erro ao fechar WebSocket:', err);
-      }
-      ws = null;
-    }
-  }
-
-  function isValidEnvelope(parsed) {
-    if (parsed === null || typeof parsed !== 'object') {
-      return false;
-    }
-    if (typeof parsed.version !== 'string') {
-      return false;
-    }
-    if (typeof parsed.topic !== 'string') {
-      return false;
-    }
-    if (typeof parsed.ts_utc !== 'string') {
-      return false;
-    }
-    if (parsed.payload === undefined || parsed.payload === null) {
-      return false;
-    }
-    return true;
-  }
-
-  function dispatch(parsed) {
-    if (parsed.topic === 'sim.state') {
-      if (typeof window.onSimState === 'function') {
-        try {
-          window.onSimState(parsed.payload);
-        } catch (err) {
-          console.log('[ws-client] erro no callback onSimState:', err);
-        }
-      }
-    } else if (parsed.topic === 'vas.metrics') {
-      if (typeof window.onVasMetrics === 'function') {
-        try {
-          window.onVasMetrics(parsed.payload);
-        } catch (err) {
-          console.log('[ws-client] erro no callback onVasMetrics:', err);
-        }
-      }
-    }
-  }
-
-  function onMessage(event) {
-    var parsed;
+  function onMessage(ev) {
+    var env;
     try {
-      parsed = JSON.parse(event.data);
-    } catch (err) {
-      // Erro de parse: tratado silenciosamente (apenas log no console)
-      console.log('[ws-client] falha ao parsear mensagem:', err);
+      env = JSON.parse(ev.data);
+    } catch (e) {
+      parseErrors++;
+      console.warn('[ws-client] envelope inválido (parse error #' + parseErrors + '):', ev.data);
+      emit(statusListeners, { state: state, source: source, parseErrors: parseErrors });
       return;
     }
-    if (!isValidEnvelope(parsed)) {
-      console.log('[ws-client] envelope inválido (campos obrigatórios ausentes):', parsed);
+
+    if (!env || typeof env !== 'object' || typeof env.topic !== 'string') {
+      parseErrors++;
+      console.warn('[ws-client] envelope sem topic (parse error #' + parseErrors + ')');
       return;
     }
-    dispatch(parsed);
-  }
 
-  function onOpen() {
-    console.log('[ws-client] conectado ao sim-bridge (' + WS_URL + ')');
-    resetBackoff();
-    intentionalClose = false;
-    setStatus('conectado');
-  }
-
-  function onClose() {
-    console.log('[ws-client] conexão fechada');
-    ws = null;
-    setStatus('desconectado');
-    if (!intentionalClose) {
-      scheduleReconnect();
+    // Badge deriva SOMENTE do campo source do envelope (nunca de heurística).
+    if (typeof env.source === 'string') {
+      setStatus(statusFromSource(env.source), env.source);
     }
-  }
 
-  function onError(err) {
-    console.log('[ws-client] erro no WebSocket:', err);
+    if (env.topic === 'sim.state' && env.payload) {
+      emit(stateListeners, env.payload);
+    } else if (env.topic === 'vas.metrics' && env.payload) {
+      emit(vasListeners, env.payload);
+    }
   }
 
   function connect() {
-    if (ws) {
+    if (stopped) return;
+    setStatus('DESCONECTADO');
+    try {
+      socket = new WebSocket(WS_URL);
+    } catch (e) {
+      scheduleReconnect();
       return;
     }
-    clearReconnectTimer();
-    console.log('[ws-client] conectando em ' + WS_URL + '...');
-    ws = new WebSocket(WS_URL);
-    ws.onopen = onOpen;
-    ws.onmessage = onMessage;
-    ws.onclose = onClose;
-    ws.onerror = onError;
+
+    socket.onopen = function () {
+      reconnectDelay = RECONNECT_MIN_MS;
+      // Estado permanece DESCONECTADO até chegar o primeiro envelope com `source`.
+    };
+
+    socket.onmessage = onMessage;
+
+    socket.onerror = function (e) {
+      console.warn('[ws-client] erro no WebSocket:', e);
+    };
+
+    socket.onclose = function () {
+      setStatus('DESCONECTADO');
+      scheduleReconnect();
+    };
   }
 
-  // API pública exposta via variáveis globais (compatível com script tag simples)
-  window.connect = connect;
-  window.closeWs = function () {
-    intentionalClose = true;
-    clearReconnectTimer();
-    closeSocket();
-    setStatus('desconectado');
-  };
-  window.wsClient = {
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer) return;
+    reconnectTimer = setTimeout(function () {
+      reconnectTimer = null;
+      connect();
+    }, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
+  }
+
+  window.HUD_WS = {
     connect: connect,
-    close: window.closeWs
+    getStatus: function () { return { state: state, source: source, parseErrors: parseErrors }; },
+    onState: function (cb) { stateListeners.push(cb); },
+    onVas: function (cb) { vasListeners.push(cb); },
+    onStatus: function (cb) { statusListeners.push(cb); },
+    stop: function () {
+      stopped = true;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      if (socket) { try { socket.close(); } catch (e) {} }
+      setStatus('DESCONECTADO');
+    }
   };
 })();

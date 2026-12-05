@@ -15,6 +15,7 @@ body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial
 #status { top: 12px; left: 12px; }
 .status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 20px; background: #23252e; color: #ff4d4d; border: 1px solid #3a3f4b; font-weight: 700; font-size: 0.85rem; user-select: none; }
 .status-badge.conectado { color: #2ecc71; border-color: #2ecc71; background: #16251e; }
+.status-badge.replay { color: #f1c40f; border-color: #f1c40f; background: #26230f; }
 .status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
 
 /* Painel de telemetria */
