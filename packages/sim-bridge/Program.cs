@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -48,11 +49,25 @@ internal static class Program
             cts.Cancel();
         };
 
+        BlackboxWriter? recorder = null;
+
         try
         {
             // --- S3: WebSocketServer (porta 9001, exclusiva) ---
             var wsServer = new WebSocketServer(cfg.WsPort);
             wsServer.Start();
+
+            // --- S6: gravador de blackbox (--record) ---
+            if (cfg.Record)
+            {
+                var recordPath = Path.Combine("recordings", "seed-wave0.jsonl");
+                if (File.Exists(recordPath))
+                {
+                    File.Delete(recordPath);
+                }
+                recorder = new BlackboxWriter(recordPath);
+                Console.WriteLine($"[sim-bridge] Gravando blackbox em {recordPath}");
+            }
 
             // --- S2/S5: leitor de estado (SimConnect live ou Mock/replay) ---
             ISimConnectReader simReader;
@@ -88,7 +103,7 @@ internal static class Program
                 using var timeout = new System.Threading.Timer(_ => tcs.TrySetCanceled(), null, 10000, Timeout.Infinite);
                 return await tcs.Task;
             };
-            var publisher = new Publisher(readSimState, wsServer, cfg);
+            var publisher = new Publisher(readSimState, wsServer, cfg, json => { recorder?.Append(json); });
             publisher.Start();
 
             Console.WriteLine($"[sim-bridge] Iniciado (rate={cfg.RateHz}Hz, ws-port={cfg.WsPort}, record={cfg.Record}, replay={cfg.ReplayPath ?? "(nenhum)"}, mock={cfg.Mock}).");
@@ -103,6 +118,7 @@ internal static class Program
         }
         finally
         {
+            recorder?.Dispose();
             Console.WriteLine("[sim-bridge] Encerrado graciosamente.");
         }
 

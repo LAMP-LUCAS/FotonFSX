@@ -13,6 +13,7 @@ public sealed class Publisher : IDisposable
     private readonly Func<Task<SimState>> _readSimState;
     private readonly WebSocketServer _wsServer;
     private readonly Config _cfg;
+    private readonly Action<string>? _onPublished;
     private readonly CancellationTokenSource _cts = new();
     private Task? _loopTask;
     private Task? _vasLoopTask;
@@ -30,11 +31,12 @@ public sealed class Publisher : IDisposable
         [property: JsonPropertyName("hdg_deg")] double HdgDeg,
         [property: JsonPropertyName("ts_utc")] DateTime TsUtc);
 
-    public Publisher(Func<Task<SimState>> readSimState, WebSocketServer wsServer, Config cfg)
+    public Publisher(Func<Task<SimState>> readSimState, WebSocketServer wsServer, Config cfg, Action<string>? onPublished = null)
     {
         _readSimState = readSimState ?? throw new ArgumentNullException(nameof(readSimState));
         _wsServer = wsServer ?? throw new ArgumentNullException(nameof(wsServer));
         _cfg = cfg ?? throw new ArgumentNullException(nameof(cfg));
+        _onPublished = onPublished;
     }
 
     public void Start()
@@ -83,6 +85,7 @@ public sealed class Publisher : IDisposable
                     var simState = await _readSimState().ConfigureAwait(false);
                     var json = EnvelopeBuilder.BuildEnvelope("sim.state", "sim-bridge", simState);
                     _wsServer.Broadcast(json);
+                    _onPublished?.Invoke(json);
                     Console.WriteLine($"sim.state published seq={EnvelopeBuilder.LastSeq}");
                 }
                 catch (OperationCanceledException) { break; }
@@ -111,6 +114,7 @@ public sealed class Publisher : IDisposable
                     var collect = VasCollector.Collect();
                     var json = EnvelopeBuilder.BuildEnvelope("vas.metrics", "sim-bridge", collect);
                     _wsServer.Broadcast(json);
+                    _onPublished?.Invoke(json);
                     Console.WriteLine($"vas.metrics published seq={EnvelopeBuilder.LastSeq}");
                 }
                 catch (OperationCanceledException) { break; }
