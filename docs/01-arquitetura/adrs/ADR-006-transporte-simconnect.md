@@ -1,9 +1,10 @@
 # ADR-006: Transporte SimConnect — P/Invoke nativo sobre o wrapper CLR2 managed
 
-- **Status:** Rascunho (proposta para a S2)
+- **Status:** Aceita (validado na S0 — evidencia em commit a1dd41d)
 - **Data:** 2026-12-05
 - **Sessão:** S0 — Spike de Realidade SimConnect (Onda 0, timebox 45 min)
 - **Última execução S0:** 2026-12-05T14:03:43Z (avião em movimento — Verificador B confirmado)
+- **Commit de validação:** a1dd41d — `docs(adr-006): controlar negativo concluído (FSX fechado → hr=0x80004005); S0 completa`
 
 ## Contexto
 
