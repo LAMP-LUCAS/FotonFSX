@@ -3,6 +3,7 @@
 - **Status:** Rascunho (proposta para a S2)
 - **Data:** 2026-12-05
 - **Sessão:** S0 — Spike de Realidade SimConnect (Onda 0, timebox 45 min)
+- **Última execução S0:** 2026-12-05T14:03:43Z (avião em movimento — Verificador B confirmado)
 
 ## Contexto
 
@@ -14,7 +15,7 @@ INV-001: o transporte SimConnect entre .NET 8 e o FSX:SE não funciona. A hipót
 
 Projeto: `experiments/spike-s0/probe2-native/` (net8.0, win-x86, PlatformTarget x86). Nenhuma referência ao wrapper managed. P/Invoke direto contra a DLL nativa do FSX SDK registrada no WinSxS.
 
-**Evidência — `experiments/spike-s0/probe2-native/run.log`:**
+**Evidência — `experiments/spike-s0/probe2-native/run.log` (execução S0 de hoje, 2026-12-05T14:03:43Z):**
 
 ```
 [probe2] DLL nativa origem: C:\Windows\WinSxS\Fusion\x86_microsoft.flightsimulator.simconnect_67c7c14424d61b5b_none_7a98ffdea9fe1e16\10.0\10.0.61259.0\SimConnect.dll
@@ -25,8 +26,10 @@ Projeto: `experiments/spike-s0/probe2-native/` (net8.0, win-x86, PlatformTarget 
 [probe2] AddToDataDefinition 'AIRSPEED INDICATED' [knots] hr=0x00000000 (0)
 [probe2] AddToDataDefinition 'PLANE HEADING DEGREES TRUE' [degrees] hr=0x00000000 (0)
 [probe2] RequestDataOnSimObject hr=0x00000000 (0)
-2026-12-05T09:47:23.3136258Z lat=-16,358256 lon=-48,921156 alt=3645,7 ias=0,0 hdg=53,1 finite=True
+2026-12-05T14:03:43.4094889Z lat=-16,359829 lon=-49,066299 alt=6595,7 ias=72,7 hdg=271,6 finite=True
+2026-12-05T14:03:44.4189109Z lat=-16,359775 lon=-49,066712 alt=6600,8 ias=72,7 hdg=271,4 finite=True
 ...
+2026-12-05T14:04:12.4381764Z lat=-16,358913 lon=-49,077633 alt=6764,3 ias=74,2 hdg=261,6 finite=True
 [probe2] amostras coletadas: 30
 [probe2] SimConnect_Close hr=0x00000000 (0)
 ```
@@ -35,7 +38,7 @@ Projeto: `experiments/spike-s0/probe2-native/` (net8.0, win-x86, PlatformTarget 
 - 5 `AddToDataDefinition` → todas `hr=0`
 - `RequestDataOnSimObject` → `hr=0`
 - 30 amostras de `SIMCONNECT_RECV_ID_SIMOBJECT_DATA` (dwID=8), 5 doubles finitos cada
-- Coordenadas reais do FSX: lat=-16.358256, lon=-48.921156, alt=3645.7 ft, ias=0.0 kt, hdg=53.1°
+- **Coordenadas acompanhando o movimento do avião (Verificador B):** lat -16,359829→-16,358913, lon -49,066299→-49,077633, alt 6595,7→6764,3 ft, ias 72,7→74,2 kn, hdg 271,6→261,6°
 
 ### Caminho C — Wrapper managed CLR2 corrigido
 
@@ -79,5 +82,5 @@ Não era "DLL errada". Era:
 ## Próximos passos (S2)
 
 - Implementar o transporte P/Invoke nativo no `sim-bridge` (ou substituto) seguindo as assinaturas de `SimConnect.h`.
-- Validar com o Verificador B: mover o avião no FSX e confirmar que lat/lon acompanham.
-- Executar controle negativo: FSX fechado → `SimConnect_Open` deve retornar `hr != 0`.
+- Validar com o Verificador B: mover o avião no FSX e confirmar que lat/lon acompanham. **(FEITO na S0 de hoje — run.log captura 30 amostras com movimento confirmado).**
+- **Controle negativo (pendente):** FSX fechado → `SimConnect_Open` deve retornar `hr != 0`. Aguardando usuário fechar o FSX para executar `dotnet run` do probe2-native e capturar o hr de falha.
