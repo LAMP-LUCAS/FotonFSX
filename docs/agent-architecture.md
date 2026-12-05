@@ -181,4 +181,28 @@ Não deletar: `PromptArchitect.md` (vira ponteiro).
 |---|---|---|
 | L-M1 | Diretórios de skill/command no build opencode instalado | Registrado acima (paths resolvidos); fallback documentado |
 | L-M2 | guard_lint sem target no justfile | Invocar via `python tools/guard_lint.py`; target entra numa wave futura |
-| L-M3 | Fixtures reais = prompts do hub (fora do repo) | Hub `L:\LABORATORIO\foton-orchestra` não existe neste ambiente; fixtures criadas em `tools/tests/` como substitutos até o hub estar acessível |
+| L-M3 | Fixtures reais = prompts do hub (fora do repo) | Hub `L:\LABORATORIO\foton-orchestra` existe agora; prompts de lane VERDE no guard_lint |
+| L-M5 | env/ untracked no repo | Pendente — Lane2 resolve via .gitignore |
+| L-M6 | Resolução de ambiente não persistida | FECHADO — ver seção 9 |
+| L-M7 | opencode run aninhado pode ser bloqueado | E2 verde — headless disponível; serial como fallback se necessário |
+| L-M8 | Quota free em janela de 5 h | Cadeia de modelos + espera documentada em STATE.md |
+
+## 9. Resolução de ambiente (M-ENV) — persistido
+
+Última atualização: 2026-12-05T10:00:00Z
+Todos os 3 probes E1/E2/E3 resolvidos com prova (saídas literais abaixo).
+
+### E1 — dotnet (.NET 8 SDK x86)
+- `Get-Command dotnet` → `dotnet.exe 10.0.1526` em `C:\Program Files\dotnet\dotnet.exe` (exit 0)
+- `C:\Program Files (x86)\dotnet\dotnet.exe --list-sdks` → `8.0.428 [C:\Program Files (x86)\dotnet\sdk]` (exit 0)
+- Build .NET disponível para `packages/sim-bridge`.
+
+### E2 — headless opencode run
+- `opencode run --help` → OK, subcomandos `run`, `--session`, `--worktree`, `--model` disponíveis (exit 0)
+- Processo headless viável para spawn das lanes.
+
+### E3 — push origin main
+- `git push --dry-run origin main` → `effdf2f..7a4a9c9 main -> main` (exit 0)
+- Credenciais de push configuradas no credential manager da máquina.
+
+Status: AMBIENTE RESOLVIDO. Nenhuma parada necessária.
