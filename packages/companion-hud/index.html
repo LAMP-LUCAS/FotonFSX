@@ -55,5 +55,17 @@
   <script src="js/vas-panel.js"></script>
   <script src="js/telemetry.js"></script>
   <script src="js/main.js"></script>
+
+  <!-- Kneeboard (FATIA 1): contêiner + bootstrap do registry de painéis.
+       css/kneeboard.css é carregado pelo registry.js; nenhum módulo HUD
+       existente é alterado por este bloco. -->
+  <div id="kneeboard" class="kneeboard" role="region" aria-label="Kneeboard — painéis de fontes externas"></div>
+  <script src="js/kneeboard/util.js"></script>
+  <script src="js/kneeboard/registry.js"></script>
+  <script src="js/kneeboard/feed.js"></script>
+  <script src="js/kneeboard/panels/basemap.js"></script>
+  <script src="js/kneeboard/panels/weather.js"></script>
+  <script src="js/kneeboard/panels/traffic.js"></script>
+  <script src="js/kneeboard/panels/sdr.js"></script>
 </body>
 </html>
