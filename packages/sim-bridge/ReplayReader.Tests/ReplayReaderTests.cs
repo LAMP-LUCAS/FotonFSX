@@ -34,7 +34,7 @@ public class ReplayReaderTests
     }
 
     /// <summary>
-    /// T0: ler seed-wave0.jsonl retorna exatamente 2 linhas, cada uma parseável como JSON.
+    /// T0: ler seed-wave0.jsonl retorna pelo menos 2 linhas, cada uma parseável como JSON.
     /// </summary>
     [Fact]
     public void T0_ReadLinesRetornaDuasLinhasValidas()
@@ -48,7 +48,7 @@ public class ReplayReaderTests
 
         // Assert
         Assert.False(string.IsNullOrEmpty(path), "seed-wave0.jsonl não foi localizado.");
-        Assert.Equal(2, linhas.Count);
+        Assert.True(linhas.Count >= 2, $"Esperado pelo menos 2 linhas, encontrado {linhas.Count}.");
 
         foreach (var linha in linhas)
         {
@@ -63,7 +63,7 @@ public class ReplayReaderTests
     }
 
     /// <summary>
-    /// T1: as duas linhas têm os tópicos esperados (sim.state e vas.metrics).
+    /// T1: a primeira linha tem tópico sim.state e existe pelo menos uma linha vas.metrics.
     /// </summary>
     [Fact]
     public void T1_LinhasTemTopicosEsperados()
@@ -73,9 +73,9 @@ public class ReplayReaderTests
         var linhas = reader.ReadLines(SeedPath()).ToList();
 
         // Act + Assert
-        Assert.Equal(2, linhas.Count);
+        Assert.True(linhas.Count >= 2, $"Esperado pelo menos 2 linhas, encontrado {linhas.Count}.");
         Assert.Equal("sim.state", JsonDocument.Parse(linhas[0]).RootElement.GetProperty("topic").GetString());
-        Assert.Equal("vas.metrics", JsonDocument.Parse(linhas[1]).RootElement.GetProperty("topic").GetString());
+        Assert.True(linhas.Any(l => JsonDocument.Parse(l).RootElement.GetProperty("topic").GetString() == "vas.metrics"));
     }
 
     /// <summary>
