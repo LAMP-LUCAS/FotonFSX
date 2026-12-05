@@ -194,7 +194,9 @@ Todos os 3 probes E1/E2/E3 resolvidos com prova (saídas literais abaixo).
 
 ### E1 — dotnet (.NET 8 SDK x86)
 - `Get-Command dotnet` → `dotnet.exe 10.0.1526` em `C:\Program Files\dotnet\dotnet.exe` (exit 0)
+- `dotnet --list-sdks` → saída vazia (exit 0): o `dotnet` plano aponta para x64 em `C:\Program Files\dotnet`, sem SDK listado
 - `C:\Program Files (x86)\dotnet\dotnet.exe --list-sdks` → `8.0.428 [C:\Program Files (x86)\dotnet\sdk]` (exit 0)
+- `<DOTNET>` = `"C:\Program Files (x86)\dotnet\dotnet.exe"` (CANONICAL — único que expõe o SDK 8.0.428; usar este caminho em todos os gates após M-P)
 - Build .NET disponível para `packages/sim-bridge`.
 
 ### E2 — headless opencode run

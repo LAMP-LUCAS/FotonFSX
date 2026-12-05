@@ -1,71 +1,42 @@
-/* Plêiades FSX — Companion HUD (Onda 0) — Script principal
- * Conecta o ws-client (WebSocket) aos consumidores: map, telemetry, vas-panel.
- * Contrato: contracts/event.envelope.v1.json, sim.state.v1, vas.metrics.v1
+/*
+ * main.js — Orquestração do companion-hud (Onda 0).
+ * Gerencia o badge de estado (LIVE / REPLAY / DESCONECTADO) derivado do campo
+ * `source` do envelope + readyState do WebSocket, e conecta os módulos.
  */
-
 (function () {
   'use strict';
 
-  var started = false;
+  var statusEl = document.getElementById('status');
+  var textEl = statusEl ? statusEl.querySelector('span:last-child') : null;
 
-  function start() {
-    if (started) return;
-    started = true;
+  var labels = {
+    LIVE: 'LIVE',
+    REPLAY: 'REPLAY',
+    DESCONECTADO: 'Desconectado'
+  };
 
-    // Aguarda os módulos estarem disponíveis (carregados por script tag antes deste).
-    var waitForModules = function () {
-      var ws = window.wsClient;
-      var map = window.map;
-      var telemetry = window.telemetry;
-      var vasPanel = window.vasPanel;
-
-      if (!ws || !map || !telemetry || !vasPanel) {
-        // Ainda não carregou: tenta de novo em 100 ms.
-        setTimeout(waitForModules, 100);
-        return;
-      }
-
-      // Conecta callbacks do WebSocket aos consumidores do HUD.
-      window.onSimState = function (simState) {
-        map.setPosition(simState.lat, simState.lon, simState.hdg_deg);
-        telemetry.update(simState);
-      };
-
-      window.onVasMetrics = function (vasMetrics) {
-        vasPanel.update(vasMetrics);
-      };
-
-      window.onStatusChange = function (status) {
-        var badge = document.getElementById('status');
-        var dot = badge ? badge.querySelector('.dot') : null;
-        var text = badge ? badge.querySelector('span:not(.dot)') : null;
-        if (status === 'conectado') {
-          if (dot) dot.className = 'dot connected';
-          if (text) text.textContent = 'Conectado';
-        } else {
-          if (dot) dot.className = 'dot disconnected';
-          if (text) text.textContent = 'Desconectado';
-        }
-      };
-
-      // Inicializa o mapa (ele já faz auto-init, mas garantimos).
-      if (!map.initialized) {
-        map.init();
-      }
-
-      // Conecta ao sim-bridge.
-      ws.connect();
-
-      console.log('[companion-hud/main] HUD conectado ao sim-bridge (ws://localhost:9001/sim)');
-    };
-
-    waitForModules();
+  function onStatus(s) {
+    if (!statusEl) return;
+    statusEl.className = 'status-badge';
+    if (s.state === 'LIVE') {
+      statusEl.classList.add('conectado');
+    } else if (s.state === 'REPLAY') {
+      statusEl.classList.add('replay');
+    }
+    if (textEl) {
+      var suffix = s.source ? ' (' + s.source + ')' : '';
+      textEl.textContent = labels[s.state] + suffix;
+    }
   }
 
-  // Auto-start quando o DOM estiver pronto.
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', start);
+  if (window.HUD_WS) {
+    window.HUD_WS.onStatus(onStatus);
+    window.HUD_WS.connect();
   } else {
-    start();
+    console.error('[main] HUD_WS não carregado — ws-client.js ausente?');
   }
+
+  window.HUD_APP = {
+    getStatus: function () { return window.HUD_WS ? window.HUD_WS.getStatus() : null; }
+  };
 })();

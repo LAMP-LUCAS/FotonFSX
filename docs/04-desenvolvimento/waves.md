@@ -46,3 +46,5 @@
 | Wave | Data | Operador | Resultado `T3` | Tag Git | Observações |
 |---|---|---|---|---|---|
 | Onda 0 | *Pendente* | Operador | *Pendente* | `wave-0` | Aguardando implementação e live de 05/12 |
+
+> Referência M-T (addendum v5): checklist de T3+S4 em `hub\lane0\t3-checklist.md`. T3 é gate humano — executar e registrar nesta tabela antes de qualquer merge/tag `wave-0` (M-HALT2).

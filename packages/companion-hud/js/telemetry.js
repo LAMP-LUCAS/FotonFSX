@@ -1,82 +1,38 @@
-/* Plêiades FSX — Companion HUD (Onda 0) — Painel de Telemetria de Voo
- * Compatível com script tag: objeto global window.telemetry, sem módulos ES6.
- * Contrato: contracts/sim.state.v1.json
+/*
+ * telemetry.js — Atualiza altitude, IAS e proa no painel de telemetria.
+ * Também expõe o contador de parse errors do WS no painel (Lane 6 M6.3).
  */
-
 (function () {
-  var telemetry = {
-    el: null,
-    alt: null,
-    ias: null,
-    hdg: null,
-    latency: null,
+  'use strict';
 
-    init: function () {
-      this.el = document.getElementById('telemetry');
-      // Aceita os IDs do contrato (alt-ft/ias-kts/hdg-deg) e os IDs reais
-      // criados pelo S1 em index.html (tel-alt/tel-ias/tel-hdg).
-      this.alt = this._findById(['alt-ft', 'tel-alt']);
-      this.ias = this._findById(['ias-kts', 'tel-ias']);
-      this.hdg = this._findById(['hdg-deg', 'tel-hdg']);
-      this.latency = document.getElementById('tel-latency');
-      if (!this.latency && this.el) {
-        this.latency = document.createElement('span');
-        this.latency.id = 'tel-latency';
-        this.latency.style.marginLeft = '8px';
-        this.latency.style.fontSize = '0.75rem';
-        this.latency.style.color = '#6b7280';
-        this.el.appendChild(this.latency);
-      }
-      this.reset();
-    },
+  var altEl = document.getElementById('tel-alt');
+  var iasEl = document.getElementById('tel-ias');
+  var hdgEl = document.getElementById('tel-hdg');
+  var telemetryEl = document.getElementById('telemetry');
 
-    _findById: function (candidates) {
-      for (var i = 0; i < candidates.length; i++) {
-        var el = document.getElementById(candidates[i]);
-        if (el) return el;
-      }
-      return null;
-    },
+  var errorsEl = document.createElement('div');
+  errorsEl.className = 'telemetry-item';
+  errorsEl.innerHTML = '<span class="label">Erros WS</span><span class="value" id="tel-errors">0</span>';
+  if (telemetryEl) telemetryEl.appendChild(errorsEl);
+  var errorsValue = document.getElementById('tel-errors');
 
-    reset: function () {
-      if (this.alt) this.alt.textContent = '--';
-      if (this.ias) this.ias.textContent = '--';
-      if (this.hdg) this.hdg.textContent = '--';
-      if (this.latency) this.latency.textContent = '-- ms';
-    },
+  function fmt(value, digits) {
+    if (typeof value !== 'number') return '--';
+    return value.toFixed(digits === undefined ? 1 : digits);
+  }
 
-    _thousands: function (n) {
-      return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    },
+  function onState(payload) {
+    if (altEl) altEl.textContent = fmt(payload.alt_ft, 0);
+    if (iasEl) iasEl.textContent = fmt(payload.ias_kts, 1);
+    if (hdgEl) hdgEl.textContent = fmt(payload.hdg_deg, 1);
+  }
 
-    update: function (simState) {
-      if (!simState) return;
-      if (!this.alt) this.init();
+  function onStatus(s) {
+    if (errorsValue) errorsValue.textContent = String(s.parseErrors || 0);
+  }
 
-      var alt = simState.alt_ft;
-      var ias = simState.ias_kts;
-      var hdg = simState.hdg_deg;
-
-      if (this.alt && typeof alt === 'number') {
-        this.alt.textContent = this._thousands(alt) + ' ft';
-      }
-      if (this.ias && typeof ias === 'number') {
-        this.ias.textContent = ias.toFixed(1) + ' kt';
-      }
-      if (this.hdg && typeof hdg === 'number') {
-        this.hdg.textContent = hdg.toFixed(1) + '\u00B0';
-      }
-
-      // Latência entre a coleta no simulador (ts_utc) e agora.
-      if (simState.ts_utc && this.latency) {
-        var tsMs = Date.parse(simState.ts_utc);
-        if (!isNaN(tsMs)) {
-          var latency = Date.now() - tsMs;
-          this.latency.textContent = Math.max(latency, 0) + ' ms';
-        }
-      }
-    }
-  };
-
-  window.telemetry = telemetry;
+  if (window.HUD_WS) {
+    window.HUD_WS.onState(onState);
+    window.HUD_WS.onStatus(onStatus);
+  }
 })();

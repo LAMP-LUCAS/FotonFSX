@@ -120,6 +120,32 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
+    /// <summary>
+    /// Tenta REABRIR a conexão com o FSX imediatamente (usado pelo recovery do host
+    /// quando o simulador é reiniciado). Zera o backoff para resposta rápida e devolve
+    /// true somente se SimConnect_Open realmente succeedeu. Se falhar, agenda retry.
+    /// </summary>
+    public bool TryReconnectNow()
+    {
+        lock (_lock)
+        {
+            if (_connected && _hSimConnect != IntPtr.Zero)
+            {
+                return true; // já conectado (FSX reaberto e reconectado)
+            }
+
+            // Estado stale de uma conexão perdida: limpa antes de tentar de novo.
+            StopReceiverLocked();
+            StopReconnectTimerLocked();
+            _hSimConnect = IntPtr.Zero;
+            _connected = false;
+            _reconnectDelay = InitialReconnectDelay;
+
+            AttemptConnectLocked(); // agenda retry com backoff se SimConnect_Open falhar
+            return _connected;
+        }
+    }
+
     public void Disconnect()
     {
         lock (_lock)
@@ -504,9 +530,17 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
 
         // Se o loop encerrou sem cancelamento explícito, a conexão foi perdida (QUIT ou erro no dispatch).
-        // Sinaliza ao host (Program) para fallback graceful; não autorreconecta cego aqui.
+        // MARCA o cliente como desconectado (antes ficava _connected=true stale com handle morto),
+        // limpa o handle e para o timer de requisição. O host (Program) instala o fallback Mock
+        // e usa TryReconnectNow() periodicamente para refazer a conexão quando o FSX voltar.
         if (!token.IsCancellationRequested)
         {
+            lock (_lock)
+            {
+                _connected = false;
+                _hSimConnect = IntPtr.Zero;
+                StopRequestTimerLocked();
+            }
             ConnectionLost?.Invoke(this, EventArgs.Empty);
         }
     }

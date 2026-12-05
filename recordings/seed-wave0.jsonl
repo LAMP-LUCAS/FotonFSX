@@ -1,4 +1,4 @@
-﻿{"version":"1.0","topic":"sim.state","source":"sim-bridge","seq":1,"ts_utc":"2026-12-05T08:59:36.387Z","payload":{"lat":-23.4356,"lon":-46.4731,"alt_ft":2500,"ias_kts":110,"hdg_deg":90,"ts_utc":"2026-12-05T08:59:36.3864032Z"}}
+{"version":"1.0","topic":"sim.state","source":"sim-bridge","seq":1,"ts_utc":"2026-12-05T08:59:36.387Z","payload":{"lat":-23.4356,"lon":-46.4731,"alt_ft":2500,"ias_kts":110,"hdg_deg":90,"ts_utc":"2026-12-05T08:59:36.3864032Z"}}
 {"version":"1.0","topic":"vas.metrics","source":"sim-bridge","seq":2,"ts_utc":"2026-12-05T08:59:36.441Z","payload":{"fsx_vas_bytes":0,"services_ram_bytes":290721792,"alert_level":"ok","ts_utc":"2026-12-05T08:59:36.441Z"}}
 {"version":"1.0","topic":"sim.state","source":"sim-bridge","seq":3,"ts_utc":"2026-12-05T08:59:36.897Z","payload":{"lat":-23.4356,"lon":-46.4731,"alt_ft":2500,"ias_kts":110,"hdg_deg":90,"ts_utc":"2026-12-05T08:59:36.8973209Z"}}
 {"version":"1.0","topic":"sim.state","source":"sim-bridge","seq":4,"ts_utc":"2026-12-05T08:59:37.386Z","payload":{"lat":-23.4356,"lon":-46.4731,"alt_ft":2500,"ias_kts":110,"hdg_deg":90,"ts_utc":"2026-12-05T08:59:37.3867481Z"}}
