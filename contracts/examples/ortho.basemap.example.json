@@ -1,0 +1,16 @@
+{
+  "source": "esri-world-imagery",
+  "observed_at": "2026-12-05T16:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "provider": "esri-world-imagery",
+  "name": "ESRI World Imagery",
+  "url_template": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  "scheme": "xyz",
+  "tile_size": 256,
+  "min_zoom": 0,
+  "max_zoom": 19,
+  "attribution": "Tiles (c) Esri - Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+  "requires_api_key": false
+}
