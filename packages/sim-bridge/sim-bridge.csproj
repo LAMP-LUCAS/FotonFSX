@@ -5,14 +5,15 @@
     <TargetFramework>net8.0</TargetFramework>
     <PlatformTarget>x86</PlatformTarget>
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>SimBridge</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- SimConnect managed wrapper (SDK legado x86 do FSX:SE) — referenciado em tempo de build; DLL não versionada no repo -->
+    <!-- SimConnect managed wrapper (SDK legado x86 do FSX:SE) — DLL não versionada no repo -->
     <Reference Include="Microsoft.FlightSimulator.SimConnect">
-      <HintPath>$(SimConnectSdkLib)\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
+      <HintPath>L:\SteamLibrary\steamapps\common\FSX\SDK\Core Utilities Kit\SimConnect SDK\lib\managed\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>

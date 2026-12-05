@@ -1,3 +1,4 @@
+#if SIMCONNECT_AVAILABLE
 using System;
 using System.Collections.Generic;
 using Xunit;
@@ -173,8 +174,8 @@ public class SimConnectClientTests
     }
 
     /// <summary>
-    * T2: O estado vem com timestamp UTC e dentro dos intervalos do contrato sim.state.v1.
-    * </summary>
+    /// T2: O estado vem com timestamp UTC e dentro dos intervalos do contrato sim.state.v1.
+    /// </summary>
     [Fact]
     public void T2_SimStateRespeitaIntervalosDoContrato()
     {
@@ -197,3 +198,4 @@ public class SimConnectClientTests
         Assert.Equal(now, received.Value.TsUtc);
     }
 }
+#endif

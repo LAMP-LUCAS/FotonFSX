@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-using Microsoft.FlightSimulator.SimConnect;
-
 using SimBridge.Models;
 
 namespace SimBridge;
 
 /// <summary>
 /// Contrato de leitura de estado do simulador.
-/// Implementado por <see cref="SimConnectClient"/> (modo live) e por fakes/mocks em testes.
+/// Implementado por <see cref="SimConnectClient"/> (modo live, quando SIMCONNECT_AVAILABLE)
+/// e por <see cref="MockSimConnectClient"/> (modo replay / sem SDK do FSX).
 /// </summary>
 public interface ISimConnectReader
 {
@@ -24,6 +23,9 @@ public interface ISimConnectReader
     /// <summary>Encerra a conexão e libera recursos.</summary>
     void Disconnect();
 }
+
+#if SIMCONNECT_AVAILABLE
+using Microsoft.FlightSimulator.SimConnect;
 
 /// <summary>
 /// Cliente SimConnect para leitura (somente leitura — sem escrita de controles) das 5 SimVars
@@ -463,3 +465,4 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 }
+#endif

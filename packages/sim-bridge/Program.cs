@@ -3,16 +3,18 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+using SimBridge.Models;
+
 namespace SimBridge;
 
 /// <summary>
 /// sim-bridge — Onda 0.
-/// Esqueleto mínimo executável. SimConnectClient, WebSocketServer e Publisher
-/// serão implementados pelos subagentes S2/S3/S4. Apenas pontos de conexão com comentários.
+/// Ponte SimConnect ↔ WebSocket. Em modo live lê SimVars via SimConnectClient;
+/// em modo --replay usa MockSimConnectClient (dados sintéticos).
 /// </summary>
 internal static class Program
 {
-    private static int Main(string[] args)
+    private static async Task<int> Main(string[] args)
     {
         Config cfg;
         try
@@ -48,20 +50,46 @@ internal static class Program
 
         try
         {
-            // --- S2: SimConnectClient (Onda 0, modo live) ---
-            // Inicializa apenas se não for --replay. Aguarda/reconecta ao FSX:SE graciosamente
-            // sem travar caso o simulador ainda não esteja aberto.
-            // var simConnect = new SimConnectClient();
-            // await simConnect.ConnectAsync(cts.Token);
+            // --- S3: WebSocketServer (porta 9001, exclusiva) ---
+            var wsServer = new WebSocketServer(cfg.WsPort);
+            wsServer.Start();
 
-            // --- S4: Publisher ---
-            // Inicia o publicador de envelopes no barramento WebSocket (tópicos sim.state a 2 Hz e vas.metrics a 1 Hz).
-            // var publisher = new Publisher(cfg);
+            // --- S2/S5: leitor de estado (SimConnect live ou Mock/replay) ---
+            ISimConnectReader simReader;
+            if (!string.IsNullOrEmpty(cfg.ReplayPath))
+            {
+                // Modo replay: usa MockSimConnectClient com dados sintéticos
+                // (ReplayReader será integrado ao Publisher em iteração futura).
+                simReader = new MockSimConnectClient();
+                Console.WriteLine($"[sim-bridge] Modo replay: {cfg.ReplayPath} (usando MockSimConnectClient como fonte sintética).");
+            }
+            else
+            {
+#if SIMCONNECT_AVAILABLE
+                simReader = new SimConnectClient();
+#else
+                simReader = new MockSimConnectClient();
+                Console.WriteLine("[sim-bridge] AVISO: SIMCONNECT_AVAILABLE não definido; usando MockSimConnectClient (sem FSX).");
+#endif
+            }
+            simReader.Connect();
 
-            // --- S3: WebSocketServer ---
-            // Inicia o servidor WebSocket em ws://localhost:{cfg.WsPort}/sim.
-            // var wsServer = new WebSocketServer(cfg.WsPort);
-            // await wsServer.StartAsync(cts.Token);
+            // --- S4: Publisher (sim.state a 2 Hz + vas.metrics a 1 Hz) ---
+            // Converte o IObservable<Publisher.SimState> em Func<Task<Publisher.SimState>>.
+            Func<Task<Publisher.SimState>> readSimState = async () =>
+            {
+                var tcs = new TaskCompletionSource<Publisher.SimState>();
+                using var sub = simReader.StateStream.Subscribe(new AnonymousObserver<Models.SimState>(s =>
+                {
+                    var ps = new Publisher.SimState(s.Lat, s.Lon, s.AltFt, s.IasKts, s.HdgDeg, s.TsUtc);
+                    tcs.TrySetResult(ps);
+                }));
+                // Timeout de segurança de 10 s
+                using var timeout = new System.Threading.Timer(_ => tcs.TrySetCanceled(), null, 10000, Timeout.Infinite);
+                return await tcs.Task;
+            };
+            var publisher = new Publisher(readSimState, wsServer, cfg);
+            publisher.Start();
 
             Console.WriteLine($"[sim-bridge] Iniciado (rate={cfg.RateHz}Hz, ws-port={cfg.WsPort}, record={cfg.Record}, replay={cfg.ReplayPath ?? "(nenhum)"}, mock={cfg.Mock}).");
             Console.WriteLine("[sim-bridge] Pressione Ctrl+C para encerrar.");
@@ -75,13 +103,20 @@ internal static class Program
         }
         finally
         {
-            // --- Graça no desligamento ---
-            // dispose SimConnect client (se houver)
-            // dispose WebSocket server (se houver)
             Console.WriteLine("[sim-bridge] Encerrado graciosamente.");
         }
 
         return 0;
+    }
+
+    /// <summary>Implementação mínima de IObserver<T> para adaptar uma ação ao Subscribe.</summary>
+    private sealed class AnonymousObserver<T> : IObserver<T>
+    {
+        private readonly Action<T> _onNext;
+        public AnonymousObserver(Action<T> onNext) => _onNext = onNext;
+        public void OnNext(T value) => _onNext(value);
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
     }
 
     private static void PrintHelp()

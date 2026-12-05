@@ -51,7 +51,7 @@ public sealed class WebSocketServer : IDisposable
         }
 
         _started = true;
-        _listenTask = Task.Run(ListenLoop, _cts.Token);
+        _listenTask = Task.Run(() => ListenLoop(_cts.Token));
         Console.WriteLine($"[sim-bridge] WebSocket server ouvindo em ws://localhost:{_port}/sim");
     }
 
@@ -188,7 +188,7 @@ public sealed class WebSocketServer : IDisposable
             {
                 if (ws.State == WebSocketState.Open)
                 {
-                    _ = ws.CloseAsync(WebSocketCloseStatus.ServerClosedEndpoint, "servidor encerrando", CancellationToken.None);
+                    _ = ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "servidor encerrando", CancellationToken.None);
                 }
             }
             catch { }

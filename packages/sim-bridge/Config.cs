@@ -29,10 +29,10 @@ public sealed record Config
             switch (arg)
             {
                 case "--rate":
-                    cfg = cfg with { RateHz = ParseInt(args, ++i, nameof(--rate)) };
+                    cfg = cfg with { RateHz = ParseInt(args, ++i, "--rate") };
                     break;
                 case "--ws-port":
-                    cfg = cfg with { WsPort = ParseInt(args, ++i, nameof(--ws-port)) };
+                    cfg = cfg with { WsPort = ParseInt(args, ++i, "--ws-port") };
                     break;
                 case "--record":
                     cfg = cfg with { Record = true };

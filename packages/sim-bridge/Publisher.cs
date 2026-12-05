@@ -33,8 +33,8 @@ public sealed class Publisher : IDisposable
     public void Start()
     {
         if (_loopTask != null) return;
-        _loopTask = Task.Run(RunLoop, _cts.Token);
-        _vasLoopTask = Task.Run(RunVasLoop, _cts.Token);
+        _loopTask = Task.Run(() => RunLoop(_cts.Token));
+        _vasLoopTask = Task.Run(() => RunVasLoop(_cts.Token));
     }
 
     public void Stop()
