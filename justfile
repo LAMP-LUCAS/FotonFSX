@@ -42,6 +42,12 @@ bridge-replay:
 hud:
     @python -m http.server 8080 --directory packages/companion-hud
 
+stack:
+    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack.py } else { & python scripts/stack.py }
+
+stack-replay:
+    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack.py --replay recordings/seed-wave0.jsonl } else { & python scripts/stack.py --replay recordings/seed-wave0.jsonl }
+
 cleanup:
     @Write-Host "Limpando processos órfãos do sim-bridge e hud..." -ForegroundColor Yellow; $orphanDots = Get-Process -Name dotnet -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'dotnet' }; $orphanPythons = Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'python' }; if ($orphanDots) { $orphanDots | ForEach-Object { Write-Host "Finalizando dotnet PID $($_.Id) (iniciado em $($_.StartTime))" -ForegroundColor Red; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }; if ($orphanPythons) { $orphanPythons | ForEach-Object { Write-Host "Finalizando python PID $($_.Id) (iniciado em $($_.StartTime))" -ForegroundColor Red; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }; Write-Host "Limpeza concluída." -ForegroundColor Green
 
