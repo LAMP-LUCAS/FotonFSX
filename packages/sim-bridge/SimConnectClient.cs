@@ -49,7 +49,15 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
     private Thread? _receiverThread;
     private CancellationTokenSource? _cts;
     private Timer? _reconnectTimer;
+    private Timer? _requestTimer;                  // dispara RequestDataOnSimObject(PERIOD.ONCE) a cada 500 ms (2 Hz)
     private TimeSpan _reconnectDelay = InitialReconnectDelay;
+    private static readonly TimeSpan RequestPeriod = TimeSpan.FromMilliseconds(500);
+
+    // Log de cadência (evidência M1: logs/2hz-cadence.log). Registra o timestamp de cada
+    // amostra fresca recebida do FSX para verificação de delta médio ~500 ms.
+    private static readonly string CadenceLogPath = Path.Combine(Directory.GetCurrentDirectory(), "logs", "2hz-cadence.log");
+    private static DateTime _lastCadenceUtc;
+    private static readonly object _cadenceLock = new();
 
     /// <summary>Caminho da DLL nativa encontrada no WinSxS (ou copiada para o output dir).</summary>
     private static string? _simConnectDllPath;
@@ -98,7 +106,10 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
     private const uint SIMCONNECT_DATATYPE_FLOAT64 = 4;
 
     // SIMCONNECT_PERIOD
-    private const uint SIMCONNECT_PERIOD_SECOND = 4;
+    private const uint SIMCONNECT_PERIOD_ONCE = 0; // exatamente uma amostra, sob demanda (timer do cliente a 2 Hz)
+
+    /// <summary>Sinalizado quando a conexão live é perdida (QUIT ou erro de dispatch) para fallback graceful.</summary>
+    public event EventHandler? ConnectionLost;
 
     public void Connect()
     {
@@ -113,7 +124,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
     {
         lock (_lock)
         {
-            StopReceiverLocked();
+            StopReceiverLocked();       // encerra receiver + timers (inclui o timer de requisição 2 Hz)
             StopReconnectTimerLocked();
             _reconnectDelay = InitialReconnectDelay;
             _connected = false;
@@ -172,25 +183,16 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             AddDefinition("AIRSPEED INDICATED", "knots");
             AddDefinition("PLANE HEADING DEGREES TRUE", "degrees");
 
-            // Solicita dados da aeronave do usuário (SIMCONNECT_OBJECT_ID_USER = 0), 1 Hz.
-            int hrReq = SimConnect_RequestDataOnSimObject(
-                _hSimConnect,
-                RequestId,
-                DefinitionId,
-                SIMCONNECT_OBJECT_ID_USER,
-                SIMCONNECT_PERIOD_SECOND,
-                0, // Flags: DEFAULT
-                0, // origin
-                0, // interval
-                0); // limit
-            if (hrReq != 0)
-            {
-                throw new SimConnectException($"RequestDataOnSimObject falhou com hr=0x{hrReq:X8} ({hrReq}).");
-            }
-
+            // Solicita dados da aeronave do usuário (SIMCONNECT_OBJECT_ID_USER = 0).
+            // A cadência de 2 Hz é imposta pelo timer do cliente (OnRequestTimer), que chama
+            // SimConnect_RequestDataOnSimObject com SIMCONNECT_PERIOD_ONCE a cada 500 ms.
+            // Não se pede período periódico ao FSX: cada ciclo solicita exatamente uma amostra fresca,
+            // mantendo a carga no simulador mínima e a cadência exata do lado do cliente.
             _cts = new CancellationTokenSource();
             _receiverThread = new Thread(ReceiveLoop) { IsBackground = true };
             _receiverThread.Start(_cts.Token);
+
+            StartRequestTimerLocked();
 
             _reconnectDelay = InitialReconnectDelay;
             Console.WriteLine("[sim-bridge] SimConnect nativo: conectado ao FSX (hr=0x00000000).");
@@ -226,12 +228,6 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         {
             throw new SimConnectException($"AddToDataDefinition '{datumName}' falhou com hr=0x{hr:X8} ({hr}).");
         }
-    }
-
-    private void OnQuit()
-    {
-        Console.WriteLine("[sim-bridge] SimConnect: o FSX encerrou a sessão (QUIT). Reconectando...");
-        Reconnect();
     }
 
     private void OnException(uint dwException)
@@ -280,6 +276,9 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
                 DateTime.UtcNow);
 
             _subject.OnNext(state);
+
+            // Evidência M1: registra o timestamp da amostra recebida para cálculo de delta de cadência.
+            LogCadenceSample();
         }
         catch (Exception ex)
         {
@@ -288,14 +287,83 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
-    private void Reconnect()
+    private void StartRequestTimerLocked()
+    {
+        StopRequestTimerLocked();
+        _requestTimer = new Timer(OnRequestTimer, null, RequestPeriod, RequestPeriod);
+    }
+
+    private void StopRequestTimerLocked()
+    {
+        if (_requestTimer is not null)
+        {
+            try
+            {
+                _requestTimer.Change(Timeout.Infinite, Timeout.Infinite);
+                _requestTimer.Dispose();
+            }
+            catch
+            {
+                // Ignorado no desligamento.
+            }
+
+            _requestTimer = null;
+        }
+    }
+
+    /// <summary>Timer do cliente (2 Hz): pede uma amostra fresca ao FSX a cada ciclo (PERIOD.ONCE).</summary>
+    private void OnRequestTimer(object? _)
     {
         lock (_lock)
         {
-            StopReceiverLocked();
-            _connected = false;
-            _hSimConnect = IntPtr.Zero;
-            ScheduleReconnectLocked();
+            if (!_connected || _hSimConnect == IntPtr.Zero)
+            {
+                return;
+            }
+
+            int hr = SimConnect_RequestDataOnSimObject(
+                _hSimConnect,
+                RequestId,
+                DefinitionId,
+                SIMCONNECT_OBJECT_ID_USER,
+                SIMCONNECT_PERIOD_ONCE,
+                0, // Flags: DEFAULT
+                0, // origin
+                0, // interval
+                0); // limit
+
+            if (hr != 0)
+            {
+                Console.WriteLine($"[sim-bridge] AVISO: RequestDataOnSimObject (ONCE) falhou com hr=0x{hr:X8} ({hr}).");
+            }
+        }
+    }
+
+    private void LogCadenceSample()
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            double deltaMs = -1;
+            lock (_cadenceLock)
+            {
+                if (_lastCadenceUtc != default)
+                {
+                    deltaMs = (now - _lastCadenceUtc).TotalMilliseconds;
+                }
+                _lastCadenceUtc = now;
+            }
+
+            var directory = Path.GetDirectoryName(CadenceLogPath);
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+            File.AppendAllText(CadenceLogPath, $"{now:yyyy-MM-ddTHH:mm:ss.fffZ} delta_ms={deltaMs:F1}\n");
+        }
+        catch
+        {
+            // O log de cadência nunca deve derrubar o fluxo de dados.
         }
     }
 
@@ -362,6 +430,8 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             _connected = false;
             _hSimConnect = IntPtr.Zero;
         }
+
+        StopRequestTimerLocked();
     }
 
     private void StopReconnectTimerLocked()
@@ -412,7 +482,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
                 }
                 else if (dwID == SIMCONNECT_RECV_ID_QUIT)
                 {
-                    // Sai do loop e dispara reconnect.
+                    // FSX encerrou a sessão: sai do loop e sinaliza perda de conexão (fallback graceful).
                     break;
                 }
                 else if (dwID == SIMCONNECT_RECV_ID_OPEN)
@@ -433,10 +503,11 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             }
         }
 
-        // Se o loop encerrou sem cancelamento explícito, a conexão foi perdida: reconecta.
+        // Se o loop encerrou sem cancelamento explícito, a conexão foi perdida (QUIT ou erro no dispatch).
+        // Sinaliza ao host (Program) para fallback graceful; não autorreconecta cego aqui.
         if (!token.IsCancellationRequested)
         {
-            Reconnect();
+            ConnectionLost?.Invoke(this, EventArgs.Empty);
         }
     }
 
