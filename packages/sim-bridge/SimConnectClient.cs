@@ -106,7 +106,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
     private const uint SIMCONNECT_DATATYPE_FLOAT64 = 4;
 
     // SIMCONNECT_PERIOD
-    private const uint SIMCONNECT_PERIOD_ONCE = 0; // exatamente uma amostra, sob demanda (timer do cliente a 2 Hz)
+    private const uint SIMCONNECT_PERIOD_ONCE = 1; // exatamente uma amostra, sob demanda (timer do cliente a 2 Hz)
 
     /// <summary>Sinalizado quando a conexão live é perdida (QUIT ou erro de dispatch) para fallback graceful.</summary>
     public event EventHandler? ConnectionLost;
