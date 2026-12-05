@@ -36,4 +36,5 @@ logs/
 *.bak
 .env
 .env.*
+env/
 tests/perf/ram_report.json
