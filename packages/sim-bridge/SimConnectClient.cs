@@ -92,7 +92,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         {
             // hWnd = IntPtr.Zero: processo console sem janela própria; o wrapper dispatcha
             // mensagens via ReceiveMessage() no loop de recepção próprio.
-            var simConnect = new SimConnect(ClientName, IntPtr.Zero, 0, IntPtr.Zero, 0);
+            var simConnect = new SimConnect(ClientName, IntPtr.Zero, IntPtr.Zero, 0);
 
             simConnect.OnRecvOpen += OnSimConnectOpen;
             simConnect.OnRecvQuit += OnSimConnectQuit;
@@ -100,17 +100,17 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             simConnect.OnRecvSimobjectData += OnRecvSimobjectData;
 
             // Registro das 5 SimVars do contrato sim.state.v1.
-            simConnect.AddToDataDefinition(DefinitionId, "PLANE_LATITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(DefinitionId, "PLANE_LONGITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(DefinitionId, "PLANE_ALTITUDE", "feet", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(DefinitionId, "AIRSPEED_INDICATED", "knots", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(DefinitionId, "PLANE_HEADING_DEGREES_TRUE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_LATITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_LONGITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_ALTITUDE", "feet", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            simConnect.AddToDataDefinition(0, DefinitionId, "AIRSPEED_INDICATED", "knots", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_HEADING_DEGREES_TRUE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
 
             // Solicita dados da aeronave do usuário (SIMCONNECT_OBJECT_ID_USER = 0).
             simConnect.RequestDataOnSimObject(
                 RequestId,
                 DefinitionId,
-                SIMCONNECT_OBJECT_ID_USER,
+                0u,
                 SIMCONNECT_PERIOD.SECOND,
                 SIMCONNECT_DATA_REQUEST_FLAG.DEFAULT,
                 0,
@@ -135,24 +135,24 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
-    private void OnSimConnectOpen(SimConnectRecvOpen data)
+    private void OnSimConnectOpen(SimConnect sender, SIMCONNECT_RECV_OPEN data)
     {
         Console.WriteLine("[sim-bridge] SimConnect: sessão aberta pelo FSX.");
     }
 
-    private void OnSimConnectQuit(SimConnectRecvQuit data)
+    private void OnSimConnectQuit(SimConnect sender, SIMCONNECT_RECV_QUIT data)
     {
         Console.WriteLine("[sim-bridge] SimConnect: o FSX encerrou a sessão (OnRecvQuit). Reconectando...");
         Reconnect();
     }
 
-    private void OnSimConnectException(SimConnectRecvException data)
+    private void OnSimConnectException(SimConnect sender, SIMCONNECT_RECV_EXCEPTION data)
     {
         Console.WriteLine($"[sim-bridge] AVISO: exceção recebida do SimConnect (dwException={data.dwException}).");
     }
 
     /// <summary>Callback de dados de objeto simulado. Preenche <see cref="SimState"/> com os 5 campos + timestamp.</summary>
-    private void OnRecvSimobjectData(SimConnectRecvSimobjectData data)
+    private void OnRecvSimobjectData(SimConnect sender, SIMCONNECT_RECV_SIMOBJECT_DATA data)
     {
         try
         {
@@ -184,7 +184,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
-    private static bool TryReadVars(SimConnectRecvSimobjectData data, out SimVarsData vars)
+    private static bool TryReadVars(SIMCONNECT_RECV_SIMOBJECT_DATA data, out SimVarsData vars)
     {
         vars = default;
         var ptr = GetDataBufferPointer(data);
@@ -197,7 +197,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         return true;
     }
 
-    private static IntPtr GetDataBufferPointer(SimConnectRecvSimobjectData data)
+    private static IntPtr GetDataBufferPointer(SIMCONNECT_RECV_SIMOBJECT_DATA data)
     {
         // O ponteiro do buffer de dados é exposto de formas distintas consoante a versão
         // do wrapper gerenciado do SDK. Tenta os campos mais comuns; se nenhum existir,

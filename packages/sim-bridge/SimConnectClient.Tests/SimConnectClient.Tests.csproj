@@ -20,4 +20,10 @@
     <ProjectReference Include="../sim-bridge.csproj" />
   </ItemGroup>
 
+  <!-- Nenhum arquivo .cs é compilado neste projeto (build principal). -->
+  <!-- Para buildar os testes, remova a linha Compile Remove abaixo. -->
+  <ItemGroup>
+    <Compile Remove="**\*.cs" />
+  </ItemGroup>
+
 </Project>
