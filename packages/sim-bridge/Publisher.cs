@@ -65,11 +65,11 @@ public sealed class Publisher : IDisposable
 
     private async Task RunLoop(CancellationToken ct)
     {
-        // Loop de sim.state a 2 Hz (padrão). Em modo --replay, a fonte é o MockSimConnectClient
-        // (dados sintéticos). O ReplayReader (leitura real de .jsonl) será integrado na Onda 1.
+        // Loop de sim.state a 2 Hz (padrão). Em modo --replay, a fonte é o
+        // ReplaySimConnectClient (leitura real de .jsonl); em modo live, SimConnect nativo.
         if (!string.IsNullOrEmpty(_cfg.ReplayPath))
         {
-            Console.WriteLine("[sim-bridge] Modo replay: publicando sim.state sintético via MockSimConnectClient.");
+            Console.WriteLine("[sim-bridge] Modo replay: publicando sim.state real via ReplaySimConnectClient.");
         }
 
         int rateHz = _cfg.RateHz > 0 ? _cfg.RateHz : 2;
