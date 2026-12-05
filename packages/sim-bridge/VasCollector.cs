@@ -67,7 +67,7 @@ public static class VasCollector
     /// <summary>
     /// Calcula o nível de alerta a partir dos bytes de VAS do fsx.
     /// </summary>
-    /// <returns>"ok", "warn" ou "critical".</returns>
+    /// <returns>"normal", "warning" ou "critical" (conforme contrato vas.metrics.v1).</returns>
     public static string GetAlertLevel(long vasBytes)
     {
         if (vasBytes >= VasCriticalThresholdBytes)
@@ -76,9 +76,9 @@ public static class VasCollector
         }
         if (vasBytes >= VasWarnThresholdBytes)
         {
-            return "warn";
+            return "warning";
         }
-        return "ok";
+        return "normal";
     }
 
     /// <summary>
