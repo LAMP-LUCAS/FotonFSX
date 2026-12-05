@@ -1,4 +1,3 @@
-#if SIMCONNECT_AVAILABLE
 using System;
 using System.IO;
 using System.Linq;
@@ -106,4 +105,3 @@ public class ReplayReaderTests
         }
     }
 }
-#endif

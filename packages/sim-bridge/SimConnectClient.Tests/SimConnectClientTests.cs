@@ -1,4 +1,3 @@
-#if SIMCONNECT_AVAILABLE
 using System;
 using System.Collections.Generic;
 using Xunit;
@@ -198,4 +197,3 @@ public class SimConnectClientTests
         Assert.Equal(now, received.Value.TsUtc);
     }
 }
-#endif
