@@ -45,11 +45,13 @@ internal static class Program
         using var cts = new CancellationTokenSource();
         object _fallbackLock = new();
         bool _fallbackRequested = false;
-        // Recovery: quando estamos em fallback Mock (FSX ausente), detecta o retorno do SimConnect nativo
-        // e volta ao modo live sem reiniciar o processo. Desligado quando modo --replay está ativo.
+        // Recovery: quando estamos em fallback Mock (FSX ausente), CHAMA TryReconnectNow()
+        // periodicamente até SimConnect_Open voltar a dar hr=0, e então retoma o live.
+        // Desligado quando modo --replay está ativo.
         System.Threading.Timer? _recoveryTimer = null;
         object _recoveryLock = new();
-        TimeSpan RecoveryInterval = TimeSpan.FromSeconds(5);
+        TimeSpan RecoveryInterval = TimeSpan.FromSeconds(2);
+        FallbackRecovery? _recovery = null; // máquina testável fallback→live
         ISimConnectReader? simReader = null;
         IDisposable? stateSubscription = null;
         SimStateBuffer? buffer = null;
@@ -203,12 +205,25 @@ internal static class Program
                                 new AnonymousObserver<SimState>(s => buffer!.TryWrite(s)));
                         }
 
-                        // Se estamos em fallback Mock (não --replay), inicia o recovery:
-                        // o SimConnectClient nativo já tenta se reconectar sozinho (backoff).
-                        // Quando o FSX voltar, _recoveryTimer detecta IsConnected e volta ao live.
+                        // Se estamos em fallback Mock (não --replay), arma a máquina de
+                        // recuperação: o timer chama TryReconnectNow() até o FSX reabrir
+                        // (SimConnect_Open hr=0), e então volta ao live com dados reais.
                         if (string.IsNullOrEmpty(cfg.ReplayPath))
                         {
-                            StartRecoveryTimer((SimConnectClient)sender!);
+                            var nativeClient = (SimConnectClient)sender!;
+                            _recovery = new FallbackRecovery(
+                                () =>
+                                {
+                                    var reconectado = nativeClient.TryReconnectNow();
+                                    if (!reconectado)
+                                    {
+                                        Console.WriteLine("[sim-bridge] FSX ainda ausente — tentando SimConnect_Open novamente (mock ativo, WS 9001 ininterrupto).");
+                                    }
+                                    return reconectado;
+                                },
+                                () => SwapBackToLive(nativeClient));
+                            _recovery.Begin();
+                            StartRecoveryTimer();
                         }
 
                         Console.WriteLine("[sim-bridge] Fallback concluído: leitor alternativo alimentando o buffer; publicação WS 9001 ininterrupta.");
@@ -222,15 +237,15 @@ internal static class Program
 
             /// <summary>
             /// Cria o leitor de fallback (replay de arquivo, se houver; senão mock sintético).
-            /// NÃO encerra o SimConnectClient nativo: ele continua tentando se reconectar sozinho
-            /// (backoff interno), e o _recoveryTimer volta ao live quando o FSX retorna.
+            /// NÃO encerra o SimConnectClient nativo: o _recoveryTimer vai chamá-lo de volta
+            /// via TryReconnectNow() quando o FSX for reaberto.
             /// </summary>
             ISimConnectReader CreateFallbackReader(SimConnectClient native)
             {
                 Console.WriteLine("[sim-bridge] FSX não detectado ou desconectado. Alternando para modo seguro/replay.");
 
-                // native.Disconnect() REMOVIDO: manter o cliente nativo vivo para que seu
-                // ScheduleReconnectLocked interno tente reabrir o FSX quando este for reaberto.
+                // native.Disconnect() REMOVIDO: o cliente nativo é mantido (marcado como
+                // desconectado pelo ReceiveLoop) para que TryReconnectNow() possa reabri-lo.
 
                 ISimConnectReader fallback;
                 if (!string.IsNullOrEmpty(cfg.ReplayPath))
@@ -264,11 +279,13 @@ internal static class Program
                 return fallback;
             }
 
-            // --- M3: recovery do modo live — volta ao SimConnect nativo quando o FSX retorna ---
-            // Executado a cada RecoveryInterval enquanto estamos em fallback Mock (não --replay).
-            // O SimConnectClient nativo já tenta se reconectar sozinho (ScheduleReconnectLocked);
-            // este timer apenas detecta IsConnected == true e troca o reader de volta para o live.
-            void StartRecoveryTimer(SimConnectClient native)
+            // --- M3: recovery do modo live — VOLTA ao SimConnect nativo quando o FSX retorna ---
+            // Este timer é o motor da reconexão: a cada RecoveryInterval ele CHAMA
+            // native.TryReconnectNow() (SimConnect_Open de verdade, backoff zerado), porque
+            // uma perda DURANTE o voo não agenda retry sozinha no SimConnectClient.
+            // Enquanto falha, o Mock continua alimentando o WS 9001. Quando succeede,
+            // troca o reader de volta para o nativo e libera o mock.
+            void StartRecoveryTimer()
             {
                 lock (_recoveryLock)
                 {
@@ -278,7 +295,12 @@ internal static class Program
                     }
                     _recoveryTimer = new System.Threading.Timer(_ =>
                     {
-                        try { TryRecoverNative(native); }
+                        try
+                        {
+                            // FallbackRecovery.Tick() chama TryReconnectNow() e, quando
+                            // succeede, dispara SwapBackToLive exatamente uma vez.
+                            _recovery?.Tick();
+                        }
                         catch (Exception ex)
                         {
                             Console.Error.WriteLine($"[sim-bridge] Erro no recovery de conexão live: {ex.Message}");
@@ -287,35 +309,35 @@ internal static class Program
                 }
             }
 
-            void TryRecoverNative(SimConnectClient native)
+            /// <summary>
+            /// Callback da máquina de recovery: troca o leitor Mock pelo SimConnect nativo
+            /// (dados reais do FSX), libera o mock e encerra o timer.
+            /// </summary>
+            void SwapBackToLive(SimConnectClient native)
             {
-                bool shouldRecover;
                 lock (_recoveryLock)
                 {
-                    shouldRecover = _fallbackRequested && _recoveryTimer is not null && native.IsConnected;
-                    if (shouldRecover)
-                    {
-                        _fallbackRequested = false;
-                        _recoveryTimer.Dispose();
-                        _recoveryTimer = null;
-                    }
+                    _fallbackRequested = false;
+                    _recoveryTimer?.Dispose();
+                    _recoveryTimer = null;
                 }
 
-                if (!shouldRecover)
-                {
-                    return;
-                }
-
+                ISimConnectReader? mockParaLiberar;
                 lock (_fallbackLock)
                 {
-                    // Troca o reader de volta para o SimConnect nativo (dados reais do FSX).
+                    mockParaLiberar = simReader;
                     stateSubscription?.Dispose();
                     simReader = native;
                     stateSubscription = simReader.StateStream.Subscribe(
                         new AnonymousObserver<SimState>(s => buffer!.TryWrite(s)));
                 }
 
-                Console.WriteLine("[sim-bridge] Recuperado: SimConnect nativo reconectado ao FSX; voltando ao modo live (dados reais).");
+                if (mockParaLiberar is IDisposable descartavel && !ReferenceEquals(mockParaLiberar, native))
+                {
+                    descartavel.Dispose();
+                }
+
+                Console.WriteLine("[sim-bridge] Recuperado: FSX reaberto e SimConnect_Open bem-sucedido; voltando ao modo live (dados reais).");
             }
 
             await Task.Delay(Timeout.Infinite, cts.Token).ConfigureAwait(false);
@@ -326,6 +348,7 @@ internal static class Program
         }
         finally
         {
+            _recovery?.Cancel();
             _recoveryTimer?.Dispose();
             stateSubscription?.Dispose();
             recorder?.Dispose();
