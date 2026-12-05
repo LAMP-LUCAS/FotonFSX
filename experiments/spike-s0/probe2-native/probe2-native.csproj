@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <PlatformTarget>x86</PlatformTarget>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <Nullable>disable</Nullable>
+    <AssemblyName>probe2-native</AssemblyName>
+    <RootNamespace>Probe2Native</RootNamespace>
+  </PropertyGroup>
+
+</Project>
