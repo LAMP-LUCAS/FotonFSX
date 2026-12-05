@@ -60,6 +60,10 @@ Ratificadas pelo operador em 05/12/2026: `L-W3` (SDR = URL + metadados, sem demo
 | **L-W9** | Quem executa o crítico visual cego e onde entra o humano spot | Define a régua do gate B | Sessão B recebe só as imagens embaralhadas, sem código e sem regras; humano faz spot no push | 🟡 Aberta — padrão adotado |
 | **L-T3-WAIVER** | T3 humano ainda não observado, mas baseline pós-lane-5 exigida | Merge em `main` antes do registro humano | Operador ratificou waiver explícito em 05/12/2026 apenas para baseline (`b4b8df0`); tabela T3 em `docs/04-desenvolvimento/waves.md` segue pendente; tag/push bloqueados | ⚠️ Waiver registrado — não é T3 verde |
 
+| **L-W10** | Porta TCP 9001 reservada pelo SO nesta máquina (PID 4/System; `excludedportrange 9001-9001`) | Gate literal `python scripts/validate_stream.py --seconds 20` falha com conexão recusada | Código do relay mantém defaults 9001/9003; gates de runtime executados com o mesmo validador em 9101/9103 (`equivalent_stream_gate.ps1`, 26 mensagens válidas). Decisão humana: aceitar equivalência ou liberar a porta | ⚠️ Aberta — gate equivalente verde |
+| **L-W11** | `event.envelope.v1` tem enum fechado; os 4 tópicos novos não são aceitos por validador estrito do envelope | Contratos publicados pelo relay, mas um consumidor estrito do envelope v1 rejeitaria os tópicos novos | Envelope preservado; compatibilidade provada no nível `payload` (M1.2). Estender o enum exige ADR fora desta fatia | 🟡 Aberta — ADR pendente |
+| **L-W12** | Paths externos do relay (`/weather`, `/traffic`, `/sdr`, `/basemap`) são distintos de `/sim` | Se o HUD assumir `/sim` para tópicos externos, a integração bloqueia | Lane B abre conexão própria em `/kneeboard` (path agregado); `ws-client.js` intacto no `/sim`; verificado no gate de integração | ✅ Fechada na integração |
+
 ### Regressão pós-aprovação
 
 Se qualquer gate da fatia falhar após aprovação: `revert -m 1` do merge correspondente e motivo registrado neste arquivo e em `STATE.md` do hub.

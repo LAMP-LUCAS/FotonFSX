@@ -65,10 +65,10 @@
 
 ### Checklist da fatia
 
-- [ ] M1 — 4 schemas Draft 2020-12 + exemplos (`weather.state.v1`, `traffic.state.v1`, `ortho.basemap`, `sdr.monitor.v1`) e meta-validação.
-- [ ] M2 — `weather-svc`, `traffic-svc`, `sdr-stub` publicando no WS 9001, com prova de degradação por fonte derrubada.
-- [ ] M3 — registry de painéis + basemap ESRI + clima + tráfego + SDR; 3 estados por painel para o crítico cego.
-- [ ] M4 — diff-intersection vazio + `just doctor` / `just validate` / `just audit-check` / `dotnet build` / `python scripts/validate_stream.py --seconds 20`.
+- [x] M1 — 4 schemas Draft 2020-12 + exemplos e meta-validação → `just validate` 7/7; `audit-check` 10/10; 8 schemas meta-validados (inclui `ortho.basemap.json`).
+- [x] M2 — `weather-svc`, `traffic-svc`, `sdr-stub` + relay publicando por contrato → 21 testes; degradação das três fontes provada com `degraded`/`stale`/`reason`.
+- [x] M3 — registry + basemap/clima/tráfego/SDR → commit `1013b78`; 12 capturas cegas, crítico isolado aprovou 12/12 e distinguiu exatamente os 3 estados.
+- [x] M4 — merges `--no-ff` (`Lane A` e `Lane B`), diff-intersection 0 (31 × 9 arquivos contra `b4b8df0`), `validate` / `audit-check` / `wave-check` / `dotnet build` verdes; stream equivalente na 9101 com 26 mensagens válidas (gate literal na 9001 bloqueado por reserva do SO — L-W10).
 - [ ] Tag `wave-0` + push único + `STATE.md` coerente (somente após spot humano).
 
 ### Premissas ratificadas em 05/12/2026
