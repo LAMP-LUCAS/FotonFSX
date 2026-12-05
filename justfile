@@ -34,7 +34,7 @@ bridge-replay:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/bridge_replay.py } else { & python scripts/bridge_replay.py }
 
 hud:
-    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe -m companion_hud } else { & python -m companion_hud }
+    @python -m http.server 8080 --directory packages/companion-hud
 
 stream:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stream.py } else { & python scripts/stream.py }

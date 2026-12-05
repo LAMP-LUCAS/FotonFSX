@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plêiades FSX — Companion HUD</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="status" class="status-badge">
+    <span class="dot"></span>
+    <span>Desconectado</span>
+  </div>
+
+  <div id="telemetry" class="telemetry-panel">
+    <h2>Telemetria</h2>
+    <div class="telemetry-item">
+      <span class="label">Altitude</span>
+      <span class="value" id="tel-alt">--</span>
+      <span class="unit">ft</span>
+    </div>
+    <div class="telemetry-item">
+      <span class="label">IAS</span>
+      <span class="value" id="tel-ias">--</span>
+      <span class="unit">kts</span>
+    </div>
+    <div class="telemetry-item">
+      <span class="label">Proa</span>
+      <span class="value" id="tel-hdg">--</span>
+      <span class="unit">&#176;</span>
+    </div>
+  </div>
+
+  <div id="vas-panel" class="vas-panel">
+    <div class="vas-header">
+      <span class="vas-label">VAS (fsx.exe)</span>
+      <span class="vas-value" id="vas-value">-- GiB</span>
+      <span class="vas-badge" id="vas-badge">--</span>
+    </div>
+    <div class="vas-bar">
+      <div class="vas-fill" id="vas-fill"></div>
+    </div>
+    <div class="vas-meta">
+      <span id="vas-pct">0%</span> de 4.00 GiB
+      <span id="vas-ram">Serviços: -- MB</span>
+    </div>
+  </div>
+
+  <script src="js/ws-client.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/vas-panel.js"></script>
+  <script src="js/telemetry.js"></script>
+</body>
+</html>
