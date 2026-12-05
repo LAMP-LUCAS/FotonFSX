@@ -43,7 +43,7 @@ internal static class Program
         }
 
         using var cts = new CancellationTokenSource();
-        readonly object _fallbackLock = new();
+        object _fallbackLock = new();
         bool _fallbackRequested = false;
         ISimConnectReader? simReader = null;
         IDisposable? stateSubscription = null;

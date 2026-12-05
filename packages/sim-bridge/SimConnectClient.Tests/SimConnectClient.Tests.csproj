@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="**\*.cs" />
+    <!-- Os .cs são incluídos pelo SDK por padrão; não há linha Remove aqui. -->
   </ItemGroup>
 
 </Project>
