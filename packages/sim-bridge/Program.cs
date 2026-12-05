@@ -45,6 +45,9 @@ internal static class Program
         using var cts = new CancellationTokenSource();
         readonly object _fallbackLock = new();
         bool _fallbackRequested = false;
+        ISimConnectReader? simReader = null;
+        IDisposable? stateSubscription = null;
+        SimStateBuffer? buffer = null;
 
         Console.CancelKeyPress += (_, e) =>
         {
@@ -78,7 +81,6 @@ internal static class Program
             }
 
             // --- S2/S5: leitor de estado (SimConnect live ou Replay/Mock) ---
-            ISimConnectReader simReader;
             bool useReplay = !string.IsNullOrEmpty(cfg.ReplayPath);
 
             if (useReplay)
@@ -152,8 +154,8 @@ internal static class Program
 
             // --- S4: Publisher (sim.state a 2 Hz + vas.metrics a 1 Hz) ---
             // Converte o IObservable<SimState> em Func<Task<SimState>> com buffer.
-            var buffer = new SimStateBuffer();
-            IDisposable? stateSubscription = simReader.StateStream.Subscribe(new AnonymousObserver<SimState>(s => buffer.TryWrite(s)));
+            buffer = new SimStateBuffer();
+            stateSubscription = simReader!.StateStream.Subscribe(new AnonymousObserver<SimState>(s => buffer!.TryWrite(s)));
 
             Func<Task<Publisher.SimState>> readSimState = async () =>
             {
@@ -193,7 +195,7 @@ internal static class Program
                             stateSubscription?.Dispose();
                             simReader = fallback;
                             stateSubscription = simReader.StateStream.Subscribe(
-                                new AnonymousObserver<SimState>(s => buffer.TryWrite(s)));
+                                new AnonymousObserver<SimState>(s => buffer!.TryWrite(s)));
                         }
 
                         Console.WriteLine("[sim-bridge] Fallback concluído: leitor alternativo alimentando o buffer; publicação WS 9001 ininterrupta.");
