@@ -83,4 +83,6 @@ Não era "DLL errada". Era:
 
 - Implementar o transporte P/Invoke nativo no `sim-bridge` (ou substituto) seguindo as assinaturas de `SimConnect.h`.
 - Validar com o Verificador B: mover o avião no FSX e confirmar que lat/lon acompanham. **(FEITO na S0 de hoje — run.log captura 30 amostras com movimento confirmado).**
-- **Controle negativo (pendente):** FSX fechado → `SimConnect_Open` deve retornar `hr != 0`. Aguardando usuário fechar o FSX para executar `dotnet run` do probe2-native e capturar o hr de falha.
+- Controle negativo: FSX fechado → `SimConnect_Open` deve retornar `hr != 0`. **(FEITO na S0 de hoje — `SimConnect_Open hr=0x80004005 (-2147467259)` com FSX fechado; veja `experiments/spike-s0/probe2-native/control-negativo.log`).**
+
+**S0 concluído:** Verificador A (run.log + HRESULT) e Verificador B (avião em movimento) aprovados. Controle negativo aprovado.
