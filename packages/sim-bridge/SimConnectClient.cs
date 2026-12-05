@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 using SimBridge.Models;
+using Microsoft.FlightSimulator.SimConnect;
 
 namespace SimBridge;
 
@@ -25,8 +26,6 @@ public interface ISimConnectReader
 }
 
 #if SIMCONNECT_AVAILABLE
-using Microsoft.FlightSimulator.SimConnect;
-
 /// <summary>
 /// Cliente SimConnect para leitura (somente leitura — sem escrita de controles) das 5 SimVars
 /// do contrato <c>sim.state.v1</c>. Nunca lança exceções para o chamador: falhas de conexão

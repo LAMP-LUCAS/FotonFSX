@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -21,7 +22,13 @@ public sealed class Publisher : IDisposable
     /// Telemetria mínima do simulador (publicada no tópico sim.state).
     /// Espelha contracts/sim.state.v1.json.
     /// </summary>
-    public sealed record SimState(double Lat, double Lon, double AltFt, double IasKts, double HdgDeg, DateTime TsUtc);
+    public sealed record SimState(
+        [property: JsonPropertyName("lat")] double Lat,
+        [property: JsonPropertyName("lon")] double Lon,
+        [property: JsonPropertyName("alt_ft")] double AltFt,
+        [property: JsonPropertyName("ias_kts")] double IasKts,
+        [property: JsonPropertyName("hdg_deg")] double HdgDeg,
+        [property: JsonPropertyName("ts_utc")] DateTime TsUtc);
 
     public Publisher(Func<Task<SimState>> readSimState, WebSocketServer wsServer, Config cfg)
     {
@@ -56,12 +63,11 @@ public sealed class Publisher : IDisposable
 
     private async Task RunLoop(CancellationToken ct)
     {
-        // Modo replay: delega para ReplayReader (S5). Nenhuma leitura SimConnect aqui.
+        // Loop de sim.state a 2 Hz (padrão). Em modo --replay, a fonte é o MockSimConnectClient
+        // (dados sintéticos). O ReplayReader (leitura real de .jsonl) será integrado na Onda 1.
         if (!string.IsNullOrEmpty(_cfg.ReplayPath))
         {
-            // TODO S5: replay integra aqui
-            Console.WriteLine("[sim-bridge] Modo replay ativado, mas o ReplayReader (S5) ainda não foi implementado.");
-            return;
+            Console.WriteLine("[sim-bridge] Modo replay: publicando sim.state sintético via MockSimConnectClient.");
         }
 
         int rateHz = _cfg.RateHz > 0 ? _cfg.RateHz : 2;
