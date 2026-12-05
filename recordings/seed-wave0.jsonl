@@ -1,0 +1,2 @@
+{"version":"1.0","topic":"sim.state","source":"synthetic","seq":1,"ts_utc":"2026-12-04T18:00:00Z","payload":{"lat":-23.4356,"lon":-46.4731,"alt_ft":2500,"ias_kts":110,"hdg_deg":90,"ts_utc":"2026-12-04T18:00:00Z"}}
+{"version":"1.0","topic":"vas.metrics","source":"synthetic","seq":2,"ts_utc":"2026-12-04T18:00:00Z","payload":{"fsx_vas_bytes":2147483648,"services_ram_bytes":52428800,"alert_level":"normal","ts_utc":"2026-12-04T18:00:00Z"}}
