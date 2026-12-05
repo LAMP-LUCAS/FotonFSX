@@ -189,11 +189,11 @@ public class SimConnectClientTests
         fake.Push(estado);
 
         Assert.NotNull(received);
-        Assert.InRange(received!.Value.Lat, -90.0, 90.0);
-        Assert.InRange(received.Value.Lon, -180.0, 180.0);
-        Assert.InRange(received.Value.AltFt, -1500.0, 100000.0);
-        Assert.InRange(received.Value.IasKts, 0.0, 1200.0);
-        Assert.InRange(received.Value.HdgDeg, 0.0, 359.999);
-        Assert.Equal(now, received.Value.TsUtc);
+        Assert.InRange(received!.Lat, -90.0, 90.0);
+        Assert.InRange(received!.Lon, -180.0, 180.0);
+        Assert.InRange(received!.AltFt, -1500.0, 100000.0);
+        Assert.InRange(received!.IasKts, 0.0, 1200.0);
+        Assert.InRange(received!.HdgDeg, 0.0, 359.999);
+        Assert.Equal(now, received!.TsUtc);
     }
 }
