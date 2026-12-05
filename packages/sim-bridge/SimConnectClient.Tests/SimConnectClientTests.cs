@@ -94,7 +94,7 @@ public sealed class FakeSimConnectReader : ISimConnectReader
         }
     }
 
-    private sealed class Observer<T> : IObserver<T>
+    public sealed class Observer<T> : IObserver<T>
     {
         private readonly Action<T> _onNext;
         private readonly Action<Exception>? _onError;
