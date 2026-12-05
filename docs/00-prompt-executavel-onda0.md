@@ -122,7 +122,7 @@ git lfs track "demos/*.mp4"
   - *Anti-objetivo:* Orquestrador Python completo (`console-orchestrator` com supervisor/health-restart) fica para a Onda 1.
 
 - **M0.6 `docs/`** (`A6: docs-writer` — Blocos 3 e 4)
-  - `docs/00-prd-pleiades-fsx.md` (PRD v2.1), `docs/01-arquitetura/adrs/ADR-001..005`, `docs/02-modulos/{sim-bridge,companion-hud,radio-svc}.md`, `docs/03-guias-didaticos/setup-fsx-se-12gb.md`, `docs/04-desenvolvimento/{tdd-tiers,waves}.md`, `README.md`.
+  - PRD v2.1 (pendente de criacao; fora do escopo de implementacao da Onda 0), `docs/01-arquitetura/adrs/ADR-001..005`, `docs/02-modulos/{sim-bridge,companion-hud,radio-svc}.md`, `docs/03-guias-didaticos/setup-fsx-se-12gb.md`, `docs/04-desenvolvimento/{tdd-tiers,waves}.md`, `README.md`.
   - *Spec `radio-svc.md` (apenas documento na Onda 0):* 3 modos (`sim-comms` default, `radio-overlay`, `radio-only`), 5 tiers de adapters (`T0 chatter`, `T1 liveatc`, `T2 sdr-local`, `T3 sdr-web`, `T4 mumble-propagation`), fallback automático para `sim-comms` em `< 5 s` e ducking coordenado com futuro copiloto.
 
 ### Movidos para Onda 1 (fora do escopo de implementação da Onda 0)
@@ -136,7 +136,7 @@ git lfs track "demos/*.mp4"
 ## ORDEM DE EXECUÇÃO
 
 1. **Bloco 1 (Operador/Coordenador):** Gerar este prompt corrigido + `lacunas.md` + `guards.md` + `.gitignore`.
-2. **Bloco 2 (`A1: contracts-author`):** Lendo **apenas PRD v2.0 + este Prompt** (não lê ADRs), gera os 4 JSON Schemas e exemplos em `contracts/` e valida com `jsonschema`.
+2. **Bloco 2 (`A1: contracts-author`):** Lendo **apenas PRD v2.1 (pendente) + este Prompt** (não lê ADRs), gera os 4 JSON Schemas e exemplos em `contracts/` e valida com `jsonschema`.
 3. **Bootstrap (Operador, paralelo ao Bloco 2):** Instala `just`, `.NET 8 SDK x86`, inicializa Git + Git LFS.
 4. **Bloco 3 & 4 + Implementação (em paralelo após `contracts/` fechados):**
    - `A6 (docs-writer)` gera PRD v2.1, ADR-001..005, docs de módulos (incluindo `radio-svc.md`), guias e `README.md`.
@@ -150,7 +150,7 @@ git lfs track "demos/*.mp4"
 
 | Agente | Produz | VÊ (permitido) | NÃO VÊ (proibido) | Orçamento máx. |
 |---|---|---|---|---|
-| **A1** `contracts-author` | `contracts/*.json` + `contracts/examples/*.json` | PRD v2.0 + este Prompt | Código de `packages/`, ADRs | ≤ 3 arquivos, ≤ 4k tokens, máx. 2 iterações |
+| **A1** `contracts-author` | `contracts/*.json` + `contracts/examples/*.json` | PRD v2.1 (pendente) + este Prompt | Código de `packages/`, ADRs | ≤ 3 arquivos, ≤ 4k tokens, máx. 2 iterações |
 | **A2** `bridge-dev` | `packages/sim-bridge/` + `tests/tier1/` do bridge | `contracts/`, `docs/02-modulos/sim-bridge.md` (ou este prompt), 2 samples do SimConnect SDK | Código de `companion-hud`, PRD completo | ≤ 5 arquivos, ≤ 8k tokens, máx. 2 iterações |
 | **A4** `hud-dev` | `packages/companion-hud/` + `tests/tier1/` da HUD | `contracts/`, `docs/02-modulos/companion-hud.md` (ou este prompt) | Código de `sim-bridge` | ≤ 4 arquivos, ≤ 6k tokens, máx. 2 iterações |
 | **A6** `docs-writer` | `docs/**`, `README.md` | PRD v2.0, este Prompt, `contracts/` fechados | Implementação interna de `packages/` | ≤ 14 arquivos (em lotes), ≤ 15k tokens, máx. 2 iterações |

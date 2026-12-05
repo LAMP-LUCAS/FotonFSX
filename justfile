@@ -12,6 +12,9 @@ check-env:
 validate:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/validate_contracts.py } else { & python scripts/validate_contracts.py }
 
+audit-check:
+    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/audit_checklist.py } else { & python scripts/audit_checklist.py }
+
 test-t0:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe -m pytest tests/t0 -q } else { & python -m pytest tests/t0 -q }
 
