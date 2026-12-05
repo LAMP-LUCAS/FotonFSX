@@ -77,4 +77,4 @@ SDR = URL + metadados sem demodulação; ADS-B dump1090-compatível (`:8080/json
 
 ### Lacunas abertas
 
-`L-W6` (`ortho.basemap.json` fora do glob do validador), `L-W7` (publicação WS 9001 sem tocar `sim-bridge/`, bloqueante), `L-W8` (posse de `packages/**`), `L-W9` (crítico cego e humano spot). Detalhes em `lacunas.md` §4.
+`L-W7` foi **ratificada em 05/12/2026**: relay `packages/ws-relay` no WS 9001 com `/sim` preservado, `sim-bridge` intacto em `--ws-port 9002`, services publicando via ingest 9003. Demais: `L-W6` (`ortho.basemap.json` fora do glob do validador), `L-W8` (posse de `packages/**`), `L-W9` (crítico cego e humano spot). Detalhes em `lacunas.md` §4.

@@ -128,7 +128,7 @@ Regra de ouro: nenhuma lista de "Arquivos de posse" se sobrepõe entre duas lane
 
 | Lane | Arquivos de posse (exclusivos) | Estado | Modelo principal | Fallback 1 | Fallback 2 | Watcher timeout |
 |---|---|---|---|---|---|---|
-| A | `contracts/weather.state.v1.json`, `contracts/traffic.state.v1.json`, `contracts/ortho.basemap.json`, `contracts/examples/*` (novos), `packages/weather-svc/`, `packages/traffic-svc/`, `packages/sdr-stub/` | MILESTONE (preparada) | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+| A | `contracts/weather.state.v1.json`, `contracts/traffic.state.v1.json`, `contracts/ortho.basemap.json`, `contracts/examples/*` (novos), `packages/weather-svc/`, `packages/traffic-svc/`, `packages/sdr-stub/`, `packages/ws-relay/` | MILESTONE (preparada) | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
 | B | `packages/companion-hud/js/kneeboard/`, `packages/companion-hud/css/kneeboard.css`, `packages/companion-hud/index.html` (somente bootstrap do registry) | MILESTONE (preparada) | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
 
 Worktrees: `L:\LABORATORIO\foton-fatia1-laneA` (`feat/fatia1-contracts-services`) e `L:\LABORATORIO\foton-fatia1-laneB` (`feat/fatia1-kneeboard`), ambos criados de `main@b4b8df0`. Prompts: `hub/fatia1-laneA/prompt.md` e `hub/fatia1-laneB/prompt.md` (guard_lint VERDE).
