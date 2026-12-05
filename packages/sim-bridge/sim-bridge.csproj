@@ -19,4 +19,11 @@
     </Reference>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Projetos de teste (xunit) vivem em subpastas com csproj próprio e não devem
+         ser compilados no exe principal (o SDK globaria os .cs delas). -->
+    <Compile Remove="ReplayReader.Tests\**" />
+    <Compile Remove="SimConnectClient.Tests\**" />
+  </ItemGroup>
+
 </Project>
