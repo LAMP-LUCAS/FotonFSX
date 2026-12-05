@@ -1,0 +1,48 @@
+{
+  "streams": [
+    {
+      "id": "liveatc.sbgr.tower",
+      "provider": "liveatc",
+      "label": "SBGR Tower (LiveATC)",
+      "url": "https://www.liveatc.net/hlisten.php?mount=sbgr_tower&icao=sbgr",
+      "format": "mp3",
+      "frequency_khz": 118100.0,
+      "airport": "SBGR",
+      "verified": false,
+      "notes": "Playback no navegador; requer clique para iniciar."
+    },
+    {
+      "id": "liveatc.sbgr.approach",
+      "provider": "liveatc",
+      "label": "SBGR Approach (LiveATC)",
+      "url": "https://www.liveatc.net/hlisten.php?mount=sbgr_app&icao=sbgr",
+      "format": "mp3",
+      "frequency_khz": 119800.0,
+      "airport": "SBGR",
+      "verified": false,
+      "notes": "Playback no navegador; requer clique para iniciar."
+    },
+    {
+      "id": "websdr.utwente.hf",
+      "provider": "websdr",
+      "label": "WebSDR Twente (HF/VHF)",
+      "url": "http://websdr.ewi.utwente.nl:8901/",
+      "format": "html",
+      "frequency_khz": null,
+      "airport": null,
+      "verified": false,
+      "notes": "Receptor interativo; sintonia feita na pagina do provider."
+    },
+    {
+      "id": "kiwisdr.sao-paulo",
+      "provider": "kiwisdr",
+      "label": "KiwiSDR Sao Paulo",
+      "url": "http://kiwisdr.example.invalid:8073/",
+      "format": "html",
+      "frequency_khz": null,
+      "airport": null,
+      "verified": false,
+      "notes": "Entrada de exemplo; URL sujeita a revisao do catalogo."
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/traffic.state.v1.json",
+  "title": "TrafficStateV1",
+  "description": "Estado de trafego aereo externo read-only publicado no WS 9001 (topico 'traffic.state'). Primaria: OpenSky Network; fallback: receptor ADS-B local dump1090-compativel (:8080/json, L-W4). Queda das duas fontes publica 'degraded: true' com 'stale: true' para o ultimo conjunto conhecido.",
+  "type": "object",
+  "required": [
+    "source",
+    "observed_at",
+    "degraded",
+    "reason",
+    "stale",
+    "bbox",
+    "range_nm",
+    "count",
+    "aircraft"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": ["opensky", "dump1090", "none"],
+      "description": "Fonte dos dados exibidos. 'none' quando nenhuma fonte respondeu e nao ha dado anterior."
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da observacao mais recente entre as aeronaves."
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true quando a fonte primaria falhou ou quando os dados estao stale."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "Motivo legivel da degradacao. null quando degraded == false."
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true quando o conjunto exibido e o ultimo conhecido e nenhuma fonte respondeu no ciclo atual."
+    },
+    "bbox": {
+      "type": "object",
+      "description": "Caixa geografica consultada (derivada de lat/lon/raio fornecidos pelo consumidor).",
+      "required": ["lat_min", "lat_max", "lon_min", "lon_max"],
+      "additionalProperties": false,
+      "properties": {
+        "lat_min": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
+        "lat_max": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
+        "lon_min": { "type": "number", "minimum": -180.0, "maximum": 180.0 },
+        "lon_max": { "type": "number", "minimum": -180.0, "maximum": 180.0 }
+      }
+    },
+    "range_nm": {
+      "type": "number",
+      "minimum": 1.0,
+      "maximum": 500.0,
+      "description": "Raio nominal da consulta em milhas nauticas."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500,
+      "description": "Numero de aeronaves em 'aircraft'; 0 e um resultado valido e distinguivel de 'sem feed' por source/degraded."
+    },
+    "aircraft": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "icao24",
+          "callsign",
+          "lat",
+          "lon",
+          "alt_ft",
+          "ground_speed_kt",
+          "heading_deg",
+          "on_ground",
+          "age_s"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "icao24": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{6}$",
+            "description": "Endereco ICAO 24-bit em minusculas."
+          },
+          "callsign": {
+            "type": ["string", "null"],
+            "maxLength": 8,
+            "description": "Indicativo de chamada quando presente."
+          },
+          "lat": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
+          "lon": { "type": "number", "minimum": -180.0, "maximum": 180.0 },
+          "alt_ft": {
+            "type": ["number", "null"],
+            "minimum": -2000.0,
+            "maximum": 100000.0,
+            "description": "Altitude barometrica em pes; null quando desconhecida."
+          },
+          "ground_speed_kt": {
+            "type": ["number", "null"],
+            "minimum": 0.0,
+            "maximum": 1200.0,
+            "description": "Velocidade de solo em nos."
+          },
+          "heading_deg": {
+            "type": ["number", "null"],
+            "minimum": 0.0,
+            "exclusiveMaximum": 360.0,
+            "description": "Rumo verdadeiro em graus (0 <= x < 360)."
+          },
+          "on_ground": {
+            "type": "boolean",
+            "description": "true quando a aeronave esta no solo."
+          },
+          "age_s": {
+            "type": ["number", "null"],
+            "minimum": 0.0,
+            "description": "Idade da posicao em segundos, quando a fonte informa 'seen'."
+          }
+        }
+      }
+    }
+  }
+}

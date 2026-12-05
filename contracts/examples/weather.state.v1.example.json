@@ -1,0 +1,16 @@
+{
+  "source": "aviationweather.gov",
+  "observed_at": "2026-12-05T16:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "station": "SBGR",
+  "metar": "SBGR 051600Z 12008KT 9999 SCT030 27/19 Q1015",
+  "flight_category": "VFR",
+  "wind_dir_deg": 120.0,
+  "wind_kt": 8.0,
+  "visibility_sm": 6.21,
+  "temp_c": 27.0,
+  "dewpoint_c": 19.0,
+  "altim_hpa": 1015.0
+}

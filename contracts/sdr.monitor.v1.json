@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/sdr.monitor.v1.json",
+  "title": "SdrMonitorV1",
+  "description": "Catalogo de streams SDR externos read-only publicado no WS 9001 (topico 'sdr.monitor'). Formato ratificado L-W3: URL + metadados (LiveATC / websdr / kiwisdr); o service NAO demodula, NAO baixa audio e NAO escreve em nenhum sistema. O player (navegador) e quem consome a URL.",
+  "type": "object",
+  "required": [
+    "source",
+    "observed_at",
+    "degraded",
+    "reason",
+    "stale",
+    "count",
+    "streams"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": ["liveatc", "websdr", "kiwisdr", "catalog", "none"],
+      "description": "Origem do catalogo publicado. 'catalog' quando agrega mais de um provider; 'none' quando nenhum catalogo carregou."
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 do carregamento do catalogo."
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true quando o catalogo esta indisponivel/invalido ou quando o ultimo catalogo conhecido esta stale."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "Motivo legivel da degradacao. null quando degraded == false."
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true quando 'streams' e o ultimo catalogo conhecido e a leitura atual falhou."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 200,
+      "description": "Numero de streams em 'streams'; 0 significa catalogo vazio, nunca silencio interpretado como audio valido."
+    },
+    "streams": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "label",
+          "url",
+          "format",
+          "frequency_khz",
+          "airport",
+          "verified",
+          "notes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "description": "Identificador estavel do stream (chave para o seletor do consumidor)."
+          },
+          "provider": {
+            "type": "string",
+            "enum": ["liveatc", "websdr", "kiwisdr"],
+            "description": "Provider do stream."
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Rotulo exibivel do stream."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "maxLength": 500,
+            "description": "URL do stream ou da pagina do receptor; consumida apenas pelo player do navegador."
+          },
+          "format": {
+            "type": "string",
+            "enum": ["mp3", "aac", "ogg", "opus", "html"],
+            "description": "Formato declarado do stream ('html' quando o provider exige pagina interativa)."
+          },
+          "frequency_khz": {
+            "type": ["number", "null"],
+            "minimum": 0.0,
+            "maximum": 3000000.0,
+            "description": "Frequencia central em kHz quando conhecida."
+          },
+          "airport": {
+            "type": ["string", "null"],
+            "pattern": "^[A-Z0-9]{3,4}$",
+            "description": "ICAO/IATA associado, quando aplicavel."
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "true somente quando o catalogo declara o stream verificado; o service nao baixa audio para verificar."
+          },
+          "notes": {
+            "type": ["string", "null"],
+            "maxLength": 200,
+            "description": "Observacao curta (ex.: 'requer clique para iniciar no navegador')."
+          }
+        }
+      }
+    }
+  }
+}

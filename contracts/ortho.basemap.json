@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/ortho.basemap.json",
+  "title": "OrthoBasemapV1",
+  "description": "Contrato do basemap ortofotografico externo publicado no WS 9001 (topico 'ortho.basemap'). Provider unico ratificado: ESRI World Imagery, tiles XYZ gratuitos sem chave. O nome NAO termina em '.v1' (L-W6): a varredura de scripts/validate_contracts.py cobre apenas '*.v1.json', por isso o gate da Lane A faz a checagem explicita deste par. Ausencia do contrato e degradacao visivel para o consumidor, nunca tile inventado.",
+  "type": "object",
+  "required": [
+    "source",
+    "observed_at",
+    "degraded",
+    "reason",
+    "stale",
+    "provider",
+    "name",
+    "url_template",
+    "scheme",
+    "tile_size",
+    "min_zoom",
+    "max_zoom",
+    "attribution",
+    "requires_api_key"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "const": "esri-world-imagery",
+      "description": "Origem do basemap (proveniencia)."
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 em que o contrato foi publicado."
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true quando o provider foi declarado indisponivel; o consumidor deve exibir aviso em vez de mapas vazios silenciosos."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "Motivo legivel da degradacao. null quando degraded == false."
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true quando o contrato publicado e a ultima configuracao conhecida e o provider nao respondeu."
+    },
+    "provider": {
+      "type": "string",
+      "const": "esri-world-imagery",
+      "description": "Identificador do provider de tiles."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Rotulo exibivel do basemap."
+    },
+    "url_template": {
+      "type": "string",
+      "pattern": "^https://[^ ]*\\{z\\}[^ ]*\\{y\\}[^ ]*\\{x\\}[^ ]*$",
+      "description": "Template XYZ HTTPS com os placeholders {z}, {y} e {x} nesta ordem (padrao ESRI)."
+    },
+    "scheme": {
+      "type": "string",
+      "const": "xyz",
+      "description": "Esquema de numeracao de tiles; XYZ e o unico ratificado."
+    },
+    "tile_size": {
+      "type": "integer",
+      "enum": [256, 512],
+      "description": "Lado do tile em pixels."
+    },
+    "min_zoom": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 22,
+      "description": "Zoom minimo suportado pelo provider."
+    },
+    "max_zoom": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 23,
+      "description": "Zoom maximo suportado pelo provider."
+    },
+    "attribution": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Texto de atribuicao obrigatorio exibido pelo consumidor."
+    },
+    "requires_api_key": {
+      "type": "boolean",
+      "const": false,
+      "description": "Ratificado: tiles gratuitos sem chave (PREMISSAS 05/12/2026)."
+    }
+  }
+}

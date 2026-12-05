@@ -1,0 +1,50 @@
+{
+  "source": "opensky",
+  "observed_at": "2026-12-05T16:00:05Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "bbox": {
+    "lat_min": -24.0,
+    "lat_max": -23.0,
+    "lon_min": -47.0,
+    "lon_max": -46.0
+  },
+  "range_nm": 40.0,
+  "count": 3,
+  "aircraft": [
+    {
+      "icao24": "e495a1",
+      "callsign": "GLO1234",
+      "lat": -23.4356,
+      "lon": -46.4731,
+      "alt_ft": 12500.0,
+      "ground_speed_kt": 285.0,
+      "heading_deg": 342.5,
+      "on_ground": false,
+      "age_s": 4.0
+    },
+    {
+      "icao24": "a1b2c3",
+      "callsign": "AZU4321",
+      "lat": -23.6278,
+      "lon": -46.6562,
+      "alt_ft": 0.0,
+      "ground_speed_kt": 12.0,
+      "heading_deg": 90.0,
+      "on_ground": true,
+      "age_s": 9.0
+    },
+    {
+      "icao24": "0d0e0f",
+      "callsign": null,
+      "lat": -23.5123,
+      "lon": -46.3312,
+      "alt_ft": 3800.0,
+      "ground_speed_kt": 145.0,
+      "heading_deg": 18.0,
+      "on_ground": false,
+      "age_s": 2.0
+    }
+  ]
+}

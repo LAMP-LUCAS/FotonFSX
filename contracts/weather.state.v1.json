@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/weather.state.v1.json",
+  "title": "WeatherStateV1",
+  "description": "Estado meteorologico externo read-only publicado no WS 9001 (topico 'weather.state'). Primaria: METAR de aviationweather.gov; fallback: Open-Meteo. O service nao deriva aeroporto: 'station' chega como entrada (L-W5). Fonte indisponivel vira 'degraded: true' com 'reason' preenchido; sem dado novo, 'stale: true' marca o ultimo dado conhecido.",
+  "type": "object",
+  "required": [
+    "source",
+    "observed_at",
+    "degraded",
+    "reason",
+    "stale",
+    "station",
+    "metar",
+    "flight_category",
+    "wind_dir_deg",
+    "wind_kt",
+    "visibility_sm",
+    "temp_c",
+    "dewpoint_c",
+    "altim_hpa"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": ["aviationweather.gov", "open-meteo", "none"],
+      "description": "Fonte que originou os valores exibidos. 'none' quando nenhuma fonte respondeu e nao ha dado anterior."
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da observacao na fonte (nao do momento da publicacao)."
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true quando a fonte primaria falhou ou quando nao ha dado fresco; nunca false para dado stale."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "Motivo legivel da degradacao (ex.: 'aviationweather.gov timeout 5s; fallback open-meteo ok'). null quando degraded == false."
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true quando os valores sao o ultimo dado conhecido e nenhuma fonte respondeu no ciclo atual."
+    },
+    "station": {
+      "type": ["string", "null"],
+      "pattern": "^[A-Z0-9]{4}$",
+      "description": "ICAO da estacao METAR (entrada do consumidor/operador, nao derivada geoespacialmente pelo service). null no fallback Open-Meteo."
+    },
+    "metar": {
+      "type": ["string", "null"],
+      "maxLength": 512,
+      "description": "METAR bruto da estacao; exibido sem interpretacao pelo service. null no fallback Open-Meteo."
+    },
+    "flight_category": {
+      "type": ["string", "null"],
+      "enum": ["VFR", "MVFR", "IFR", "LIFR", null],
+      "description": "Categoria de voo reportada pela fonte primaria; null quando indisponivel."
+    },
+    "wind_dir_deg": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "exclusiveMaximum": 360.0,
+      "description": "Direcao do vento em graus (0 <= x < 360). null quando calmo ou desconhecido."
+    },
+    "wind_kt": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 250.0,
+      "description": "Velocidade do vento em nos."
+    },
+    "visibility_sm": {
+      "type": ["number", "null"],
+      "minimum": 0.0,
+      "maximum": 100.0,
+      "description": "Visibilidade em milhas terrestres."
+    },
+    "temp_c": {
+      "type": ["number", "null"],
+      "minimum": -80.0,
+      "maximum": 60.0,
+      "description": "Temperatura em graus Celsius."
+    },
+    "dewpoint_c": {
+      "type": ["number", "null"],
+      "minimum": -90.0,
+      "maximum": 60.0,
+      "description": "Ponto de orvalho em graus Celsius."
+    },
+    "altim_hpa": {
+      "type": ["number", "null"],
+      "minimum": 850.0,
+      "maximum": 1100.0,
+      "description": "Ajuste do altimetro em hPa, normalizado pelo service quando a fonte entrega inHg."
+    }
+  }
+}
