@@ -124,6 +124,15 @@ Preencher antes de qualquer sessão multi-executor. Posse deve ser disjunta; dif
 
 Regra de ouro: nenhuma lista de "Arquivos de posse" se sobrepõe entre duas lanes.
 
+### Matriz ativa — FATIA 1 (05/12/2026)
+
+| Lane | Arquivos de posse (exclusivos) | Estado | Modelo principal | Fallback 1 | Fallback 2 | Watcher timeout |
+|---|---|---|---|---|---|---|
+| A | `contracts/weather.state.v1.json`, `contracts/traffic.state.v1.json`, `contracts/ortho.basemap.json`, `contracts/examples/*` (novos), `packages/weather-svc/`, `packages/traffic-svc/`, `packages/sdr-stub/` | MILESTONE (preparada) | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+| B | `packages/companion-hud/js/kneeboard/`, `packages/companion-hud/css/kneeboard.css`, `packages/companion-hud/index.html` (somente bootstrap do registry) | MILESTONE (preparada) | DeepSeek V4.1 Flash | Big Pickle | Flint 40B | 60 min |
+
+Worktrees: `L:\LABORATORIO\foton-fatia1-laneA` (`feat/fatia1-contracts-services`) e `L:\LABORATORIO\foton-fatia1-laneB` (`feat/fatia1-kneeboard`), ambos criados de `main@b4b8df0`. Prompts: `hub/fatia1-laneA/prompt.md` e `hub/fatia1-laneB/prompt.md` (guard_lint VERDE).
+
 ---
 
 ## 5. Protocolo de merge
@@ -208,3 +217,33 @@ Todos os 3 probes E1/E2/E3 resolvidos com prova (saídas literais abaixo).
 - Credenciais de push configuradas no credential manager da máquina.
 
 Status: AMBIENTE RESOLVIDO. Nenhuma parada necessária.
+
+---
+
+## 10. FATIA 1 — Fundação do Kneeboard (preparação)
+
+Sessão de preparação em 05/12/2026: prompts de lane, worktrees, matriz de posse e estado do hub escritos; nenhum contrato/service/painel implementado ainda.
+
+### 10.1 Baseline e transição
+
+- Operador ratificou waiver explícito do T3 para fins de baseline; `fix/wave0-gate@c93dd74` mergeado em `main` com `--no-ff` → `b4b8df0`.
+- `feat/hud-truth` não tinha commits novos (ancestral de `main`); worktree `foton-lane6` preservado.
+- `origin/main` permanece em `a1dd41d`: sem push e sem tag nesta preparação. T3 humano continua pendente em `docs/04-desenvolvimento/waves.md`.
+
+### 10.2 Gates parametrizados da fatia
+
+| Alvo | Comando reproduzível | Evidência |
+|---|---|---|
+| Contratos `*.v1.json` | `just validate` | pares schema/exemplo validados |
+| `ortho.basemap.json` | checagem explícita com `Draft202012Validator.check_schema` + validação do exemplo | fora do glob do validador (L-W6) |
+| Services no WS 9001 | `python scripts/validate_stream.py --seconds 20` | envelopes publicados por contrato |
+| Auditoria | `just audit-check` | checklist executável |
+| Build .NET | `C:\Program Files (x86)\dotnet\dotnet.exe build packages/sim-bridge -c Release` | exit 0 |
+| HUD visual | capturas dos 3 estados (ok/degradado/ausente), embaralhadas | julgamento do Verificador B, sem código e sem regras |
+| Integração | `git diff main...<laneA> --name-only` ∩ `git diff main...<laneB> --name-only` | interseção vazia |
+
+### 10.3 Regras de posse da fatia
+
+- Lane A não edita `companion-hud/` nem `sim-bridge/`; `contracts/` só recebe os 4 schemas novos e exemplos.
+- Lane B não edita módulos HUD existentes; `index.html` só recebe o bootstrap do registry; nenhuma escrita no sim.
+- Merge `revert -m 1` com motivo em `STATE.md` e `docs/lacunas.md` se qualquer gate falhar.

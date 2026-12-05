@@ -48,3 +48,33 @@
 | Onda 0 | *Pendente* | Operador | *Pendente* | `wave-0` | Aguardando implementação e live de 05/12 |
 
 > Referência M-T (addendum v5): checklist de T3+S4 em `hub\lane0\t3-checklist.md`. T3 é gate humano — executar e registrar nesta tabela antes de qualquer merge/tag `wave-0` (M-HALT2).
+
+---
+
+## FATIA 1 — Fundação do Kneeboard (Onda 2-display)
+
+**Objetivo:** display-first com contratos fechados — 4 contratos de dados externos, 3 services read-only e HUD kneeboard com degradação visível. Sem IA/tutor e sem injeção no sim (ADR-007 fica para depois da validação dos contratos).
+
+**Estado desta sessão:** preparação da orquestração concluída; nenhum contrato, service ou painel implementado. Worktrees e prompts das lanes A/B prontos no hub; `guard_lint` VERDE nos dois prompts.
+
+### Transição de baseline
+
+- `fix/wave0-gate@c93dd74` mergeado em `main` via `--no-ff` → `b4b8df0`, sob **waiver explícito do operador em 05/12/2026** para fins de baseline da fatia.
+- `feat/hud-truth` não possuía commits novos; nada a mergear.
+- **O waiver não é T3 humano observado.** A tabela de T3 acima permanece com resultado pendente; tag `wave-0` e push único continuam bloqueados até o spot humano e os gates.
+
+### Checklist da fatia
+
+- [ ] M1 — 4 schemas Draft 2020-12 + exemplos (`weather.state.v1`, `traffic.state.v1`, `ortho.basemap`, `sdr.monitor.v1`) e meta-validação.
+- [ ] M2 — `weather-svc`, `traffic-svc`, `sdr-stub` publicando no WS 9001, com prova de degradação por fonte derrubada.
+- [ ] M3 — registry de painéis + basemap ESRI + clima + tráfego + SDR; 3 estados por painel para o crítico cego.
+- [ ] M4 — diff-intersection vazio + `just doctor` / `just validate` / `just audit-check` / `dotnet build` / `python scripts/validate_stream.py --seconds 20`.
+- [ ] Tag `wave-0` + push único + `STATE.md` coerente (somente após spot humano).
+
+### Premissas ratificadas em 05/12/2026
+
+SDR = URL + metadados sem demodulação; ADS-B dump1090-compatível (`:8080/json`); METAR nearest por lat/lon; ESRI World Imagery sem chave; read-only total; IA/tutor na Onda 3.
+
+### Lacunas abertas
+
+`L-W6` (`ortho.basemap.json` fora do glob do validador), `L-W7` (publicação WS 9001 sem tocar `sim-bridge/`, bloqueante), `L-W8` (posse de `packages/**`), `L-W9` (crítico cego e humano spot). Detalhes em `lacunas.md` §4.

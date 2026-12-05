@@ -45,3 +45,21 @@
 | **X06** | Hardware SDR específico (RTL-SDR vs Airspy) | Compatibilidade de `radio-svc` T2 | Se `L07` evoluir para SDR físico — Operador | 🟡 Aberta |
 | **X07** | Portabilidade Linux para serviços auxiliares | FSX exige Windows, mas HUD/IA poderiam rodar em outro host | Assumido Windows-only na Onda 0/1; revisar se houver 2º PC | 🟡 Aberta |
 | **X08** | Política de retenção da Blackbox (`.jsonl`) | Arquivos podem crescer em voos longos | Definir rotação de 30 dias em `docs/` na Onda 1 — `A6` | 🟡 Aberta |
+
+---
+
+## 4. FATIA 1 — Fundação do Kneeboard (05/12/2026)
+
+Ratificadas pelo operador em 05/12/2026: `L-W3` (SDR = URL + metadados, sem demodulação), `L-W4` (ADS-B dump1090-compatível, `:8080/json`), `L-W5` (METAR nearest por lat/lon, derivado no cliente). Premissas ratificadas: ESRI World Imagery sem chave, read-only total, sem injeção até ADR-007, IA/tutor na Onda 3.
+
+| ID | Lacuna | Impacto | Padrão / decisão | Status |
+|---|---|---|---|---|
+| **L-W6** | `ortho.basemap.json` não casa com o glob `*.v1.json` de `scripts/validate_contracts.py` | `just validate` não cobre o schema nem o exemplo | Manter o nome do ALVO e acrescentar checagem explícita com `Draft202012Validator.check_schema` no gate da Lane A; `scripts/**` não é editado | 🟡 Aberta — contornada no gate |
+| **L-W7** | Como os services publicam no WS 9001 sem editar `sim-bridge/` | Bloqueia M2.4; `sim-bridge` já é o servidor da porta 9001 | Proposta: relay de tópicos da fatia agregando os publishers, com `sim-bridge` preservado. Sem ratificação, Lane A para e registra ALERTS | 🔴 Aberta — bloqueante |
+| **L-W8** | `docs/agent-architecture.md` §7 proíbe `packages/**`, mas o ALVO exige `packages/weather-svc`, `traffic-svc`, `sdr-stub` | Contradição entre camada de orquestração e módulos de produto | Interpretar a restrição §7 como válida para a camada de orquestração, não para os módulos desta fatia | 🟡 Aberta — interpretação adotada |
+| **L-W9** | Quem executa o crítico visual cego e onde entra o humano spot | Define a régua do gate B | Sessão B recebe só as imagens embaralhadas, sem código e sem regras; humano faz spot no push | 🟡 Aberta — padrão adotado |
+| **L-T3-WAIVER** | T3 humano ainda não observado, mas baseline pós-lane-5 exigida | Merge em `main` antes do registro humano | Operador ratificou waiver explícito em 05/12/2026 apenas para baseline (`b4b8df0`); tabela T3 em `docs/04-desenvolvimento/waves.md` segue pendente; tag/push bloqueados | ⚠️ Waiver registrado — não é T3 verde |
+
+### Regressão pós-aprovação
+
+Se qualquer gate da fatia falhar após aprovação: `revert -m 1` do merge correspondente e motivo registrado neste arquivo e em `STATE.md` do hub.
