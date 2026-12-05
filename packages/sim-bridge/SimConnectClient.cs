@@ -1,17 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 
 using SimBridge.Models;
-using Microsoft.FlightSimulator.SimConnect;
 
 namespace SimBridge;
 
 /// <summary>
 /// Contrato de leitura de estado do simulador.
-/// Implementado por <see cref="SimConnectClient"/> (modo live, quando SIMCONNECT_AVAILABLE)
-/// e por <see cref="MockSimConnectClient"/> (modo replay / sem SDK do FSX).
+/// Implementado por <see cref="SimConnectClient"/> (modo live, P/Invoke nativo)
+/// e por <see cref="MockSimConnectClient"/> (modo replay / sem FSX).
 /// </summary>
 public interface ISimConnectReader
 {
@@ -25,11 +25,10 @@ public interface ISimConnectReader
     void Disconnect();
 }
 
-#if SIMCONNECT_AVAILABLE
 /// <summary>
-/// Cliente SimConnect para leitura (somente leitura — sem escrita de controles) das 5 SimVars
-/// do contrato <c>sim.state.v1</c>. Nunca lança exceções para o chamador: falhas de conexão
-/// são logadas como aviso e retomadas com backoff exponencial simples.
+/// Cliente SimConnect nativo (P/Invoke direto contra SimConnect.dll do WinSxS).
+/// Lê as 5 SimVars do contrato <c>sim.state.v1</c> (somente leitura — sem escrita de controles).
+/// Nunca lança exceções para o chamador em callbacks: falhas são logadas e tratadas com backoff.
 /// </summary>
 public sealed class SimConnectClient : ISimConnectReader, IDisposable
 {
@@ -41,18 +40,65 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
     private static readonly TimeSpan InitialReconnectDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan MaxReconnectDelay = TimeSpan.FromSeconds(30);
 
-    // Subject mínimo sem dependência externa (System.Reactive), usado para expor IObservable<SimState>.
+    // Subject mínimo sem dependência externa (System.Reative), usado para expor IObservable<SimState>.
     private readonly SimStateSubject _subject = new();
     private readonly object _lock = new();
 
-    private SimConnect? _simConnect;
+    private IntPtr _hSimConnect;
+    private bool _connected;
     private Thread? _receiverThread;
     private CancellationTokenSource? _cts;
     private Timer? _reconnectTimer;
     private TimeSpan _reconnectDelay = InitialReconnectDelay;
 
-    /// <summary>Fluxo consumido pelo Publisher (Sistema.Reactive compatível).</summary>
+    /// <summary>Caminho da DLL nativa encontrada no WinSxS (ou copiada para o output dir).</summary>
+    private static string? _simConnectDllPath;
+
+    /// <summary>Fluxo consumido pelo Publisher.</summary>
     public IObservable<SimState> StateStream => _subject;
+
+    /// <summary>Se a conexão com o FSX está ativa.</summary>
+    public bool IsConnected => _connected;
+
+    // Caminhos candidatos da DLL nativa (assembly side-by-side registrado do FSX:SE).
+    private static readonly string[] SimConnectDllCandidates =
+    {
+        @"C:\Windows\WinSxS\Fusion\x86_microsoft.flightsimulator.simconnect_67c7c14424d61b5b_none_7a98ffdea9fe1e16\10.0\10.0.61259.0\SimConnect.dll",
+        @"C:\Windows\WinSxS\x86_microsoft.flightsimulator.simconnect_67c7c14424d61b5b_none_7a98ffdea9fe1e16\10.0\10.0.61259.0\SimConnect.dll",
+    };
+
+    // --- P/Invoke (assinaturas conferidas no SimConnect.h do FSX SDK; StdCall, CharSet.Ansi) ---
+    [DllImport("SimConnect.dll", CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Ansi)]
+    private static extern int SimConnect_Open(out IntPtr phSimConnect, string szName, IntPtr hWnd, uint UserEventWin32, IntPtr hEventHandle, uint ConfigIndex);
+
+    [DllImport("SimConnect.dll", CallingConvention = CallingConvention.StdCall, CharSet = CharSet.Ansi)]
+    private static extern int SimConnect_AddToDataDefinition(IntPtr hSimConnect, uint DefineID, string DatumName, string UnitsName, uint DatumType, float fEpsilon, uint DatumID);
+
+    [DllImport("SimConnect.dll", CallingConvention = CallingConvention.StdCall)]
+    private static extern int SimConnect_RequestDataOnSimObject(IntPtr hSimConnect, uint RequestID, uint DefineID, uint ObjectID, uint Period, uint Flags, uint origin, uint interval, uint limit);
+
+    [DllImport("SimConnect.dll", CallingConvention = CallingConvention.StdCall)]
+    private static extern int SimConnect_GetNextDispatch(IntPtr hSimConnect, out IntPtr ppData, out uint pcbData);
+
+    [DllImport("SimConnect.dll", CallingConvention = CallingConvention.StdCall)]
+    private static extern int SimConnect_Close(IntPtr hSimConnect);
+
+    // --- Constantes transcritas de SimConnect.h ---
+    private const uint SIMCONNECT_UNUSED = 0xFFFFFFFFu;
+    private const uint SIMCONNECT_OBJECT_ID_USER = 0u;
+
+    // SIMCONNECT_RECV_ID
+    private const uint SIMCONNECT_RECV_ID_NULL = 0;
+    private const uint SIMCONNECT_RECV_ID_EXCEPTION = 1;
+    private const uint SIMCONNECT_RECV_ID_OPEN = 2;
+    private const uint SIMCONNECT_RECV_ID_QUIT = 3;
+    private const uint SIMCONNECT_RECV_ID_SIMOBJECT_DATA = 8;
+
+    // SIMCONNECT_DATATYPE
+    private const uint SIMCONNECT_DATATYPE_FLOAT64 = 4;
+
+    // SIMCONNECT_PERIOD
+    private const uint SIMCONNECT_PERIOD_SECOND = 4;
 
     public void Connect()
     {
@@ -70,6 +116,7 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             StopReceiverLocked();
             StopReconnectTimerLocked();
             _reconnectDelay = InitialReconnectDelay;
+            _connected = false;
         }
     }
 
@@ -80,99 +127,156 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Tenta estabelecer a conexão SimConnect. Assume que o caller já detém <see cref="_lock"/>.</summary>
+    /// <summary>Tenta estabelecer a conexão SimConnect nativa. Assume que o caller já detém <see cref="_lock"/>.</summary>
     private void AttemptConnectLocked()
     {
-        if (_simConnect != null)
+        if (_connected)
         {
             return;
         }
 
         try
         {
-            // hWnd = IntPtr.Zero: processo console sem janela própria; o wrapper dispatcha
-            // mensagens via ReceiveMessage() no loop de recepção próprio.
-            var simConnect = new SimConnect(ClientName, IntPtr.Zero, IntPtr.Zero, 0);
+            // Fallback: se o SetDllImportResolver não resolveu, copia a DLL para o output dir
+            // para que o DllImport a encontre ao lado do EXE.
+            if (_simConnectDllPath is null)
+            {
+                var outputDir = AppContext.BaseDirectory;
+                var outputDll = Path.Combine(outputDir, "SimConnect.dll");
+                var source = SimConnectDllCandidates.FirstOrDefault(File.Exists);
+                if (source is not null)
+                {
+                    File.Copy(source, outputDll, overwrite: true);
+                    _simConnectDllPath = source;
+                }
+            }
 
-            simConnect.OnRecvOpen += OnSimConnectOpen;
-            simConnect.OnRecvQuit += OnSimConnectQuit;
-            simConnect.OnRecvException += OnSimConnectException;
-            simConnect.OnRecvSimobjectData += OnRecvSimobjectData;
+            if (_simConnectDllPath is null)
+            {
+                throw new SimConnectException("SimConnect.dll nativa não encontrada no WinSxS.");
+            }
 
-            // Registro das 5 SimVars do contrato sim.state.v1.
-            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_LATITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_LONGITUDE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_ALTITUDE", "feet", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(0, DefinitionId, "AIRSPEED_INDICATED", "knots", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
-            simConnect.AddToDataDefinition(0, DefinitionId, "PLANE_HEADING_DEGREES_TRUE", "degrees", 0.0f, SIMCONNECT_DATATYPE.FLOAT64);
+            int hr = SimConnect_Open(out IntPtr h, ClientName, IntPtr.Zero, 0, IntPtr.Zero, 0);
+            if (hr != 0)
+            {
+                throw new SimConnectException($"SimConnect_Open falhou com hr=0x{hr:X8} ({hr}). Verifique se o FSX:SE está aberto.");
+            }
 
-            // Solicita dados da aeronave do usuário (SIMCONNECT_OBJECT_ID_USER = 0).
-            simConnect.RequestDataOnSimObject(
+            _hSimConnect = h;
+            _connected = true;
+
+            // Registro das 5 SimVars do contrato sim.state.v1 (NOMES COM ESPAÇO, conforme SimConnect.h).
+            AddDefinition("PLANE LATITUDE", "degrees");
+            AddDefinition("PLANE LONGITUDE", "degrees");
+            AddDefinition("PLANE ALTITUDE", "feet");
+            AddDefinition("AIRSPEED INDICATED", "knots");
+            AddDefinition("PLANE HEADING DEGREES TRUE", "degrees");
+
+            // Solicita dados da aeronave do usuário (SIMCONNECT_OBJECT_ID_USER = 0), 1 Hz.
+            int hrReq = SimConnect_RequestDataOnSimObject(
+                _hSimConnect,
                 RequestId,
                 DefinitionId,
-                0u,
-                SIMCONNECT_PERIOD.SECOND,
-                SIMCONNECT_DATA_REQUEST_FLAG.DEFAULT,
-                0,
-                0,
-                0);
+                SIMCONNECT_OBJECT_ID_USER,
+                SIMCONNECT_PERIOD_SECOND,
+                0, // Flags: DEFAULT
+                0, // origin
+                0, // interval
+                0); // limit
+            if (hrReq != 0)
+            {
+                throw new SimConnectException($"RequestDataOnSimObject falhou com hr=0x{hrReq:X8} ({hrReq}).");
+            }
 
-            _simConnect = simConnect;
             _cts = new CancellationTokenSource();
             _receiverThread = new Thread(ReceiveLoop) { IsBackground = true };
             _receiverThread.Start(_cts.Token);
 
             _reconnectDelay = InitialReconnectDelay;
-            Console.WriteLine("[sim-bridge] SimConnect: conectado ao FSX.");
+            Console.WriteLine("[sim-bridge] SimConnect nativo: conectado ao FSX (hr=0x00000000).");
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not SimConnectException)
         {
-            _simConnect = null;
-            Console.WriteLine(
-                $"[sim-bridge] AVISO: não foi possível conectar ao FSX via SimConnect ({ex.Message}). " +
-                $"Nova tentativa em {_reconnectDelay.TotalSeconds}s...");
+            _connected = false;
+            _hSimConnect = IntPtr.Zero;
+            Console.WriteLine($"[sim-bridge] AVISO: não foi possível conectar ao FSX via SimConnect nativo ({ex.Message}). " +
+                              $"Nova tentativa em {_reconnectDelay.TotalSeconds}s...");
+            ScheduleReconnectLocked();
+        }
+        catch (SimConnectException ex)
+        {
+            _connected = false;
+            _hSimConnect = IntPtr.Zero;
+            Console.WriteLine($"[sim-bridge] AVISO: {ex.Message} Nova tentativa em {_reconnectDelay.TotalSeconds}s...");
             ScheduleReconnectLocked();
         }
     }
 
-    private void OnSimConnectOpen(SimConnect sender, SIMCONNECT_RECV_OPEN data)
+    private void AddDefinition(string datumName, string unitsName)
     {
-        Console.WriteLine("[sim-bridge] SimConnect: sessão aberta pelo FSX.");
+        int hr = SimConnect_AddToDataDefinition(
+            _hSimConnect,
+            DefinitionId,
+            datumName,
+            unitsName,
+            SIMCONNECT_DATATYPE_FLOAT64,
+            0.0f,
+            SIMCONNECT_UNUSED);
+        if (hr != 0)
+        {
+            throw new SimConnectException($"AddToDataDefinition '{datumName}' falhou com hr=0x{hr:X8} ({hr}).");
+        }
     }
 
-    private void OnSimConnectQuit(SimConnect sender, SIMCONNECT_RECV_QUIT data)
+    private void OnQuit()
     {
-        Console.WriteLine("[sim-bridge] SimConnect: o FSX encerrou a sessão (OnRecvQuit). Reconectando...");
+        Console.WriteLine("[sim-bridge] SimConnect: o FSX encerrou a sessão (QUIT). Reconectando...");
         Reconnect();
     }
 
-    private void OnSimConnectException(SimConnect sender, SIMCONNECT_RECV_EXCEPTION data)
+    private void OnException(uint dwException)
     {
-        Console.WriteLine($"[sim-bridge] AVISO: exceção recebida do SimConnect (dwException={data.dwException}).");
+        Console.WriteLine($"[sim-bridge] AVISO: exceção recebida do SimConnect (dwException=0x{dwException:X8} ({dwException})).");
     }
 
     /// <summary>Callback de dados de objeto simulado. Preenche <see cref="SimState"/> com os 5 campos + timestamp.</summary>
-    private void OnRecvSimobjectData(SimConnect sender, SIMCONNECT_RECV_SIMOBJECT_DATA data)
+    private void OnSimobjectData(IntPtr ppData, uint pcbData)
     {
         try
         {
-            if (data.dwRequestID != RequestId)
+            // dwID em offset 8 (após dwSize=0, dwVersion=4).
+            uint dwID = (uint)Marshal.ReadInt32(ppData, 8);
+            if (dwID != SIMCONNECT_RECV_ID_SIMOBJECT_DATA)
             {
                 return;
             }
 
-            if (!TryReadVars(data, out var vars))
+            // dwData offset = 40 (3 campos base × 4 + 7 campos × 4 = 40 bytes).
+            long latRaw = Marshal.ReadInt64(ppData, 40);
+            long lonRaw = Marshal.ReadInt64(ppData, 48);
+            long altRaw = Marshal.ReadInt64(ppData, 56);
+            long iasRaw = Marshal.ReadInt64(ppData, 64);
+            long hdgRaw = Marshal.ReadInt64(ppData, 72);
+
+            double lat = BitConverter.Int64BitsToDouble(latRaw);
+            double lon = BitConverter.Int64BitsToDouble(lonRaw);
+            double alt = BitConverter.Int64BitsToDouble(altRaw);
+            double ias = BitConverter.Int64BitsToDouble(iasRaw);
+            double hdg = BitConverter.Int64BitsToDouble(hdgRaw);
+
+            if (!double.IsFinite(lat) || !double.IsFinite(lon) || !double.IsFinite(alt) ||
+                !double.IsFinite(ias) || !double.IsFinite(hdg))
             {
-                Console.WriteLine("[sim-bridge] AVISO: não foi possível extrair os SimVars do pacote recebido.");
+                Console.WriteLine("[sim-bridge] AVISO: SimVars recebidos não são finitos; descartando amostra.");
                 return;
             }
 
             var state = new SimState(
-                vars.Latitude,
-                vars.Longitude,
-                vars.AltitudeFt,
-                vars.IndicatedAirspeedKts,
-                vars.TrueHeadingDeg,
+                lat,
+                lon,
+                alt,
+                ias,
+                hdg,
                 DateTime.UtcNow);
 
             _subject.OnNext(state);
@@ -184,46 +288,13 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
-    private static bool TryReadVars(SIMCONNECT_RECV_SIMOBJECT_DATA data, out SimVarsData vars)
-    {
-        vars = default;
-        var ptr = GetDataBufferPointer(data);
-        if (ptr == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        vars = Marshal.PtrToStructure<SimVarsData>(ptr);
-        return true;
-    }
-
-    private static IntPtr GetDataBufferPointer(SIMCONNECT_RECV_SIMOBJECT_DATA data)
-    {
-        // O ponteiro do buffer de dados é exposto de formas distintas consoante a versão
-        // do wrapper gerenciado do SDK. Tenta os campos mais comuns; se nenhum existir,
-        // o chamador trata como indisponível e loga aviso.
-        foreach (var name in new[] { "dwData", "pData", "Data" })
-        {
-            var field = data.GetType().GetField(
-                name,
-                System.Reflection.BindingFlags.Instance |
-                System.Reflection.BindingFlags.Public |
-                System.Reflection.BindingFlags.NonPublic);
-            if (field != null && field.FieldType == typeof(IntPtr))
-            {
-                return (IntPtr)field.GetValue(data)!;
-            }
-        }
-
-        return IntPtr.Zero;
-    }
-
     private void Reconnect()
     {
         lock (_lock)
         {
             StopReceiverLocked();
-            _simConnect = null;
+            _connected = false;
+            _hSimConnect = IntPtr.Zero;
             ScheduleReconnectLocked();
         }
     }
@@ -277,18 +348,19 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
             _receiverThread = null;
         }
 
-        if (_simConnect != null)
+        if (_connected && _hSimConnect != IntPtr.Zero)
         {
             try
             {
-                _simConnect.Dispose();
+                SimConnect_Close(_hSimConnect);
             }
             catch
             {
                 // Ignorado no desligamento.
             }
 
-            _simConnect = null;
+            _connected = false;
+            _hSimConnect = IntPtr.Zero;
         }
     }
 
@@ -318,8 +390,37 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         {
             try
             {
-                // Bloqueante: despacha mensagens SimConnect e dispara os eventos registrados.
-                _simConnect?.ReceiveMessage();
+                int hr = SimConnect_GetNextDispatch(_hSimConnect, out IntPtr ppData, out uint pcbData);
+                if (hr != 0 || ppData == IntPtr.Zero)
+                {
+                    // Sem dados disponíveis neste instante; aguarda curto período.
+                    Thread.Sleep(20);
+                    continue;
+                }
+
+                // dwID em offset 8.
+                uint dwID = (uint)Marshal.ReadInt32(ppData, 8);
+
+                if (dwID == SIMCONNECT_RECV_ID_SIMOBJECT_DATA)
+                {
+                    OnSimobjectData(ppData, pcbData);
+                }
+                else if (dwID == SIMCONNECT_RECV_ID_EXCEPTION)
+                {
+                    uint dwException = (uint)Marshal.ReadInt32(ppData, 12);
+                    OnException(dwException);
+                }
+                else if (dwID == SIMCONNECT_RECV_ID_QUIT)
+                {
+                    // Sai do loop e dispara reconnect.
+                    break;
+                }
+                else if (dwID == SIMCONNECT_RECV_ID_OPEN)
+                {
+                    // Sessão aberta pelo FSX (já tratada pelo Open bem-sucedido).
+                }
+
+                Thread.Sleep(20);
             }
             catch (OperationCanceledException)
             {
@@ -339,19 +440,10 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         }
     }
 
-    /// <summary>
-    /// Layout de memória dos 5 SimVars solicitados, na mesma ordem do registro em
-    /// <see cref="AttemptConnectLocked"/>. SimConnect entrega os dados como blocos contíguos
-    /// de doubles (little-endian), sem padding entre campos.
-    /// </summary>
-    [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private struct SimVarsData
+    /// <summary>Exceção específica de falha do SimConnect nativo.</summary>
+    private sealed class SimConnectException : Exception
     {
-        public double Latitude;             // PLANE_LATITUDE
-        public double Longitude;            // PLANE_LONGITUDE
-        public double AltitudeFt;           // PLANE_ALTITUDE
-        public double IndicatedAirspeedKts; // AIRSPEED_INDICATED
-        public double TrueHeadingDeg;       // PLANE_HEADING_DEGREES_TRUE
+        public SimConnectException(string message) : base(message) { }
     }
 
     /// <summary>Subject mínimo (sem System.Reactive) para multicast de <see cref="SimState"/>.</summary>
@@ -454,14 +546,9 @@ public sealed class SimConnectClient : ISimConnectReader, IDisposable
         {
             public static readonly EmptyDisposable Instance = new();
 
-            private EmptyDisposable()
-            {
-            }
+            private EmptyDisposable() { }
 
-            public void Dispose()
-            {
-            }
+            public void Dispose() { }
         }
     }
 }
-#endif

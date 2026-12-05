@@ -8,16 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>SimBridge</RootNamespace>
-    <DefineConstants>SIMCONNECT_AVAILABLE</DefineConstants>
   </PropertyGroup>
-
-  <ItemGroup>
-    <!-- SimConnect managed wrapper (SDK legado x86 do FSX:SE) — DLL não versionada no repo -->
-    <Reference Include="Microsoft.FlightSimulator.SimConnect">
-      <HintPath>L:\SteamLibrary\steamapps\common\FSX\SDK\Core Utilities Kit\SimConnect SDK\lib\managed\Microsoft.FlightSimulator.SimConnect.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-  </ItemGroup>
 
   <ItemGroup>
     <!-- Projetos de teste (xunit) vivem em subpastas com csproj próprio e não devem
