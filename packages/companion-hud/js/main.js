@@ -56,7 +56,6 @@
   bindClick('btn-layer-sat', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('sat'); });
   bindClick('btn-layer-topo', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('topo'); });
   bindClick('btn-layer-osm', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('osm'); });
-  bindClick('btn-clear-trail', function () { if (window.HUD_MAP) window.HUD_MAP.clearTrail(); });
 
   bindClick('kb-toggle-btn', function () {
     var kb = document.getElementById('kneeboard');

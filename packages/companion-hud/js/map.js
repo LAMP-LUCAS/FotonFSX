@@ -15,8 +15,8 @@
   var follow = true;
   var layerMode = 'sat'; // 'sat' | 'topo' | 'osm'
   var center = { lat: -23.4356, lon: -46.4731 }; // fallback SBGR até chegar 1ª amostra
-  var trail = [];                                 // percurso conhecido (amostras da sessão)
-  var MAX_TRAIL = 2000;
+  var ownship = null;                             // { lat, lon, hdg, source }
+  var trafficList = [];                           // aeronaves externas (traffic.state)
 
   container.style.overflow = 'hidden';
   container.style.cursor = 'grab';
@@ -30,12 +30,8 @@
   overlay.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;');
   container.appendChild(overlay);
 
-  var trailEl = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  trailEl.setAttribute('fill', 'none');
-  trailEl.setAttribute('stroke', '#e67e22');
-  trailEl.setAttribute('stroke-width', '3');
-  trailEl.setAttribute('stroke-linejoin', 'round');
-  overlay.appendChild(trailEl);
+  var trafficLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  overlay.appendChild(trafficLayer);
 
   var planeEl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   var planeCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -89,35 +85,70 @@
     }
   }
 
+  function renderTraffic(w, h) {
+    trafficLayer.innerHTML = '';
+    for (var i = 0; i < trafficList.length; i++) {
+      var ac = trafficList[i];
+      if (typeof ac.lat !== 'number' || typeof ac.lon !== 'number') continue;
+      var pos = worldToScreen(ac.lat, ac.lon, w, h);
+      if (pos.x < -30 || pos.y < -30 || pos.x > w + 30 || pos.y > h + 30) continue;
+
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', 'translate(' + pos.x.toFixed(1) + ',' + pos.y.toFixed(1) + ')');
+
+      var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '4');
+      dot.setAttribute('fill', '#fbbf24');
+      dot.setAttribute('stroke', '#0f172a');
+      dot.setAttribute('stroke-width', '1.5');
+      g.appendChild(dot);
+
+      if (typeof ac.hdg_deg === 'number') {
+        var r = ac.hdg_deg * Math.PI / 180;
+        var vec = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        vec.setAttribute('x1', '0');
+        vec.setAttribute('y1', '0');
+        vec.setAttribute('x2', (Math.sin(r) * 12).toFixed(1));
+        vec.setAttribute('y2', (-Math.cos(r) * 12).toFixed(1));
+        vec.setAttribute('stroke', '#fbbf24');
+        vec.setAttribute('stroke-width', '1.5');
+        g.appendChild(vec);
+      }
+
+      var label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('x', '7');
+      label.setAttribute('y', '3');
+      label.setAttribute('fill', '#fef08a');
+      label.setAttribute('font-size', '10');
+      label.setAttribute('font-family', 'monospace');
+      var altStr = typeof ac.alt_ft === 'number' ? ' ' + Math.round(ac.alt_ft / 100) : '';
+      label.textContent = (ac.callsign || 'AC') + altStr;
+      g.appendChild(label);
+
+      trafficLayer.appendChild(g);
+    }
+  }
+
   function render(w, h) {
     renderTiles(w, h);
-
-    // Trilha (percurso conhecido) em coordenadas de tela.
-    var pts = [];
-    for (var i = 0; i < trail.length; i++) {
-      var s = worldToScreen(trail[i].lat, trail[i].lon, w, h);
-      pts.push(s.x.toFixed(1) + ',' + s.y.toFixed(1));
-    }
-    trailEl.setAttribute('points', pts.join(' '));
+    renderTraffic(w, h);
 
     // Marcador na posição exata do avião.
-    if (trail.length) {
-      var last = trail[trail.length - 1];
-      var pos = worldToScreen(last.lat, last.lon, w, h);
+    if (ownship) {
+      var pos = worldToScreen(ownship.lat, ownship.lon, w, h);
       planeEl.setAttribute('transform', 'translate(' + pos.x.toFixed(1) + ',' + pos.y.toFixed(1) + ')');
-      var rad = (last.hdg || 0) * Math.PI / 180;
+      var rad = (ownship.hdg || 0) * Math.PI / 180;
       headingLine.setAttribute('x1', '0');
       headingLine.setAttribute('y1', '0');
-      headingLine.setAttribute('x2', (Math.sin(rad) * 16).toFixed(1));
-      headingLine.setAttribute('y2', (-Math.cos(rad) * 16).toFixed(1));
-      planeCircle.setAttribute('fill', last.source === 'live' || last.source === 'sim-bridge' ? '#2ecc71' : '#e67e22');
+      headingLine.setAttribute('x2', (Math.sin(rad) * 18).toFixed(1));
+      headingLine.setAttribute('y2', (-Math.cos(rad) * 18).toFixed(1));
+      planeCircle.setAttribute('fill', ownship.source === 'live' || ownship.source === 'sim-bridge' ? '#22c55e' : '#f59e0b');
     }
   }
 
   function onState(payload) {
     if (typeof payload.lat !== 'number' || typeof payload.lon !== 'number') return;
-    trail.push({ lat: payload.lat, lon: payload.lon, hdg: payload.hdg_deg || 0, source: payload.source });
-    if (trail.length > MAX_TRAIL) trail.shift();
+    ownship = { lat: payload.lat, lon: payload.lon, hdg: payload.hdg_deg || 0, source: payload.source };
     if (follow) {
       center = { lat: payload.lat, lon: payload.lon };
     }
@@ -172,9 +203,8 @@
     follow = !!next;
     var btn = document.getElementById('btn-follow');
     if (btn) btn.classList.toggle('active', follow);
-    if (follow && trail.length) {
-      var last = trail[trail.length - 1];
-      center = { lat: last.lat, lon: last.lon };
+    if (follow && ownship) {
+      center = { lat: ownship.lat, lon: ownship.lon };
       render(container.clientWidth, container.clientHeight);
     }
   }
@@ -184,8 +214,8 @@
     render(container.clientWidth, container.clientHeight);
   }
 
-  function clearTrail() {
-    trail = [];
+  function setTraffic(list) {
+    trafficList = Array.isArray(list) ? list : [];
     render(container.clientWidth, container.clientHeight);
   }
 
@@ -205,14 +235,13 @@
   }
 
   window.HUD_MAP = {
-    getTrail: function () { return trail.slice(); },
-    clearTrail: clearTrail,
     getCenter: function () { return { lat: center.lat, lon: center.lon }; },
     render: function () { render(container.clientWidth, container.clientHeight); },
     setFollow: setFollow,
     getFollow: function () { return follow; },
     setZoom: setZoom,
     setLayer: setLayer,
+    setTraffic: setTraffic,
     zoomIn: function () { setZoom(zoom + 1); },
     zoomOut: function () { setZoom(zoom - 1); }
   };

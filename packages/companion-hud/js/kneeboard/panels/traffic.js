@@ -233,6 +233,10 @@
     U.clear(svg);
     lastMarkers = 0;
 
+    if (window.HUD_MAP && window.HUD_MAP.setTraffic) {
+      window.HUD_MAP.setTraffic(view.data && view.data.aircraft ? view.data.aircraft : []);
+    }
+
     if (view.status === 'absent' || !view.data || !ctx.position.available) return;
     var list = view.data.aircraft;
     if (!list || !list.length) return;
