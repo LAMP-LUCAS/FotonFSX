@@ -1,3 +1,38 @@
+/* Plêiades FSX — Companion HUD (Níveis 1 e 2)
+ *
+ * Vocabulário visual único para os estados de fonte/sinal:
+ *   ok       → verde  (LIVE / painel saudável)
+ *   degraded → âmbar  (REPLAY / painel degradado)
+ *   absent   → vermelho (DESCONECTADO / painel sem fonte)
+ *
+ * A mesma paleta é usada na topbar, nos cartões do kneeboard e no VAS
+ * (js/vas-panel.js grava as cores inline — por isso os tokens abaixo
+ * seguem exatamente aquela paleta).
+ */
+
+:root {
+  --state-ok: #2ecc71;
+  --state-ok-text: #7ee2a8;
+  --state-ok-soft: rgba(46, 204, 113, 0.16);
+  --state-ok-border: rgba(46, 204, 113, 0.5);
+  --state-warn: #f1c40f;
+  --state-warn-text: #f7d774;
+  --state-warn-soft: rgba(241, 196, 15, 0.16);
+  --state-warn-border: rgba(241, 196, 15, 0.5);
+  --state-bad: #e74c3c;
+  --state-bad-text: #ff9b9b;
+  --state-bad-soft: rgba(231, 76, 60, 0.18);
+  --state-bad-border: rgba(231, 76, 60, 0.55);
+
+  --panel-bg: rgba(15, 23, 42, 0.9);
+  --panel-border: rgba(148, 163, 184, 0.22);
+  --text-strong: #f8fafc;
+  --text-base: #e2e8f0;
+  --text-muted: #a6b4c8;
+  --text-dim: #8b9bb1;
+  --focus-ring: 0 0 0 2px rgba(125, 211, 252, 0.9);
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -10,7 +45,7 @@ html, body {
   overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: #0b1120;
-  color: #e2e8f0;
+  color: var(--text-base);
 }
 
 #map {
@@ -29,16 +64,18 @@ html, body {
   right: 10px;
   z-index: 1000;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 6px 14px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: rgba(15, 23, 42, 0.88);
+  background: var(--panel-bg);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--panel-border);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
 }
 
+/* Status: forma + cor (● LIVE · ◆ REPLAY · ■ DESCONECTADO) */
 .status-badge {
   display: inline-flex;
   align-items: center;
@@ -47,38 +84,45 @@ html, body {
   border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  background: rgba(239, 68, 68, 0.18);
-  color: #fca5a5;
-  border: 1px solid rgba(239, 68, 68, 0.45);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--state-bad-soft);
+  color: var(--state-bad-text);
+  border: 1px solid var(--state-bad-border);
   white-space: nowrap;
 }
 
 .status-badge .dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
-  background: #ef4444;
+  border-radius: 2px;
+  background: var(--state-bad);
+  box-shadow: 0 0 6px rgba(231, 76, 60, 0.8);
 }
 
 .status-badge.conectado {
-  background: rgba(34, 197, 94, 0.18);
-  color: #86efac;
-  border-color: rgba(34, 197, 94, 0.45);
+  background: var(--state-ok-soft);
+  color: var(--state-ok-text);
+  border-color: var(--state-ok-border);
 }
 
 .status-badge.conectado .dot {
-  background: #22c55e;
+  border-radius: 50%;
+  background: var(--state-ok);
+  box-shadow: 0 0 6px rgba(46, 204, 113, 0.8);
 }
 
 .status-badge.replay {
-  background: rgba(245, 158, 11, 0.18);
-  color: #fcd34d;
-  border-color: rgba(245, 158, 11, 0.45);
+  background: var(--state-warn-soft);
+  color: var(--state-warn-text);
+  border-color: var(--state-warn-border);
 }
 
 .status-badge.replay .dot {
-  background: #f59e0b;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  background: var(--state-warn);
+  box-shadow: 0 0 6px rgba(241, 196, 15, 0.8);
 }
 
 .telemetry-strip {
@@ -95,21 +139,21 @@ html, body {
 
 .telemetry-item .label {
   font-size: 11px;
-  font-weight: 600;
-  color: #94a3b8;
-  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
 }
 
 .telemetry-item .value {
   font-size: 16px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: #f8fafc;
+  color: var(--text-strong);
 }
 
 .telemetry-item .unit {
   font-size: 11px;
-  color: #64748b;
+  color: var(--text-dim);
 }
 
 .vas-panel.vas-compact {
@@ -129,8 +173,9 @@ html, body {
 }
 
 .vas-label {
-  color: #94a3b8;
-  font-weight: 600;
+  color: var(--text-muted);
+  font-weight: 700;
+  letter-spacing: 0.05em;
 }
 
 .vas-value {
@@ -166,7 +211,7 @@ html, body {
 
 .vas-meta {
   font-size: 10px;
-  color: #94a3b8;
+  color: var(--text-muted);
   text-align: right;
 }
 
@@ -175,7 +220,7 @@ html, body {
   border-radius: 7px;
   border: 1px solid rgba(148, 163, 184, 0.3);
   background: rgba(30, 41, 59, 0.9);
-  color: #e2e8f0;
+  color: var(--text-base);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -185,20 +230,38 @@ html, body {
   background: rgba(51, 65, 85, 0.95);
 }
 
-/* Controles do Mapa */
-.map-controls {
+.hud-btn:focus-visible,
+.map-btn:focus-visible,
+.ti-close:focus-visible,
+.kb-sdr-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* Controles do Mapa + Legenda (doca inferior esquerda) */
+.map-dock {
   position: fixed;
   bottom: 14px;
   left: 14px;
   z-index: 1000;
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+  max-width: calc(100vw - 28px);
+}
+
+.map-controls {
+  display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 4px;
+  max-width: 100%;
   padding: 6px;
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.88);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--panel-border);
 }
 
 .map-btn {
@@ -230,6 +293,69 @@ html, body {
   margin: 0 2px;
 }
 
+/* Legenda do mapa: só aparece para as camadas ligadas.
+ * O estado vem das classes .active dos botões — nenhum JS novo. */
+.map-legend {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--panel-border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+body:has(#btn-toggle-rings.active) .map-legend,
+body:has(#btn-toggle-traffic.active) .map-legend {
+  display: flex;
+}
+
+.map-legend-item {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+body:has(#btn-toggle-rings.active) .map-legend-rings,
+body:has(#btn-toggle-traffic.active) .map-legend-traffic {
+  display: inline-flex;
+}
+
+.map-legend-glyph {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: #7dd3fc;
+  stroke-width: 1.2;
+  flex: none;
+}
+
+.map-legend-rings .map-legend-glyph {
+  stroke-dasharray: 2.5 2;
+}
+
+.map-legend-traffic .map-legend-glyph {
+  fill: #ff9f43;
+  stroke: #fff;
+  stroke-width: 0.8;
+}
+
+.map-legend-label {
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.map-legend-value {
+  color: var(--text-strong);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 .kb-hidden {
   display: none !important;
 }
@@ -244,7 +370,7 @@ html, body {
   border-radius: 7px;
   background: rgba(15, 23, 42, 0.86);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  border: 1px solid var(--panel-border);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 11px;
   color: #cbd5e1;
@@ -293,7 +419,7 @@ html, body {
   gap: 10px;
   font-family: ui-monospace, monospace;
   font-size: 11px;
-  color: #e2e8f0;
+  color: var(--text-base);
 }
 
 .ti-rel {
@@ -317,7 +443,7 @@ html, body {
   border-radius: 6px;
   border: 1px solid #3a3f4b;
   background: #12141b;
-  color: #e2e8f0;
+  color: var(--text-base);
   font-size: 12px;
 }
 
@@ -331,14 +457,69 @@ html, body {
   background: rgba(56, 189, 248, 0.12);
 }
 
-/* Posicionamento do Kneeboard abaixo da topbar */
-#kneeboard {
-  position: fixed !important;
-  top: 76px !important;
-  right: 12px !important;
-  bottom: 14px !important;
-  z-index: 900 !important;
-  max-height: calc(100vh - 90px) !important;
-  overflow-y: auto !important;
-  border-radius: 10px !important;
+/* ---- Responsivo: topbar e doca do mapa ----
+ * Topbar mantém a ordem Status > Aviônicos > VAS > Kneeboard.
+ *  - até 960px: rótulos de unidade somem (ALT/IAS/HDG permanecem)
+ *  - até 700px: VAS e toggle descem para a segunda linha
+ *  - até 620px: os botões do mapa quebram linha e a doca cresce para cima
+ */
+@media (max-width: 960px) {
+  .hud-topbar {
+    gap: 6px 10px;
+    padding: 8px 10px;
+  }
+
+  .telemetry-strip { gap: 10px; }
+  .telemetry-item { gap: 4px; }
+  .telemetry-item .unit { display: none; }
+  .telemetry-item .value { font-size: 15px; }
+  .vas-panel.vas-compact { min-width: 150px; }
+  .vas-meta { font-size: 9px; }
+  .hud-btn { padding: 6px 9px; }
+}
+
+@media (max-width: 700px) {
+  .hud-topbar { row-gap: 8px; }
+  .telemetry-strip { flex: 1 1 auto; gap: 8px; }
+  .telemetry-item .label { font-size: 10px; }
+  .telemetry-item .value { font-size: 14px; }
+  /* Contador interno de erros de WS sai do caminho em telas estreitas;
+     ALT/IAS/HDG continuam presentes. */
+  .telemetry-strip .telemetry-item:has(#tel-errors) { display: none; }
+  .vas-panel.vas-compact { min-width: 150px; flex: 0 1 150px; }
+  .vas-value { font-size: 11px; white-space: nowrap; }
+  #kb-toggle-btn { margin-left: auto; }
+}
+
+@media (max-width: 480px) {
+  .hud-topbar { gap: 6px 8px; padding: 7px 9px; }
+  .status-badge { font-size: 11px; padding: 3px 8px; }
+  .telemetry-strip { gap: 8px; }
+  .telemetry-item { gap: 3px; }
+  .telemetry-item .label { font-size: 9px; letter-spacing: 0.04em; }
+  .telemetry-item .value { font-size: 13px; }
+}
+
+@media (max-width: 800px) {
+  .map-nav-readout { bottom: 100px; }
+  .traffic-inspector { bottom: 140px; }
+}
+
+@media (max-width: 620px) {
+  .map-controls {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
+  /* Compacta os botões para a barra caber em uma linha a partir de ~600px;
+     abaixo disso ela quebra em duas linhas naturalmente. */
+  .map-btn {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+
+  .map-nav-readout { bottom: 140px; }
+  .traffic-inspector { bottom: 180px; }
+
+  .map-legend-label { display: none; }
 }

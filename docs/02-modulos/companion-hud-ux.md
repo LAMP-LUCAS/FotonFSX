@@ -44,3 +44,74 @@ bundler, respeitando o orçamento de RAM da Onda 0):
 Gates do F0: `just test-hud` (9 testes Node + 1 E2E Playwright) e smoke do
 `just up-replay` com navegador real: módulos registrados, 12 ações ligadas,
 4 painéis montados e zero `pageerror`.
+
+
+---
+
+## F1 — Polimento dos Níveis 1 e 2 (entregue em 06/12/2026)
+
+Escopo: aparência e legibilidade de N1 (topbar) e N2 (mapa + cartões), sem
+tocar em comportamento funcional. Nenhum `data-action`, `id` de botão,
+assinatura de `window.HUD_MAP` ou contrato FOTON foi alterado; o rastro de
+voo continua fora de escopo.
+
+### N1 — Topbar responsiva
+- `#hud-topbar` virou um flex container com `flex-wrap`; a ordem
+  Status > Aviônicos > VAS > Kneeboard é preservada em qualquer largura.
+- Faixas de adaptação (CSS puro):
+  - `<= 960px`: rótulos de unidade (`ft`, `kts`, `°`) somem; ALT/IAS/HDG
+    permanecem com valores em 15px.
+  - `<= 700px`: VAS e o toggle descem para a segunda linha; o contador
+    interno “Erros WS” sai do caminho (não é aviônico de voo).
+  - `<= 480px`: tipografia e espaçamentos compactados; Status e Aviônicos
+    continuam na primeira linha.
+- Medições verificadas (Playwright, com VAS e telemetria reais):
+  - `1366x820` — 1 linha, altura 59px;
+  - `768x700` — 1 linha, `scrollWidth == clientWidth` (sem overflow);
+  - `600x800` — 2 linhas;
+  - `390x844` e `360x740` — 2–3 linhas, sem overflow horizontal.
+- O kneeboard passou a reservar a faixa inferior ocupada pela doca do mapa:
+  `max-height: calc(100vh - 180px)` até 1150px, `calc(100vh - 222px)` até
+  700px e `calc(100vh - 310px)`/`calc(100vh - 340px)` nos celulares. Assim a
+  doca nunca cobre cartões.
+
+### Vocabulário de estados (N1 + N2)
+- Tokens únicos em `css/style.css`: `--state-ok`, `--state-warn`,
+  `--state-bad` e variantes de texto/fundo/borda. A paleta é exatamente a
+  que `js/vas-panel.js` grava inline (verde `#2ecc71`, âmbar `#f1c40f`,
+  vermelho `#e74c3c`), então topbar, VAS, mapa e kneeboard falam a mesma
+  língua.
+- Forma + cor (não só cor, para leitores daltônicos):
+  - topbar: `● LIVE` (círculo verde), `◆ REPLAY` (losango âmbar),
+    `■ DESCONECTADO` (quadrado vermelho), sempre em caixa alta;
+  - kneeboard: `● OK`, `▲ DEGRADADO`, `■ SEM FONTE`, com borda esquerda
+    do cartão e banner inline na mesma cor.
+- `css/kneeboard.css` passou a consumir os mesmos tokens (com fallback
+  literal para uso isolado), incluindo `kb-strip`, badges, avisos inline e
+  marcador de tráfego stale.
+
+### N2 — Legenda do mapa
+- `index.html` ganhou uma doca (`#map-dock`) que agrupa os controles
+  existentes (`#map-controls`, todos os `id`/`data-action` intactos) e uma
+  legenda compacta (`#map-legend`).
+- A legenda descreve os dois elementos já desenhados por `js/map.js`:
+  anéis de distância em NM (círculo tracejado) e tráfego ADS-B (triângulo
+  laranja, mesma forma do marcador).
+- Visibilidade 100% CSS (`body:has(#btn-toggle-rings.active)` e
+  `body:has(#btn-toggle-traffic.active)`): o item some quando a camada é
+  desligada e a legenda inteira some quando ambas estão off. Nenhum JS novo.
+- Em telas estreitas os rótulos longos (“Anéis”, “Tráfego”) são ocultados e
+  ficam apenas `NM` e `ADS-B`; a doca quebra linha e o readout BRG/NM e o
+  inspetor de tráfego sobem para não colidir.
+
+### Verificação
+- `just test-hud`: 9 testes Node + 1 E2E Playwright verdes, `pageerror == []`.
+- `packages/companion-hud/tests/e2e/test_hud_visual_f1.py` (novo):
+  geometria em 1366x820/768x700/600x800/390x844, legenda ligada aos
+  toggles e vocabulário LIVE/REPLAY/DESCONECTADO. Roda fora do `just
+  test-hud`; comando no `HANDOFF.md`.
+- Capturas dos três estados em `captures/` (`hud-ok.png`,
+  `hud-degraded.png`, `hud-absent.png`), geradas com relay mockado e tiles
+  1x1 determinísticos.
+- `just validate` e `just audit-check` verdes; nenhum arquivo de `js/**`,
+  contrato ou teste unitário tocado.
