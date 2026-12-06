@@ -234,6 +234,103 @@ html, body {
   display: none !important;
 }
 
+/* Readout de navegação sob o cursor (Lat/Lon, BRG, NM) */
+.map-nav-readout {
+  position: fixed;
+  bottom: 62px;
+  left: 14px;
+  z-index: 1000;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.86);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #cbd5e1;
+  pointer-events: none;
+}
+
+/* Card de inspeção de tráfego (Nível 3 Drill-Down) */
+.traffic-inspector {
+  position: fixed;
+  bottom: 102px;
+  left: 14px;
+  z-index: 1000;
+  min-width: 240px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
+.traffic-inspector.hidden {
+  display: none;
+}
+
+.ti-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: #7dd3fc;
+}
+
+.ti-close {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 16px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.ti-grid {
+  display: flex;
+  gap: 10px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: #e2e8f0;
+}
+
+.ti-rel {
+  margin-top: 5px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  color: #fcd34d;
+}
+
+.ti-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Filtro de busca e linhas clicáveis no Kneeboard */
+.kb-tr-filter {
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid #3a3f4b;
+  background: #12141b;
+  color: #e2e8f0;
+  font-size: 12px;
+}
+
+.kb-tr-clickable {
+  cursor: pointer;
+  padding: 3px 4px;
+  border-radius: 4px;
+}
+
+.kb-tr-clickable:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+
 /* Posicionamento do Kneeboard abaixo da topbar */
 #kneeboard {
   position: fixed !important;

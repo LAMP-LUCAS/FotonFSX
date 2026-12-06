@@ -38,10 +38,18 @@
     var mapEl = document.getElementById('map');
     if (!mapEl) return null;
     layerEl = U.el('div', 'kb-esri-layer');
+    layerEl.style.zIndex = '2';
     layerEl.setAttribute('aria-hidden', 'true');
     var svg = mapEl.querySelector('svg');
     if (svg) mapEl.insertBefore(layerEl, svg);
     else mapEl.appendChild(layerEl);
+    if (window.HUD_MAP && window.HUD_MAP.onViewChange && !layerEl._boundView) {
+      layerEl._boundView = true;
+      window.HUD_MAP.onViewChange(function (st) {
+        if (!activeTemplate) return;
+        updateLayer(st.center, { w: st.width, h: st.height });
+      });
+    }
     return layerEl;
   }
 
@@ -93,10 +101,10 @@
     return template.replace(/\{s\}/g, s);
   }
 
-  function tileUrl(template, x, y, size, subdomains) {
+  function tileUrl(template, z, x, y, size, subdomains) {
     var t = subdomainFor(template, x, y, subdomains);
     return t
-      .replace(/\{z\}/g, String(ZOOM))
+      .replace(/\{z\}/g, String(z))
       .replace(/\{x\}/g, String(x))
       .replace(/\{y\}/g, String(y))
       .replace(/\{size\}/g, String(size));
@@ -138,10 +146,14 @@
   function updateLayer(center, size) {
     ensureLayer();
     if (!layerEl) return;
-    if (!activeTemplate || !center) {
+    var mode = (window.HUD_MAP && window.HUD_MAP.getLayer) ? window.HUD_MAP.getLayer() : 'sat';
+    var z = (window.HUD_MAP && window.HUD_MAP.getZoom) ? window.HUD_MAP.getZoom() : ZOOM;
+    if (!activeTemplate || !center || mode !== 'sat') {
       deactivate();
+      if (window.HUD_MAP && window.HUD_MAP.setEsriManaged) window.HUD_MAP.setEsriManaged(false);
       return;
     }
+    if (window.HUD_MAP && window.HUD_MAP.setEsriManaged) window.HUD_MAP.setEsriManaged(true);
 
     layerEl.style.display = 'block';
     lastCenter = { lat: center.lat, lon: center.lon };
@@ -150,7 +162,7 @@
     var h = size.h;
     if (!w || !h) return;
 
-    var centerPixel = worldPixel(center.lat, center.lon, ZOOM);
+    var centerPixel = worldPixel(center.lat, center.lon, z);
     var centerTile = {
       x: Math.floor(centerPixel.x / tileSize),
       y: Math.floor(centerPixel.y / tileSize)
@@ -159,7 +171,7 @@
     var offsetY = centerPixel.y - centerTile.y * tileSize;
     var spanX = Math.ceil(w / tileSize / 2) + 1;
     var spanY = Math.ceil(h / tileSize / 2) + 1;
-    var count = Math.pow(2, ZOOM);
+    var count = Math.pow(2, z);
     var nextVisible = {};
 
     for (var dy = -spanY; dy <= spanY; dy++) {
@@ -167,10 +179,10 @@
         var ty = centerTile.y + dy;
         if (ty < 0 || ty >= count) continue;
         var tx = ((centerTile.x + dx) % count + count) % count;
-        var key = ZOOM + '/' + tx + '/' + ty;
+        var key = z + '/' + tx + '/' + ty;
         var tile = tiles[key];
         if (!tile) {
-          tile = createTile(key, tileUrl(activeTemplate, tx, ty, tileSize));
+          tile = createTile(key, tileUrl(activeTemplate, z, tx, ty, tileSize));
         }
         tile.img.style.left = (dx * tileSize + w / 2 - offsetX) + 'px';
         tile.img.style.top = (dy * tileSize + h / 2 - offsetY) + 'px';

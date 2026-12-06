@@ -9,14 +9,14 @@
  * só recebe contêiner + tags de script). */
 
 #kneeboard {
-  position: absolute;
-  top: 56px;
-  left: 12px;
+  position: fixed;
+  top: 76px;
+  right: 12px;
   width: min(360px, calc(100vw - 24px));
-  max-height: calc(100vh - 140px);
+  max-height: calc(100vh - 90px);
   overflow-y: auto;
   overflow-x: hidden;
-  z-index: 30;
+  z-index: 900;
   display: flex;
   flex-direction: column;
   gap: 8px;

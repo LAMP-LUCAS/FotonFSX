@@ -226,56 +226,10 @@
   }
 
   function renderMarkers(view, ctx) {
-    var svg = overlaySvg();
-    if (!svg) return;
-    var mapEl = document.getElementById('map');
-    if (!mapEl) return;
-    U.clear(svg);
-    lastMarkers = 0;
-
     if (window.HUD_MAP && window.HUD_MAP.setTraffic) {
-      window.HUD_MAP.setTraffic(view.data && view.data.aircraft ? view.data.aircraft : []);
-    }
-
-    if (view.status === 'absent' || !view.data || !ctx.position.available) return;
-    var list = view.data.aircraft;
-    if (!list || !list.length) return;
-
-    var w = mapEl.clientWidth;
-    var h = mapEl.clientHeight;
-    var centerPixel = worldPixel(ctx.position.lat, ctx.position.lon, ZOOM);
-
-    for (var i = 0; i < list.length; i++) {
-      var a = list[i];
-      if (a.lat === null || a.lon === null) continue;
-      var pixel = worldPixel(a.lat, a.lon, ZOOM);
-      var x = pixel.x - centerPixel.x + w / 2;
-      var y = pixel.y - centerPixel.y + h / 2;
-      if (x < -40 || y < -40 || x > w + 40 || y > h + 40) continue;
-
-      var g = U.ns('g', {
-        class: 'kb-traffic-mark' + (view.data.stale ? ' is-stale' : ''),
-        transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'
-      });
-      var rot = typeof a.hdg === 'number' && isFinite(a.hdg) ? a.hdg : 0;
-      var tri = U.ns('polygon', {
-        points: '0,-7 4,6 0,3 -4,6',
-        transform: 'rotate(' + rot.toFixed(0) + ')'
-      });
-      g.appendChild(tri);
-
-      var label = U.ns('text', { class: 'kb-tm-label', x: '7', y: '-2' });
-      label.textContent = a.callsign;
-      g.appendChild(label);
-
-      if (a.altFt !== null) {
-        var alt = U.ns('text', { class: 'kb-tm-alt', x: '7', y: '9' });
-        alt.textContent = U.fmtInt(a.altFt) + ' ft';
-        g.appendChild(alt);
-      }
-
-      svg.appendChild(g);
-      lastMarkers++;
+      var list = (view.status !== 'absent' && view.data && view.data.aircraft) ? view.data.aircraft : [];
+      var stale = !!(view.data && view.data.stale);
+      window.HUD_MAP.setTraffic(list, stale);
     }
   }
 
@@ -315,10 +269,14 @@
     }
 
     U.clear(refs.list);
-    var show = d.aircraft.slice(0, 5);
+    var q = refs.filterInput ? refs.filterInput.value.trim().toUpperCase() : '';
+    var filtered = q
+      ? d.aircraft.filter(function (item) { return String(item.callsign || '').toUpperCase().indexOf(q) !== -1; })
+      : d.aircraft;
+    var show = filtered.slice(0, 6);
     for (var i = 0; i < show.length; i++) {
       var a = show[i];
-      var row = U.el('div', 'kb-tr-row');
+      var row = U.el('div', 'kb-tr-row kb-tr-clickable');
       var cs = U.el('span', 'kb-tr-callsign', a.callsign);
       var info = [];
       if (a.distanceNm !== null && a.distanceNm !== undefined) info.push(U.fmtNum(a.distanceNm, 1) + ' NM');
@@ -327,13 +285,20 @@
       var meta = U.el('span', 'kb-tr-meta', info.join(' · '));
       row.appendChild(cs);
       row.appendChild(meta);
+      (function (acItem) {
+        row.addEventListener('click', function () {
+          if (window.HUD_MAP && window.HUD_MAP.focusOn && acItem.lat !== null && acItem.lon !== null) {
+            window.HUD_MAP.focusOn(acItem.lat, acItem.lon, acItem.callsign);
+          }
+        });
+      })(a);
       refs.list.appendChild(row);
     }
-    if (d.count > show.length) {
-      refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (d.count - show.length) + ' aeronaves'));
+    if (filtered.length > show.length) {
+      refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (filtered.length - show.length) + ' aeronaves'));
     }
     if (!show.length) {
-      refs.list.appendChild(U.el('div', 'kb-tr-more', 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
+      refs.list.appendChild(U.el('div', 'kb-tr-more', q ? 'Nenhuma aeronave corresponde ao filtro.' : 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
     }
 
     if (view.status === 'degraded') {
@@ -362,16 +327,26 @@
       top.appendChild(refs.count);
       top.appendChild(refs.mode);
 
+      refs.filterInput = document.createElement('input');
+      refs.filterInput.type = 'search';
+      refs.filterInput.className = 'kb-tr-filter';
+      refs.filterInput.placeholder = 'Filtrar callsign (ex: AZU, TAM)...';
+      refs.filterInput.addEventListener('input', function () {
+        if (window.HUD_MAP && window.HUD_MAP.setTrafficFilter) {
+          window.HUD_MAP.setTrafficFilter(refs.filterInput.value);
+        }
+        if (KB.refresh) KB.refresh();
+      });
+
       refs.list = U.el('div', 'kb-tr-list', '');
       refs.warn = U.el('div', 'kb-inline-warn');
       refs.warn.style.display = 'none';
 
       root.appendChild(top);
+      root.appendChild(refs.filterInput);
       root.appendChild(refs.list);
       root.appendChild(refs.warn);
       body.appendChild(root);
-
-      overlaySvg();
     },
     computeView: computeView,
     render: render

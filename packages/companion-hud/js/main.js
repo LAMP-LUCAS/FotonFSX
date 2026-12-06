@@ -56,6 +56,12 @@
   bindClick('btn-layer-sat', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('sat'); });
   bindClick('btn-layer-topo', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('topo'); });
   bindClick('btn-layer-osm', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('osm'); });
+  bindClick('btn-toggle-rings', function () {
+    if (window.HUD_MAP) window.HUD_MAP.setShowRings(!window.HUD_MAP.getShowRings());
+  });
+  bindClick('btn-toggle-traffic', function () {
+    if (window.HUD_MAP) window.HUD_MAP.setShowTraffic(!window.HUD_MAP.getShowTraffic());
+  });
 
   bindClick('kb-toggle-btn', function () {
     var kb = document.getElementById('kneeboard');
