@@ -1,49 +1,247 @@
-/* Plêiades FSX — Companion HUD (Onda 0) */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-/* Reset base */
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: #0b0c10; color: #eaeaea; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #0b1120;
+  color: #e2e8f0;
+}
 
-/* Mapa ocupa a maior parte da tela */
-#map { position: relative; width: 100%; height: 100vh; z-index: 0; }
+#map {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 1;
+}
 
-/* Overlays (painéis) sobre o mapa */
-#status, #telemetry, #vas-panel { position: absolute; z-index: 20; pointer-events: auto; }
+/* Nível 1: Barra superior de Contexto */
+.hud-topbar {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
 
-/* Badge de conexão WebSocket */
-#status { top: 12px; left: 12px; }
-.status-badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 20px; background: #23252e; color: #ff4d4d; border: 1px solid #3a3f4b; font-weight: 700; font-size: 0.85rem; user-select: none; }
-.status-badge.conectado { color: #2ecc71; border-color: #2ecc71; background: #16251e; }
-.status-badge.replay { color: #f1c40f; border-color: #f1c40f; background: #26230f; }
-.status-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  white-space: nowrap;
+}
 
-/* Painel de telemetria */
-#telemetry { top: 12px; right: 12px; width: 260px; background: rgba(11, 12, 16, 0.85); border: 1px solid #3a3f4b; border-radius: 10px; padding: 12px; backdrop-filter: blur(6px); }
-#telemetry h2 { margin: 0 0 10px 0; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.08em; color: #9aa3b1; }
-.telemetry-item { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 0.95rem; }
-.telemetry-item:last-child { margin-bottom: 0; }
-.label { color: #9aa3b1; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
-.value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: #eaeaea; font-size: 1.25rem; }
-.unit { color: #6b7280; font-size: 0.85rem; }
+.status-badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+}
 
-/* Barra VAS */
-#vas-panel { bottom: 12px; left: 50%; transform: translateX(-50%); width: min(340px, 92vw); background: rgba(11, 12, 16, 0.85); border: 1px solid #3a3f4b; border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(6px); text-align: center; }
-.vas-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
-.vas-label { color: #9aa3b1; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
-.vas-value { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: #2ecc71; font-size: 1.35rem; }
-.vas-badge { padding: 2px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; background: #23252e; color: #9aa3b1; border: 1px solid #3a3f4b; }
-.vas-badge.warning { color: #f1c40f; border-color: #f1c40f; }
-.vas-badge.critical { color: #e74c3c; border-color: #e74c3c; }
-.vas-bar { height: 14px; background: #1c1f28; border-radius: 7px; border: 1px solid #3a3f4b; overflow: hidden; margin-bottom: 8px; }
-.vas-fill { height: 100%; width: 0%; background: #2ecc71; transition: width 0.4s ease, background-color 0.4s ease; }
-.vas-fill.warning { background: #f1c40f; }
-.vas-fill.critical { background: #e74c3c; animation: vas-pulse 1.2s infinite alternate; }
-@keyframes vas-pulse { from { opacity: 1; } to { opacity: 0.6; } }
-.vas-meta { display: flex; justify-content: space-between; gap: 10px; font-size: 0.8rem; color: #9aa3b1; }
+.status-badge.conectado {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.45);
+}
 
-/* Responsivo: painéis em largura quase total em telas pequenas */
-@media (max-width: 640px) {
-  #telemetry { width: calc(100vw - 24px); left: 12px; right: auto; top: 12px; }
-  #vas-panel { width: calc(100vw - 24px); left: 12px; transform: none; right: auto; bottom: 12px; }
+.status-badge.conectado .dot {
+  background: #22c55e;
+}
+
+.status-badge.replay {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.status-badge.replay .dot {
+  background: #f59e0b;
+}
+
+.telemetry-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.telemetry-item {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.telemetry-item .label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.05em;
+}
+
+.telemetry-item .value {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.telemetry-item .unit {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.vas-panel.vas-compact {
+  margin-left: auto;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.vas-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.vas-label {
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+.vas-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.vas-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.vas-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.2);
+  overflow: hidden;
+}
+
+.vas-fill {
+  height: 100%;
+  width: 0%;
+  background: #22c55e;
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.vas-fill.warn { background: #f59e0b; }
+.vas-fill.crit { background: #ef4444; }
+
+.vas-meta {
+  font-size: 10px;
+  color: #94a3b8;
+  text-align: right;
+}
+
+.hud-btn {
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hud-btn:hover {
+  background: rgba(51, 65, 85, 0.95);
+}
+
+/* Controles do Mapa */
+.map-controls {
+  position: fixed;
+  bottom: 14px;
+  left: 14px;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+.map-btn {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-btn:hover {
+  background: rgba(51, 65, 85, 0.8);
+  color: #fff;
+}
+
+.map-btn.active {
+  background: rgba(59, 130, 246, 0.25);
+  border-color: rgba(59, 130, 246, 0.6);
+  color: #93c5fd;
+}
+
+.map-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(148, 163, 184, 0.25);
+  margin: 0 2px;
+}
+
+.kb-hidden {
+  display: none !important;
+}
+
+/* Posicionamento do Kneeboard abaixo da topbar */
+#kneeboard {
+  position: fixed !important;
+  top: 76px !important;
+  right: 12px !important;
+  bottom: 14px !important;
+  z-index: 900 !important;
+  max-height: calc(100vh - 90px) !important;
+  overflow-y: auto !important;
+  border-radius: 10px !important;
 }

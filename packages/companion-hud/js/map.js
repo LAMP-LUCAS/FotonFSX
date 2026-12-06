@@ -12,13 +12,14 @@
 
   var L = window.L;
   var zoom = 13;
-  var center = { lat: -23.4356, lon: -46.4731 }; // fallback SPSB até chegar 1ª amostra
+  var follow = true;
+  var layerMode = 'sat'; // 'sat' | 'topo' | 'osm'
+  var center = { lat: -23.4356, lon: -46.4731 }; // fallback SBGR até chegar 1ª amostra
   var trail = [];                                 // percurso conhecido (amostras da sessão)
   var MAX_TRAIL = 2000;
-  var markers = {};                               // marcadores por source (live vs replay)
 
-  container.style.position = 'relative';
   container.style.overflow = 'hidden';
+  container.style.cursor = 'grab';
 
   var tileLayer = document.createElement('div');
   tileLayer.style.position = 'absolute';
@@ -70,7 +71,13 @@
         if (ty < 0 || ty >= n) continue;
         tx = ((tx % n) + n) % n;
         var img = document.createElement('img');
-        img.src = L.tileUrl(zoom, tx, ty);
+        if (layerMode === 'sat') {
+          img.src = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' + zoom + '/' + ty + '/' + tx;
+        } else if (layerMode === 'topo') {
+          img.src = 'https://tile.opentopomap.org/' + zoom + '/' + tx + '/' + ty + '.png';
+        } else {
+          img.src = L.tileUrl(zoom, tx, ty);
+        }
         img.style.position = 'absolute';
         img.style.width = L.TILE_SIZE + 'px';
         img.style.height = L.TILE_SIZE + 'px';
@@ -111,7 +118,74 @@
     if (typeof payload.lat !== 'number' || typeof payload.lon !== 'number') return;
     trail.push({ lat: payload.lat, lon: payload.lon, hdg: payload.hdg_deg || 0, source: payload.source });
     if (trail.length > MAX_TRAIL) trail.shift();
-    center = { lat: payload.lat, lon: payload.lon };
+    if (follow) {
+      center = { lat: payload.lat, lon: payload.lon };
+    }
+    render(container.clientWidth, container.clientHeight);
+  }
+
+  // Pan com mouse (desativa follow automaticamente ao arrastar)
+  var dragging = false;
+  var lastMouse = null;
+  container.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    dragging = true;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    container.style.cursor = 'grabbing';
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!dragging || !lastMouse) return;
+    var dx = e.clientX - lastMouse.x;
+    var dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    if (Math.abs(dx) > 0 || Math.abs(dy) > 0) {
+      setFollow(false);
+      var cPx = L.latLonToPixel(center.lat, center.lon, zoom);
+      var next = L.pixelToLatLon ? L.pixelToLatLon(cPx.x - dx, cPx.y - dy, zoom) : null;
+      if (next) {
+        center = next;
+      } else {
+        // Fallback aproximado caso pixelToLatLon não exista no vendor mínimo
+        var scale = 360 / (L.TILE_SIZE * Math.pow(2, zoom));
+        center = {
+          lat: Math.max(-85, Math.min(85, center.lat + dy * scale * Math.cos(center.lat * Math.PI / 180))),
+          lon: center.lon - dx * scale
+        };
+      }
+      render(container.clientWidth, container.clientHeight);
+    }
+  });
+  window.addEventListener('mouseup', function () {
+    if (!dragging) return;
+    dragging = false;
+    lastMouse = null;
+    container.style.cursor = 'grab';
+  });
+
+  // Zoom com scroll do mouse
+  container.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    setZoom(zoom + (e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+
+  function setFollow(next) {
+    follow = !!next;
+    var btn = document.getElementById('btn-follow');
+    if (btn) btn.classList.toggle('active', follow);
+    if (follow && trail.length) {
+      var last = trail[trail.length - 1];
+      center = { lat: last.lat, lon: last.lon };
+      render(container.clientWidth, container.clientHeight);
+    }
+  }
+
+  function setZoom(nextZoom) {
+    zoom = Math.max(3, Math.min(18, nextZoom));
+    render(container.clientWidth, container.clientHeight);
+  }
+
+  function clearTrail() {
+    trail = [];
     render(container.clientWidth, container.clientHeight);
   }
 
@@ -121,11 +195,26 @@
 
   if (window.HUD_WS) window.HUD_WS.onState(onState);
 
+  function setLayer(mode) {
+    layerMode = mode;
+    ['sat', 'topo', 'osm'].forEach(function (m) {
+      var b = document.getElementById('btn-layer-' + m);
+      if (b) b.classList.toggle('active', m === mode);
+    });
+    render(container.clientWidth, container.clientHeight);
+  }
+
   window.HUD_MAP = {
     getTrail: function () { return trail.slice(); },
-    clearTrail: function () { trail = []; render(container.clientWidth, container.clientHeight); },
+    clearTrail: clearTrail,
     getCenter: function () { return { lat: center.lat, lon: center.lon }; },
-    render: function () { render(container.clientWidth, container.clientHeight); }
+    render: function () { render(container.clientWidth, container.clientHeight); },
+    setFollow: setFollow,
+    getFollow: function () { return follow; },
+    setZoom: setZoom,
+    setLayer: setLayer,
+    zoomIn: function () { setZoom(zoom + 1); },
+    zoomOut: function () { setZoom(zoom - 1); }
   };
 
   render(container.clientWidth, container.clientHeight);

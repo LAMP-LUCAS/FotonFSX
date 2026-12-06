@@ -9,43 +9,66 @@
 <body>
   <div id="map"></div>
 
-  <div id="status" class="status-badge">
-    <span class="dot"></span>
-    <span>Desconectado</span>
-  </div>
+  <!-- Nível 1 (Contexto): Barra superior compacta com status, aviônicos e VAS -->
+  <header id="hud-topbar" class="hud-topbar" role="banner">
+    <div id="status" class="status-badge">
+      <span class="dot"></span>
+      <span>Desconectado</span>
+    </div>
 
-  <div id="telemetry" class="telemetry-panel">
-    <h2>Telemetria</h2>
-    <div class="telemetry-item">
-      <span class="label">Altitude</span>
-      <span class="value" id="tel-alt">--</span>
-      <span class="unit">ft</span>
+    <div id="telemetry" class="telemetry-strip" aria-label="Aviônicos primários">
+      <div class="telemetry-item">
+        <span class="label">ALT</span>
+        <span class="value" id="tel-alt">--</span>
+        <span class="unit">ft</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">IAS</span>
+        <span class="value" id="tel-ias">--</span>
+        <span class="unit">kts</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">HDG</span>
+        <span class="value" id="tel-hdg">--</span>
+        <span class="unit">&#176;</span>
+      </div>
     </div>
-    <div class="telemetry-item">
-      <span class="label">IAS</span>
-      <span class="value" id="tel-ias">--</span>
-      <span class="unit">kts</span>
-    </div>
-    <div class="telemetry-item">
-      <span class="label">Proa</span>
-      <span class="value" id="tel-hdg">--</span>
-      <span class="unit">&#176;</span>
-    </div>
-  </div>
 
-  <div id="vas-panel" class="vas-panel">
-    <div class="vas-header">
-      <span class="vas-label">VAS (fsx.exe)</span>
-      <span class="vas-value" id="vas-value">-- GiB</span>
-      <span class="vas-badge" id="vas-badge">--</span>
+    <div id="vas-panel" class="vas-panel vas-compact">
+      <div class="vas-header">
+        <span class="vas-label">VAS</span>
+        <span class="vas-value" id="vas-value">-- GiB</span>
+        <span class="vas-badge" id="vas-badge">--</span>
+      </div>
+      <div class="vas-bar">
+        <div class="vas-fill" id="vas-fill"></div>
+      </div>
+      <div class="vas-meta">
+        <span id="vas-pct">0%</span>/4.00 GiB · <span id="vas-ram">-- MB</span>
+      </div>
     </div>
-    <div class="vas-bar">
-      <div class="vas-fill" id="vas-fill"></div>
-    </div>
-    <div class="vas-meta">
-      <span id="vas-pct">0%</span> de 4.00 GiB
-      <span id="vas-ram">Serviços: -- MB</span>
-    </div>
+
+    <button id="kb-toggle-btn" class="hud-btn" type="button" title="Mostrar/ocultar Kneeboard">
+      Kneeboard
+    </button>
+  </header>
+
+  <!-- Ferramentas de interação no mapa (Follow, Pan, Presets de Zoom) -->
+  <div id="map-controls" class="map-controls" role="toolbar" aria-label="Controles do mapa">
+    <button id="btn-follow" class="map-btn active" type="button" title="Seguir aeronave">Follow</button>
+    <div class="map-sep"></div>
+    <button id="btn-zoom-app" class="map-btn" type="button" title="Zoom Aproximação (14)">APP</button>
+    <button id="btn-zoom-tma" class="map-btn" type="button" title="Zoom Terminal (11)">TMA</button>
+    <button id="btn-zoom-enr" class="map-btn" type="button" title="Zoom Rota (8)">ENR</button>
+    <div class="map-sep"></div>
+    <button id="btn-zoom-in" class="map-btn" type="button" title="Aumentar zoom">+</button>
+    <button id="btn-zoom-out" class="map-btn" type="button" title="Diminuir zoom">−</button>
+    <div class="map-sep"></div>
+    <button id="btn-layer-sat" class="map-btn active" type="button" title="Fotogrametria (ESRI Satélite)">SAT</button>
+    <button id="btn-layer-topo" class="map-btn" type="button" title="Topografia e relevo (OpenTopoMap)">TOPO</button>
+    <button id="btn-layer-osm" class="map-btn" type="button" title="Mapa político e vias (OSM)">OSM</button>
+    <div class="map-sep"></div>
+    <button id="btn-clear-trail" class="map-btn" type="button" title="Limpar trilha">Limpar</button>
   </div>
 
   <!-- Vendor: projeção Web Mercator (Leaflet-like mínimo, sem CDN) -->
@@ -56,9 +79,7 @@
   <script src="js/telemetry.js"></script>
   <script src="js/main.js"></script>
 
-  <!-- Kneeboard (FATIA 1): contêiner + bootstrap do registry de painéis.
-       css/kneeboard.css é carregado pelo registry.js; nenhum módulo HUD
-       existente é alterado por este bloco. -->
+  <!-- Kneeboard (FATIA 1): Nível 2 (Evidências) + Nível 3 (Detalhes) -->
   <div id="kneeboard" class="kneeboard" role="region" aria-label="Kneeboard — painéis de fontes externas"></div>
   <script src="js/kneeboard/util.js"></script>
   <script src="js/kneeboard/registry.js"></script>
