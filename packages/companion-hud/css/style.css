@@ -503,6 +503,12 @@ body:has(#btn-toggle-traffic.active) .map-legend-traffic {
 @media (max-width: 800px) {
   .map-nav-readout { bottom: 100px; }
   .traffic-inspector { bottom: 140px; }
+
+  /* A doca do mapa precisa caber em uma linha para liberar altura ao
+     kneeboard. Os rótulos da legenda somem, mas os glifos e os valores
+     (NM / ADS-B) permanecem; os botões ficam mais compactos. */
+  .map-legend-label { display: none; }
+  .map-btn { padding: 5px 7px; font-size: 11px; }
 }
 
 @media (max-width: 620px) {
@@ -520,6 +526,4 @@ body:has(#btn-toggle-traffic.active) .map-legend-traffic {
 
   .map-nav-readout { bottom: 140px; }
   .traffic-inspector { bottom: 180px; }
-
-  .map-legend-label { display: none; }
 }
