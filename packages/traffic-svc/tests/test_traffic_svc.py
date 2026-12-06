@@ -125,7 +125,7 @@ def test_opensky_derrubado_usa_dump1090(server):
     assert payload["source"] == "dump1090"
     assert payload["degraded"] is True
     assert payload["stale"] is False
-    assert "primaria opensky" in payload["reason"]
+    assert "provedor de tráfego sem resposta" in payload["reason"]
     assert payload["count"] == 2
     assert payload["aircraft"][1]["alt_ft"] == 0.0
     assert payload["aircraft"][1]["on_ground"] is True
@@ -146,7 +146,7 @@ def test_ambos_derrubados_marca_stale(server):
     assert payload["stale"] is True
     assert payload["source"] == "opensky"
     assert payload["count"] == primeiro["count"]
-    assert "fallback dump1090" in payload["reason"]
+    assert "provedores de tráfego indisponíveis" in payload["reason"]
     validate(payload)
 
 

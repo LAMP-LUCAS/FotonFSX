@@ -183,6 +183,30 @@ def fetch_dump1090(sources: TrafficSources, session: requests.Session | None = N
     }
 
 
+def _friendly_reason(erros: list[str]) -> str:
+    """Converte erros técnicos de fonte em mensagem amigável para o HUD.
+
+    Os detalhes técnicos (código HTTP, URL, rastreio de pilha) continuam
+    no log do serviço (via __main__.py). O `reason` publicado no contrato
+    deve ser compreensível por um operador, não um stack trace.
+    """
+    if not erros:
+        return "sem fonte de tráfego disponível"
+
+    texto = "; ".join(erros).lower()
+    if "opensky" in texto and "dump1090" in texto:
+        return "provedores de tráfego indisponíveis (OpenSky e receptor ADS-B local)"
+    if "opensky" in texto:
+        if "429" in texto:
+            return "provedor de tráfego sem resposta (limite de requisições excedido)"
+        return "provedor de tráfego sem resposta"
+    if "dump1090" in texto:
+        if "404" in texto or "connection" in texto or "refused" in texto:
+            return "receptor ADS-B local não encontrado (dump1090 não está rodando)"
+        return "receptor ADS-B local indisponível"
+    return "sem fonte de tráfego disponível"
+
+
 def empty_payload(bbox: dict, radius_nm: float) -> dict:
     return {
         "source": "none",
@@ -233,7 +257,7 @@ def build_state(
                 "bbox": bbox,
                 "range_nm": radius_nm,
                 "degraded": True,
-                "reason": "; ".join(erros),
+                "reason": _friendly_reason(erros),
                 "stale": False,
             }
         )
@@ -250,11 +274,11 @@ def build_state(
                 "range_nm": radius_nm,
                 "degraded": True,
                 "stale": True,
-                "reason": motivo,
+                "reason": _friendly_reason(erros),
             }
         )
         return payload
 
     payload = empty_payload(bbox, radius_nm)
-    payload["reason"] = motivo
+    payload["reason"] = _friendly_reason(erros)
     return payload
