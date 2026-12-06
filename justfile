@@ -25,7 +25,7 @@ test-t2:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe -m pytest tests/t2 -q } else { & python -m pytest tests/t2 -q }
 
 test-hud:
-    @node --test packages/companion-hud/tests/unit/*.test.mjs; $env:NO_PROXY="127.0.0.1,localhost"; if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe -m pytest packages/companion-hud/tests/e2e/test_hud_map_e2e.py -v } else { & python -m pytest packages/companion-hud/tests/e2e/test_hud_map_e2e.py -v }
+    @node --test packages/companion-hud/tests/unit/*.test.mjs; $env:NO_PROXY="127.0.0.1,localhost"; if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe -m pytest packages/companion-hud/tests/e2e -v } else { & python -m pytest packages/companion-hud/tests/e2e -v }
 
 test-t3-manual:
     @Write-Host "test-t3-manual: execução manual (conforme guards.md)" -ForegroundColor Yellow
