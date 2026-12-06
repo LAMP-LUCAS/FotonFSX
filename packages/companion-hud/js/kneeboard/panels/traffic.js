@@ -28,6 +28,7 @@
   var refs = {};
   var overlay = null;
   var lastMarkers = 0;
+  var lastListSignature = '';
 
   function overlaySvg() {
     if (overlay && overlay.parentNode) return overlay;
@@ -268,37 +269,44 @@
       U.setText(refs.mode, 'no raio de ' + U.fmtNum(d.radiusNm, 0) + ' NM' + (d.stale ? ' · feed parado' : ' · feed ok'));
     }
 
-    U.clear(refs.list);
     var q = refs.filterInput ? refs.filterInput.value.trim().toUpperCase() : '';
     var filtered = q
       ? d.aircraft.filter(function (item) { return String(item.callsign || '').toUpperCase().indexOf(q) !== -1; })
       : d.aircraft;
     var show = filtered.slice(0, 6);
-    for (var i = 0; i < show.length; i++) {
-      var a = show[i];
-      var row = U.el('div', 'kb-tr-row kb-tr-clickable');
-      var cs = U.el('span', 'kb-tr-callsign', a.callsign);
-      var info = [];
-      if (a.distanceNm !== null && a.distanceNm !== undefined) info.push(U.fmtNum(a.distanceNm, 1) + ' NM');
-      if (a.altFt !== null) info.push(U.fmtInt(a.altFt) + ' ft');
-      if (a.hdg !== null) info.push('HDG ' + U.fmtInt(a.hdg) + '°');
-      var meta = U.el('span', 'kb-tr-meta', info.join(' · '));
-      row.appendChild(cs);
-      row.appendChild(meta);
-      (function (acItem) {
-        row.addEventListener('click', function () {
-          if (window.HUD_MAP && window.HUD_MAP.focusOn && acItem.lat !== null && acItem.lon !== null) {
-            window.HUD_MAP.focusOn(acItem.lat, acItem.lon, acItem.callsign);
-          }
-        });
-      })(a);
-      refs.list.appendChild(row);
-    }
-    if (filtered.length > show.length) {
-      refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (filtered.length - show.length) + ' aeronaves'));
-    }
-    if (!show.length) {
-      refs.list.appendChild(U.el('div', 'kb-tr-more', q ? 'Nenhuma aeronave corresponde ao filtro.' : 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
+    var sig = q + '|' + d.count + '|' + show.map(function (x) {
+      return x.callsign + ':' + (x.distanceNm || '') + ':' + (x.altFt || '') + ':' + (x.hdg || '');
+    }).join(',');
+
+    if (sig !== lastListSignature) {
+      lastListSignature = sig;
+      U.clear(refs.list);
+      for (var i = 0; i < show.length; i++) {
+        var a = show[i];
+        var row = U.el('div', 'kb-tr-row kb-tr-clickable');
+        var cs = U.el('span', 'kb-tr-callsign', a.callsign);
+        var info = [];
+        if (a.distanceNm !== null && a.distanceNm !== undefined) info.push(U.fmtNum(a.distanceNm, 1) + ' NM');
+        if (a.altFt !== null) info.push(U.fmtInt(a.altFt) + ' ft');
+        if (a.hdg !== null) info.push('HDG ' + U.fmtInt(a.hdg) + '°');
+        var meta = U.el('span', 'kb-tr-meta', info.join(' · '));
+        row.appendChild(cs);
+        row.appendChild(meta);
+        (function (acItem) {
+          row.addEventListener('click', function () {
+            if (window.HUD_MAP && window.HUD_MAP.focusOn && acItem.lat !== null && acItem.lon !== null) {
+              window.HUD_MAP.focusOn(acItem.lat, acItem.lon, acItem.callsign);
+            }
+          });
+        })(a);
+        refs.list.appendChild(row);
+      }
+      if (filtered.length > show.length) {
+        refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (filtered.length - show.length) + ' aeronaves'));
+      }
+      if (!show.length) {
+        refs.list.appendChild(U.el('div', 'kb-tr-more', q ? 'Nenhuma aeronave corresponde ao filtro.' : 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
+      }
     }
 
     if (view.status === 'degraded') {

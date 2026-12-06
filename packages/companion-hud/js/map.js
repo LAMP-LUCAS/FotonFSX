@@ -515,7 +515,15 @@
     if (typeof lat !== 'number' || typeof lon !== 'number') return;
     setFollow(false);
     center = { lat: lat, lon: lon };
-    if (callsign) selectedCallsign = String(callsign);
+    if (callsign) {
+      selectedCallsign = String(callsign);
+      for (var i = 0; i < trafficList.length; i++) {
+        if (String(trafficList[i].callsign || '') === selectedCallsign) {
+          renderInspector(trafficList[i]);
+          break;
+        }
+      }
+    }
     render(container.clientWidth, container.clientHeight);
   }
 
