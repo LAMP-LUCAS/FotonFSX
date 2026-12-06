@@ -182,7 +182,7 @@
   function connect() {
     if (stopped) return;
     if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
-    var open = function () { openSocket(url); };
+    var open = function () { if (!stopped) openSocket(url); };
     // Primeira conexão: só tenta após o DOM estar pronto e com um pequeno atraso,
     // para não disputar com o relay que ainda está subindo.
     if (firstAttempt) {
@@ -196,6 +196,7 @@
   }
 
   function openSocket(url) {
+    if (stopped) return;
     setConnection('CONECTANDO');
     try {
       socket = new WebSocket(url);

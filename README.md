@@ -106,41 +106,39 @@ recordings/             Blackbox .jsonl (seeds versionados via .gitignore)
 
 ---
 
-## Como Começar (Bootstrap)
+## Como Comecar (Boot rapido)
 
-Execute a partir da raiz do repositório:
+```powershell
+just help        # lista comandos recomendados
+just up-replay   # sobe a stack completa sem FSX (modo mais facil para validar)
+# ou
+just up          # sobe a stack completa (live; se FSX estiver fechado, entra em mock)
+```
+
+Depois abra o HUD no endereco mostrado no log (normalmente `http://127.0.0.1:8080`).
+Para encerrar com seguranca: `Ctrl+C` no terminal do `just up`.
+
+> Use `just up` / `just up-replay` para o dia a dia. `just stack` e legado e agora delega para `up`.
+> Nao use `just cleanup` sem necessidade: ele encerra processos `python`/`dotnet` do host.
+
+Detalhes: `docs/04-desenvolvimento/stack-up.md`.
+
+## Setup do ambiente (primeira vez)
 
 ```powershell
 .\scripts\bootstrap.ps1
 just validate
-just hud
 ```
 
 O `bootstrap.ps1` instala `just`, `git`, `git lfs`, `.NET 8 SDK x86` e Python, cria o `.venv` isolado, configura o Git LFS e valida os contratos.
 
-### Validação de ambiente (sem instalar nada)
+### Validacao rapida
 ```powershell
 just check-env
+just validate
+just test-hud
+just wave-check
 ```
-
-### Comandos úteis
-```powershell
-just bootstrap   # instala dependências e valida contratos
-just validate    # valida os 4 pares schema ↔ exemplo
-just test-t0     # testes de contrato (tier 0)
-just test-t1     # testes de integração (tier 1)
-just wave-check  # gate completo da Onda 0
-just hud         # sobe o companion-hud na porta 8080
-just stream      # sobe sim-bridge + companion-hud
-just up          # sobe a stack completa de forma ordenada e segura (Onda 0 + Fatia 1)
-just up-replay   # o mesmo, sem FSX (replay)
-just up-status   # inspeciona a stack em execução
-```
-
-O `just up` faz preflight, detecta bridge/stack já rodando (pergunta se derruba
-ou reutiliza), sobe os serviços em ordem com health gates, negocia a porta do
-WebSocket via `js/endpoint.js` e encerra tudo com Ctrl+C. Detalhes em
-`docs/04-desenvolvimento/stack-up.md`.
 
 ---
 

@@ -38,3 +38,6 @@ logs/
 .env.*
 env/
 tests/perf/ram_report.json
+
+# Runtime local (gerado por scripts/stack_up.py)
+packages/companion-hud/js/endpoint.runtime.js

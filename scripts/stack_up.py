@@ -4,8 +4,7 @@
 Diferença dos targets legados:
 - ``just bridge`` sobe SOMENTE o sim-bridge (Onda 0, WS 9001).
 - ``just hud``   sobe SOMENTE o http.server do HUD (que depende de um WS em 9001).
-- ``just stack`` sobe os 6 processos, mas sem preflight, sem gates de saúde e com
-  fallback silencioso de portas (o HUD seguia 9001 fixo; ora segue endpoint.js).
+- ``just stack`` (legado) agora delega para ``just up`` por segurança.
 
 Este módulo implementa 6 fases explícitas:
 
@@ -14,7 +13,8 @@ Este módulo implementa 6 fases explícitas:
                  só reconquista portas cujo dono é claramente um serviço deste repo.
   3. START     — ordem de dependência, cada etapa com health gate:
                  sim-bridge -> ws-relay -> companion-hud -> weather/traffic/sdr.
-  4. ENDPOINT  — logs/endpoint.json publica as URLs reais (lacuna L-W13).
+  4. ENDPOINT  — logs/endpoint.json publica URLs reais; endpoint.runtime.js (gitignored)
+                 publica a porta WS negociada para o HUD (lacuna L-W13).
   5. SUPERVISE — qualquer processo que morre encerra a stack inteira (fail-fast).
   6. SHUTDOWN  — Ctrl+C/SIGTERM -> Ctrl+Break -> terminate -> kill, em ordem reversa.
 
@@ -53,7 +53,8 @@ SIM_BRIDGE_EXE = ROOT / "packages" / "sim-bridge" / "bin" / "Release" / "net8.0"
 SIM_BRIDGE_PROJ = ROOT / "packages" / "sim-bridge" / "sim-bridge.csproj"
 RELAY_SCRIPT = ROOT / "packages" / "ws-relay" / "relay.py"
 HUD_DIR = ROOT / "packages" / "companion-hud"
-ENDPOINT_JS = HUD_DIR / "js" / "endpoint.js"
+ENDPOINT_JS = HUD_DIR / "js" / "endpoint.js"  # default versionado (não sobrescrever)
+ENDPOINT_RUNTIME_JS = HUD_DIR / "js" / "endpoint.runtime.js"  # gerado em runtime (gitignored)
 VALIDATE_CONTRACTS = ROOT / "scripts" / "validate_contracts.py"
 
 REQUIRED_MODULES = ("aiohttp", "jsonschema", "websockets", "requests")
@@ -74,7 +75,6 @@ OUR_MARKERS = (
 )
 
 _STOP_REQUESTED = False
-_ENDPOINT_JS_ORIGINAL: str | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -249,23 +249,23 @@ def request_stack_stop(pid: int) -> bool:
 
 
 def write_hud_endpoint(port: int) -> None:
-    """Publica a porta negociada para ws-client.js e kneeboard/feed.js."""
-    global _ENDPOINT_JS_ORIGINAL
-    if ENDPOINT_JS.is_file():
-        _ENDPOINT_JS_ORIGINAL = ENDPOINT_JS.read_text(encoding="utf-8")
-    ENDPOINT_JS.write_text(
-        "/* Gerado por scripts/stack_up.py — não editar; restaurado no shutdown. */\n"
+    """Publica a porta negociada para ws-client.js e kneeboard/feed.js.
+
+    Escreve em `endpoint.runtime.js` (gitignored), carregado pelo index.html
+    depois do `endpoint.js` padrão versionado. Isso evita sujar o working tree.
+    """
+    ENDPOINT_RUNTIME_JS.write_text(
+        "/* Gerado por scripts/stack_up.py (runtime). Removido no shutdown. */\n"
         f"window.FOTON_WS_PORT = {port};\n",
         encoding="utf-8",
     )
-    log("OK", f"endpoint.js -> ws://<host>:{port}/sim")
+    log("OK", f"endpoint.runtime.js -> ws://<host>:{port}/sim")
 
 
 def restore_hud_endpoint() -> None:
-    if _ENDPOINT_JS_ORIGINAL is None:
-        return
+    """Remove o endpoint de runtime para voltar ao default versionado (9001)."""
     try:
-        ENDPOINT_JS.write_text(_ENDPOINT_JS_ORIGINAL, encoding="utf-8")
+        ENDPOINT_RUNTIME_JS.unlink(missing_ok=True)
     except OSError:
         pass
 
@@ -505,7 +505,7 @@ def shutdown(
     restore_hud_endpoint()
     STOP_FILE.unlink(missing_ok=True)
     release_lock()
-    log("OK", "stack encerrada; lock, endpoint e endpoint.js restaurados.")
+    log("OK", "stack encerrada; lock removido e endpoint.runtime.js limpo.")
 
 
 # --------------------------------------------------------------------------- #
@@ -567,6 +567,10 @@ def main() -> int:
     if hasattr(signal, "SIGBREAK"):  # Ctrl+Break no Windows
         signal.signal(signal.SIGBREAK, _on_signal)
     STOP_FILE.unlink(missing_ok=True)  # pedido stale de uma execução anterior
+    # Se uma execução anterior caiu sem shutdown gracioso, o runtime endpoint
+    # pode ter ficado apontando para porta antiga. Limpa antes de decidir portas.
+    if not LOCK_FILE.exists():
+        restore_hud_endpoint()
     # Health checks do próprio orquestrador também não podem passar por proxy.
     bypass = "127.0.0.1,localhost"
     for key in ("NO_PROXY", "no_proxy"):

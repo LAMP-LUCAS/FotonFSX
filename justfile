@@ -1,7 +1,37 @@
 set shell := ["powershell.exe", "-NoProfile", "-Command"]
 
+# Mostra comandos recomendados e como iniciar a stack com segurança.
 default:
-    @just --list
+    @just help
+
+help:
+    @Write-Host ""
+    @Write-Host "FotonFSX - comandos principais" -ForegroundColor Cyan
+    @Write-Host ""
+    @Write-Host "  INICIO RAPIDO (recomendado)" -ForegroundColor Green
+    @Write-Host "    just up              Sobe a stack completa com preflight, health gates e endpoint negociado"
+    @Write-Host "    just up-replay       Sobe a stack sem FSX (replay deterministico)"
+    @Write-Host "    just up-status       Mostra PIDs/URLs/health da stack ativa"
+    @Write-Host ""
+    @Write-Host "  DESENVOLVIMENTO" -ForegroundColor Green
+    @Write-Host "    just bootstrap       Instala/valida ambiente local"
+    @Write-Host "    just validate        Valida contratos JSON Schema"
+    @Write-Host "    just audit-check     Auditoria de contratos Onda 0"
+    @Write-Host "    just test-hud        Testes unitarios + E2E do HUD"
+    @Write-Host "    just wave-check      Gate completo da onda"
+    @Write-Host ""
+    @Write-Host "  DIAGNOSTICO" -ForegroundColor Green
+    @Write-Host "    just doctor          Valida stream local por ~20s"
+    @Write-Host "    just status          git status --porcelain"
+    @Write-Host ""
+    @Write-Host "  LEGADO / PARCIAL (evite para uso diario)" -ForegroundColor Yellow
+    @Write-Host "    just stack           DELEGADO a 'just up' (mantido por compatibilidade)"
+    @Write-Host "    just stack-replay    DELEGADO a 'just up-replay'"
+    @Write-Host "    just bridge          Sobe somente o sim-bridge (sem relay/HUD/servicos)"
+    @Write-Host "    just hud             Serve somente o HUD estatico (sem WS/relay)"
+    @Write-Host ""
+    @Write-Host "  Docs: docs/04-desenvolvimento/stack-up.md" -ForegroundColor DarkGray
+    @Write-Host ""
 
 bootstrap:
     @.\scripts\bootstrap.ps1
@@ -45,13 +75,16 @@ bridge-replay:
 hud:
     @python -m http.server 8080 --directory packages/companion-hud
 
+# Compatibilidade: delega para o entrypoint canônico (evita porta/endpoint quebrados do stack.py legado).
 stack:
-    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack.py } else { & python scripts/stack.py }
+    @Write-Host "[compat] 'just stack' foi descontinuado para uso diario; delegando para 'just up'." -ForegroundColor Yellow
+    @just up
 
 stack-replay:
-    @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack.py --replay recordings/seed-wave0.jsonl } else { & python scripts/stack.py --replay recordings/seed-wave0.jsonl }
+    @Write-Host "[compat] 'just stack-replay' foi descontinuado para uso diario; delegando para 'just up-replay'." -ForegroundColor Yellow
+    @just up-replay
 
-# Novo entrypoint canônico: preflight -> lock -> start ordenado com health gates -> endpoint -> supervisão -> shutdown
+# Entrypoint canônico: preflight -> lock -> start ordenado com health gates -> endpoint -> supervisão -> shutdown
 up:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack_up.py } else { & python scripts/stack_up.py }
 
@@ -62,6 +95,7 @@ up-status:
     @if (Test-Path .venv\Scripts\python.exe) { & .venv\Scripts\python.exe scripts/stack_up.py --status } else { & python scripts/stack_up.py --status }
 
 cleanup:
+    @Write-Host "ATENCAO: isso encerra processos python/dotnet deste host (pode afetar outras tarefas)." -ForegroundColor Yellow
     @Write-Host "Limpando processos órfãos do sim-bridge e hud..." -ForegroundColor Yellow; $orphanDots = Get-Process -Name dotnet -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'dotnet' }; $orphanPythons = Get-Process -Name python -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -eq 'python' }; if ($orphanDots) { $orphanDots | ForEach-Object { Write-Host "Finalizando dotnet PID $($_.Id) (iniciado em $($_.StartTime))" -ForegroundColor Red; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }; if ($orphanPythons) { $orphanPythons | ForEach-Object { Write-Host "Finalizando python PID $($_.Id) (iniciado em $($_.StartTime))" -ForegroundColor Red; Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue } }; Write-Host "Limpeza concluída." -ForegroundColor Green
 
 stream:

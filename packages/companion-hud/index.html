@@ -96,8 +96,11 @@
 
   <!-- Vendor: projeção Web Mercator (Leaflet-like mínimo, sem CDN) -->
   <script src="public/vendor/leaflet/leaflet.min.js"></script>
-  <!-- Negociado por scripts/stack_up.py; versão versionada usa 9001 (Onda 0). -->
+  <!-- Porta WS: endpoint.js (default versionado, 9001) + endpoint.runtime.js
+       (gerado por scripts/stack_up.py quando a porta negociada difere; gitignored).
+       O runtime sobrescreve o default sem sujar o working tree. -->
   <script src="js/endpoint.js"></script>
+  <script src="js/endpoint.runtime.js" onerror="/* sem runtime: usa default */"></script>
   <!-- Runtime canônico: registro de módulos, eventos e ações declarativas -->
   <script src="js/core.js"></script>
   <script src="js/ws-client.js"></script>

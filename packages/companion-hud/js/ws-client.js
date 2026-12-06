@@ -101,7 +101,7 @@
 
   function connect() {
     if (stopped) return;
-    var open = function () { openSocket(WS_URL); };
+    var open = function () { if (!stopped) openSocket(WS_URL); };
     // Primeira conexão: só tenta após o DOM estar pronto e com um pequeno atraso,
     // para não disputar com o ws-relay que ainda está subindo.
     if (firstAttempt) {
@@ -115,6 +115,7 @@
   }
 
   function openSocket(url) {
+    if (stopped) return;
     setStatus('DESCONECTADO');
     try {
       socket = new WebSocket(url);
