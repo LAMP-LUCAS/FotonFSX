@@ -5,6 +5,9 @@ Cobre o que a lane F1 prometeu sem tocar em comportamento funcional:
 * topbar responsiva: sem overflow horizontal e sem sobreposição com o
   kneeboard em 1366x820, 768x700, 600x800 e 390x844;
 * doca do mapa (controles + legenda) sem colidir com o kneeboard;
+* corpo de todos os cartões do kneeboard — inclusive `MONITOR SDR` —
+  inteiramente visível (sem corte pela barra inferior) em 768x700,
+  600x800 e 390x844;
 * legenda dos anéis de distância (NM) e do tráfego ADS-B visível somente
   quando as camadas estão ligadas (estado vem das classes `.active`);
 * vocabulário de estados `LIVE | REPLAY | DESCONECTADO` coerente com
@@ -317,6 +320,115 @@ def test_topbar_and_dock_never_overlap(hud_url: str, viewport: tuple[int, int]):
         browser.close()
 
 
+NARROW_VIEWPORTS = [(768, 700), (600, 800), (390, 844)]
+
+# Folga mínima entre a base do corpo do cartão e o limite inferior
+# (viewport ou topo da doca de controles do mapa).
+DOCK_CLEARANCE = 8.0
+
+
+def _horizontal_overlap(a: dict, b: dict, tol: float = 1.0) -> bool:
+    return not (a["right"] <= b["x"] + tol or b["right"] <= a["x"] + tol)
+
+
+@pytest.mark.parametrize("viewport", NARROW_VIEWPORTS)
+def test_narrow_viewports_show_every_card_body(hud_url: str, viewport: tuple[int, int]):
+    """Regressão do corte do cartão MONITOR SDR em telas estreitas.
+
+    Mede o `bounding_box()` de cada `.kb-card-body` e exige que a base
+    esteja dentro do próprio kneeboard, dentro da viewport e — quando a
+    doca do mapa cruza horizontalmente o kneeboard — acima da doca com
+    folga. Também exige que o kneeboard não precise de rolagem interna.
+    """
+    width, height = viewport
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        context = browser.new_context(viewport={"width": width, "height": height})
+        page = context.new_page()
+
+        page_errors: list[str] = []
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+        _mock_tiles(page)
+        _mock_relay(page)
+
+        page.goto(hud_url, wait_until="domcontentloaded")
+        _wait_ready(page)
+        _assert_no_overflow(page, width, height)
+
+        kneeboard = _rect(page, "#kneeboard")
+        dock = _rect(page, "#map-dock")
+        assert kneeboard is not None and dock is not None
+
+        scroll = page.evaluate(
+            """() => {
+                const kb = document.getElementById('kneeboard');
+                return { scrollHeight: kb.scrollHeight, clientHeight: kb.clientHeight };
+            }"""
+        )
+        assert scroll["scrollHeight"] <= scroll["clientHeight"] + 1, (
+            f"kneeboard exige rolagem interna em {width}x{height}: "
+            f"{scroll['scrollHeight']} > {scroll['clientHeight']}"
+        )
+
+        cards = page.locator("#kneeboard .kb-card")
+        assert cards.count() >= 4, f"esperados >= 4 cartões em {width}x{height}"
+
+        panels: set[str] = set()
+        for index in range(cards.count()):
+            card = cards.nth(index)
+            panel = card.get_attribute("data-kb-panel") or f"card-{index}"
+            panels.add(panel)
+
+            body_box = card.locator(".kb-card-body").bounding_box()
+            card_box = card.bounding_box()
+            assert body_box is not None, f"{panel} sem bounding_box em {width}x{height}"
+            assert card_box is not None, f"{panel} sem bounding_box em {width}x{height}"
+            assert body_box["height"] > 0, f"{panel} com corpo de altura zero"
+
+            body_top = body_box["y"]
+            body_bottom = body_box["y"] + body_box["height"]
+            card_bottom = card_box["y"] + card_box["height"]
+
+            # Não pode ser recortado pelo próprio contêiner do kneeboard.
+            assert body_top >= kneeboard["top"] - 0.5, (
+                f"corpo de {panel} acima do kneeboard em {width}x{height}: "
+                f"{body_top} < {kneeboard['top']}"
+            )
+            assert body_bottom <= kneeboard["bottom"] + 0.5, (
+                f"corpo de {panel} cortado pelo kneeboard em {width}x{height}: "
+                f"body.bottom={body_bottom} kb.bottom={kneeboard['bottom']}"
+            )
+            assert card_bottom <= kneeboard["bottom"] + 0.5, (
+                f"cartão {panel} cortado pelo kneeboard em {width}x{height}: "
+                f"card.bottom={card_bottom} kb.bottom={kneeboard['bottom']}"
+            )
+
+            # Dentro da viewport, com margem.
+            assert body_bottom <= height - DOCK_CLEARANCE + 0.5, (
+                f"corpo de {panel} fora da viewport em {width}x{height}: "
+                f"body.bottom={body_bottom} limite={height - DOCK_CLEARANCE}"
+            )
+
+            # Quando a doca cruza o kneeboard na horizontal, a base do corpo
+            # (e do cartão) precisa terminar acima dela.
+            if _horizontal_overlap(kneeboard, dock):
+                dock_limit = dock["top"] - DOCK_CLEARANCE
+                assert body_bottom <= dock_limit + 0.5, (
+                    f"corpo de {panel} coberto pela doca em {width}x{height}: "
+                    f"body.bottom={body_bottom} dock.top={dock['top']}"
+                )
+                assert card_bottom <= dock_limit + 0.5, (
+                    f"cartão {panel} coberto pela doca em {width}x{height}: "
+                    f"card.bottom={card_bottom} dock.top={dock['top']}"
+                )
+
+        # O cartão que o crítico cego viu cortado precisa estar presente.
+        assert "sdr" in panels, f"cartão MONITOR SDR ausente em {width}x{height}: {panels}"
+
+        assert page_errors == [], f"Erros de console em {width}x{height}: {page_errors}"
+        browser.close()
+
+
 def test_legend_follows_rings_and_traffic_toggles(hud_url: str):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -439,8 +551,16 @@ def test_capture_three_states(hud_url: str):
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
 
-        def shoot(name: str, *, relay: bool, degraded: bool = False, ready: bool = True):
-            context = browser.new_context(viewport={"width": 1366, "height": 820})
+        def shoot(
+            name: str,
+            *,
+            relay: bool,
+            degraded: bool = False,
+            ready: bool = True,
+            viewport: tuple[int, int] = (1366, 820),
+        ):
+            width, height = viewport
+            context = browser.new_context(viewport={"width": width, "height": height})
             page = context.new_page()
             _mock_tiles(page)
             if relay:
@@ -480,5 +600,16 @@ def test_capture_three_states(hud_url: str):
         absent_counts = shoot("absent", relay=False, ready=False)
         assert absent_counts["absent"] >= 4, absent_counts
         assert "DESCONECTADO" in absent_counts["status"].upper(), absent_counts
+
+        # Capturas estreitas para o crítico cego: o mesmo estado saudável
+        # em 768x700, 600x800 e 390x844 — inclui o MONITOR SDR inteiro.
+        for width, height in NARROW_VIEWPORTS:
+            narrow_counts = shoot(
+                f"narrow-{width}x{height}",
+                relay=True,
+                viewport=(width, height),
+            )
+            assert narrow_counts["absent"] == 0, narrow_counts
+            assert narrow_counts["ok"] >= 3, narrow_counts
 
         browser.close()

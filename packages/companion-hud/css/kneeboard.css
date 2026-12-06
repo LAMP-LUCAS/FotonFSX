@@ -164,35 +164,88 @@
 .kb-sdr-audio { display: none; }
 
 /* ---- Responsivo ----
- * A doca do mapa (css/style.css) ocupa a faixa inferior: o kneeboard
- * reserva essa faixa para não ser coberto pelos controles/legenda. */
+ * A doca do mapa (css/style.css) ocupa a faixa inferior. O kneeboard
+ * reserva essa faixa para não ser coberto pelos controles/legenda e para
+ * que nenhum corpo de cartão seja cortado em telas estreitas.
+ *
+ * Reserva inferior por faixa:
+ *   <= 1150px — dock lateral de uma linha
+ *   <= 960px  — cartões compactos: mesmos dados, menos altura
+ *   <= 700px  — a doca pode quebrar em duas linhas
+ *   <= 599px  — a topbar ocupa duas linhas (top: 108px)
+ */
 @media (max-width: 1150px) {
-  #kneeboard { max-height: calc(100vh - 180px); }
+  #kneeboard { max-height: calc(100vh - 130px); }
 }
 
 @media (max-width: 960px) {
-  #kneeboard { width: min(320px, calc(100vw - 24px)); }
+  #kneeboard {
+    width: min(320px, calc(100vw - 24px));
+    /* top 76 + dock 40 + bottom 14 + folga 10 */
+    max-height: calc(100vh - 140px);
+  }
+}
+
+/* Cartões compactos: reduzem a altura sem esconder dado algum. */
+@media (max-width: 960px) {
+  #kneeboard { gap: 6px; }
+
+  .kb-strip { gap: 6px; padding: 5px 8px; }
+  .kb-strip-title { font-size: 0.64rem; }
+  .kb-strip-feed { font-size: 0.58rem; padding: 1px 6px; }
+  .kb-strip-summary { font-size: 0.6rem; }
+
+  .kb-list { gap: 6px; }
+  .kb-card { padding: 6px 8px 5px; }
+  .kb-card-title { font-size: 0.66rem; }
+  .kb-card-badge { font-size: 0.55rem; padding: 1px 6px; }
+  .kb-card-body { margin-top: 4px; }
+  .kb-card-foot { margin-top: 4px; font-size: 0.6rem; }
+  .kb-inline-warn { margin-top: 4px; padding: 4px 6px; font-size: 0.62rem; }
+
+  .kb-bm-line { font-size: 0.66rem; }
+  .kb-bm-label { font-size: 0.58rem; }
+  .kb-bm-tiles { margin-top: 3px; font-size: 0.6rem; }
+
+  .kb-wx-station { font-size: 1.12rem; }
+  .kb-wx-distance { font-size: 0.7rem; }
+  .kb-wx-raw { margin-top: 4px; padding: 4px 6px; font-size: 0.62rem; max-height: 3.2em; }
+  .kb-wx-detail { margin-top: 3px; font-size: 0.62rem; }
+
+  .kb-tr-count { font-size: 0.92rem; }
+  .kb-tr-mode { font-size: 0.6rem; }
+  .kb-tr-list { gap: 1px; margin-top: 4px; }
+  .kb-tr-row { font-size: 0.64rem; }
+  .kb-tr-more { font-size: 0.6rem; }
+  .kb-tr-filter { margin-top: 4px; padding: 3px 6px; font-size: 0.68rem; }
+
+  .kb-sdr-controls { gap: 5px; }
+  .kb-sdr-select { padding: 4px 5px; font-size: 0.64rem; }
+  .kb-sdr-btn { padding: 4px 7px; font-size: 0.62rem; }
+  .kb-sdr-player { margin-top: 3px; font-size: 0.62rem; }
+  .kb-sdr-detail { font-size: 0.6rem; }
 }
 
 @media (max-width: 700px) {
   #kneeboard {
-    top: 112px;
-    max-height: calc(100vh - 222px);
+    top: 76px;
+    /* top 76 + dock de até duas linhas (73) + bottom 14 + folga 13 */
+    max-height: calc(100vh - 176px);
   }
 }
 
 @media (max-width: 640px) {
   #kneeboard {
-    top: 112px;
     left: 12px;
     width: calc(100vw - 24px);
-    max-height: calc(100vh - 310px);
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 599px) {
   #kneeboard {
-    top: 148px;
-    max-height: calc(100vh - 340px);
+    /* A topbar quebra em duas linhas e termina em até ~103px. */
+    top: 108px;
+    /* top 108 + dock de até duas linhas (101) + bottom 14 + folga 8 */
+    max-height: calc(100vh - 231px);
   }
 }
