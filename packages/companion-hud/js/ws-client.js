@@ -38,7 +38,9 @@
   function setStatus(next, src) {
     state = next;
     source = src === undefined ? source : src;
-    emit(statusListeners, { state: state, source: source, parseErrors: parseErrors });
+    var snapshot = { state: state, source: source, parseErrors: parseErrors };
+    emit(statusListeners, snapshot);
+    if (window.FOTON) window.FOTON.emit('ws:status', snapshot);
   }
 
   function statusFromSource(src) {
@@ -71,8 +73,10 @@
 
     if (env.topic === 'sim.state' && env.payload) {
       emit(stateListeners, env.payload);
+      if (window.FOTON) window.FOTON.emit('ws:state', env.payload);
     } else if (env.topic === 'vas.metrics' && env.payload) {
       emit(vasListeners, env.payload);
+      if (window.FOTON) window.FOTON.emit('ws:vas', env.payload);
     }
   }
 
@@ -112,7 +116,7 @@
     reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
   }
 
-  window.HUD_WS = {
+  var api = {
     connect: connect,
     getStatus: function () { return { state: state, source: source, parseErrors: parseErrors }; },
     onState: function (cb) { stateListeners.push(cb); },
@@ -125,4 +129,7 @@
       setStatus('DESCONECTADO');
     }
   };
+
+  window.HUD_WS = api; // compatibilidade com módulos legados
+  if (window.FOTON) window.FOTON.register('ws', api);
 })();

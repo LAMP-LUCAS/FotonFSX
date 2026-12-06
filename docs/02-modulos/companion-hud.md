@@ -13,7 +13,7 @@ Fornecer uma interface web leve, acessível em qualquer dispositivo da rede loca
 
 ## 2. Contratos (Entradas)
 
-- Conecta como cliente WebSocket em `ws://<host>:9001/sim` (mesmo endpoint para modo live e modo replay).
+- Conecta como cliente WebSocket em `ws://<host>:<porta>/sim` — porta `9001` por padrão, negociada por `js/endpoint.js` quando a stack sobe via `just up` (mesmo endpoint para modo live e modo replay).
 - Consome envelopes [`contracts/event.envelope.v1.json`](../../contracts/event.envelope.v1.json) filtrando por `topic`:
   - **`sim.state`** ([`contracts/sim.state.v1.json`](../../contracts/sim.state.v1.json)): atualiza `lat`, `lon`, `alt_ft`, `ias_kts`, `hdg_deg` e calcula latência (`Date.now() - Date.parse(payload.ts_utc)`).
   - **`vas.metrics`** ([`contracts/vas.metrics.v1.json`](../../contracts/vas.metrics.v1.json)): atualiza barra de progresso VAS (`fsx_vas_bytes` / `4 GiB`), RAM dos serviços (`services_ram_bytes`) e estado visual de alerta.

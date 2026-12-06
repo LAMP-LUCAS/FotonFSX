@@ -92,7 +92,9 @@ def pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
-    except (ProcessLookupError, PermissionError, OSError):
+    except Exception:
+        # No Windows, um PID em encerramento pode devolver WinError 87 e até
+        # SystemError do CPython; qualquer falha aqui significa "não vivo".
         return False
 
 

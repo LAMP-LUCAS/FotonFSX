@@ -286,18 +286,22 @@
       console.error('[kneeboard] feed.js não carregado — painéis vão degradar');
     }
 
-    if (window.HUD_WS && typeof window.HUD_WS.onState === 'function') {
-      window.HUD_WS.onState(function (payload) {
-        if (!payload || typeof payload.lat !== 'number' || typeof payload.lon !== 'number') return;
-        position.lat = payload.lat;
-        position.lon = payload.lon;
-        position.ts_utc = payload.ts_utc || null;
-        position.source = payload.source || null;
-        position.receivedAt = Date.now();
-        requestRefresh();
-      });
+    function onPosition(payload) {
+      if (!payload || typeof payload.lat !== 'number' || typeof payload.lon !== 'number') return;
+      position.lat = payload.lat;
+      position.lon = payload.lon;
+      position.ts_utc = payload.ts_utc || null;
+      position.source = payload.source || null;
+      position.receivedAt = Date.now();
+      requestRefresh();
+    }
+
+    if (window.FOTON) {
+      window.FOTON.on('ws:state', onPosition);
+    } else if (window.HUD_WS && typeof window.HUD_WS.onState === 'function') {
+      window.HUD_WS.onState(onPosition); // compatibilidade com build sem core.js
     } else {
-      console.error('[kneeboard] HUD_WS ausente — posição própria indisponível');
+      console.error('[kneeboard] barramento/HUD_WS ausente — posição própria indisponível');
     }
 
     window.addEventListener('resize', requestRefresh);
@@ -309,6 +313,15 @@
     if (!def || typeof def.id !== 'string' || typeof def.computeView !== 'function') {
       console.error('[kneeboard] registerPanel inválido:', def);
       return;
+    }
+    // Contrato único view -> render (F0): mesma validação de N1 e N2.
+    if (window.FOTON) {
+      try {
+        def = window.FOTON.component(def);
+      } catch (e) {
+        console.error('[kneeboard] painel fora do contrato:', e.message);
+        return;
+      }
     }
     definitions.push(def);
     if (started) {

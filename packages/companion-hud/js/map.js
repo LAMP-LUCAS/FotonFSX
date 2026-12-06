@@ -527,7 +527,7 @@
     render(container.clientWidth, container.clientHeight);
   }
 
-  window.HUD_MAP = {
+  var api = {
     getCenter: function () { return { lat: center.lat, lon: center.lon }; },
     getZoom: function () { return zoom; },
     getLayer: function () { return layerMode; },
@@ -551,6 +551,9 @@
     zoomIn: function () { setZoom(zoom + 1); },
     zoomOut: function () { setZoom(zoom - 1); }
   };
+
+  window.HUD_MAP = api; // compatibilidade
+  if (window.FOTON) window.FOTON.register('map', api);
 
   render(container.clientWidth, container.clientHeight);
 })();

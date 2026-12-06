@@ -1,6 +1,6 @@
 /*
- * telemetry.js — Atualiza altitude, IAS e proa no painel de telemetria.
- * Também expõe o contador de parse errors do WS no painel (Lane 6 M6.3).
+ * telemetry.js — Aviônicos primários e contador de parse errors (F0).
+ * Componente view -> render: computeView(payload) -> {status, data}; render aplica.
  */
 (function () {
   'use strict';
@@ -21,18 +21,39 @@
     return value.toFixed(digits === undefined ? 1 : digits);
   }
 
-  function onState(payload) {
-    if (altEl) altEl.textContent = fmt(payload.alt_ft, 0);
-    if (iasEl) iasEl.textContent = fmt(payload.ias_kts, 1);
-    if (hdgEl) hdgEl.textContent = fmt(payload.hdg_deg, 1);
+  function computeView(payload) {
+    if (!payload) return FOTON.normalizeView({ status: 'absent', reason: 'sim.state ausente' });
+    return FOTON.normalizeView({
+      status: 'ok',
+      data: {
+        alt: fmt(payload.alt_ft, 0),
+        ias: fmt(payload.ias_kts, 1),
+        hdg: fmt(payload.hdg_deg, 1)
+      }
+    });
   }
 
-  function onStatus(s) {
-    if (errorsValue) errorsValue.textContent = String(s.parseErrors || 0);
+  function render(view) {
+    var data = view.data;
+    if (!data || view.status !== 'ok') return;
+    if (altEl) altEl.textContent = data.alt;
+    if (iasEl) iasEl.textContent = data.ias;
+    if (hdgEl) hdgEl.textContent = data.hdg;
   }
 
-  if (window.HUD_WS) {
-    window.HUD_WS.onState(onState);
-    window.HUD_WS.onStatus(onStatus);
+  function renderStatus(s) {
+    if (errorsValue) errorsValue.textContent = String((s && s.parseErrors) || 0);
   }
+
+  var api = FOTON.component({
+    id: 'telemetry',
+    computeView: computeView,
+    render: render,
+    renderStatus: renderStatus
+  });
+
+  FOTON.register('telemetry', api);
+
+  FOTON.on('ws:state', function (payload) { render(computeView(payload)); });
+  FOTON.on('ws:status', renderStatus);
 })();

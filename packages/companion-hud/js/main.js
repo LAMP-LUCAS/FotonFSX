@@ -1,7 +1,8 @@
 /*
- * main.js — Orquestração do companion-hud (Onda 0).
- * Gerencia o badge de estado (LIVE / REPLAY / DESCONECTADO) derivado do campo
- * `source` do envelope + readyState do WebSocket, e conecta os módulos.
+ * main.js — Bootstrap do companion-hud (F0).
+ * Resolve módulos via FOTON (injeção de dependências), assina o barramento de
+ * eventos e registra ações declarativas. Não conhece IDs de botões: a ligação
+ * DOM -> ação vive em data-action no index.html.
  */
 (function () {
   'use strict';
@@ -29,42 +30,35 @@
     }
   }
 
-  if (window.HUD_WS) {
-    window.HUD_WS.onStatus(onStatus);
-    window.HUD_WS.connect();
-  } else {
-    console.error('[main] HUD_WS não carregado — ws-client.js ausente?');
-  }
+  FOTON.on('ws:status', onStatus);
+
+  FOTON.use(['ws', 'map'], function (ws, map) {
+    FOTON.action('map:follow', function () { map.setFollow(!map.getFollow()); });
+    FOTON.action('map:zoom', function (arg) {
+      var value = parseFloat(arg);
+      if (isFinite(value)) map.setZoom(value);
+    });
+    FOTON.action('map:zoom-in', function () { map.zoomIn(); });
+    FOTON.action('map:zoom-out', function () { map.zoomOut(); });
+    FOTON.action('map:layer', function (arg) { map.setLayer(arg); });
+    FOTON.action('map:rings', function () { map.setShowRings(!map.getShowRings()); });
+    FOTON.action('map:traffic', function () { map.setShowTraffic(!map.getShowTraffic()); });
+    FOTON.action('kb:toggle', function () {
+      var kb = document.getElementById('kneeboard');
+      if (kb) kb.classList.toggle('kb-hidden');
+    });
+
+    FOTON.ready(function () {
+      var bound = FOTON.bindActions(document);
+      console.info('[main] ações declarativas vinculadas: ' + bound);
+      ws.connect();
+    });
+  });
 
   window.HUD_APP = {
-    getStatus: function () { return window.HUD_WS ? window.HUD_WS.getStatus() : null; }
+    getStatus: function () {
+      var ws = FOTON.get('ws');
+      return ws ? ws.getStatus() : null;
+    }
   };
-
-  // Controles de mapa (Follow, Pan, Presets de Zoom, Limpar Trilha)
-  function bindClick(id, fn) {
-    var el = document.getElementById(id);
-    if (el) el.addEventListener('click', fn);
-  }
-  bindClick('btn-follow', function () {
-    if (window.HUD_MAP) window.HUD_MAP.setFollow(!window.HUD_MAP.getFollow());
-  });
-  bindClick('btn-zoom-app', function () { if (window.HUD_MAP) window.HUD_MAP.setZoom(14); });
-  bindClick('btn-zoom-tma', function () { if (window.HUD_MAP) window.HUD_MAP.setZoom(11); });
-  bindClick('btn-zoom-enr', function () { if (window.HUD_MAP) window.HUD_MAP.setZoom(8); });
-  bindClick('btn-zoom-in', function () { if (window.HUD_MAP) window.HUD_MAP.zoomIn(); });
-  bindClick('btn-zoom-out', function () { if (window.HUD_MAP) window.HUD_MAP.zoomOut(); });
-  bindClick('btn-layer-sat', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('sat'); });
-  bindClick('btn-layer-topo', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('topo'); });
-  bindClick('btn-layer-osm', function () { if (window.HUD_MAP) window.HUD_MAP.setLayer('osm'); });
-  bindClick('btn-toggle-rings', function () {
-    if (window.HUD_MAP) window.HUD_MAP.setShowRings(!window.HUD_MAP.getShowRings());
-  });
-  bindClick('btn-toggle-traffic', function () {
-    if (window.HUD_MAP) window.HUD_MAP.setShowTraffic(!window.HUD_MAP.getShowTraffic());
-  });
-
-  bindClick('kb-toggle-btn', function () {
-    var kb = document.getElementById('kneeboard');
-    if (kb) kb.classList.toggle('kb-hidden');
-  });
 })();

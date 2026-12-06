@@ -282,4 +282,6 @@
       if (typeof cb === 'function') listeners.push(cb);
     }
   };
+
+  if (window.FOTON) window.FOTON.register('feed', KB.feed);
 })();
