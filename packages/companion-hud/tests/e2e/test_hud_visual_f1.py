@@ -353,6 +353,9 @@ def test_narrow_viewports_show_every_card_body(hud_url: str, viewport: tuple[int
 
         page.goto(hud_url, wait_until="domcontentloaded")
         _wait_ready(page)
+        # O registry de painéis refresca a 1 Hz; medir antes do primeiro tick
+        # estável pode capturar corpos provisórios e gerar falha intermitente.
+        page.wait_for_timeout(1200)
         _assert_no_overflow(page, width, height)
 
         kneeboard = _rect(page, "#kneeboard")
@@ -521,9 +524,16 @@ def test_status_badge_vocabulary(hud_url: str):
         assert "replay" in (badge.get_attribute("class") or "")
         context.close()
 
-        # DESCONECTADO: nenhum relay disponível.
+        # DESCONECTADO: nenhum relay disponível. Torna FOTON_WS_PORT
+        # não-gravável antes do endpoint.js carregar (ele define 9001), de
+        # modo que o ws-client tente uma porta sem ouvinte (9999), seja
+        # recusado imediatamente e fique DESCONECTADO independentemente de
+        # haver uma sim-bridge em :9001.
         context = browser.new_context(viewport={"width": 1366, "height": 820})
         page = context.new_page()
+        page.add_init_script(
+            "Object.defineProperty(window, 'FOTON_WS_PORT', { value: 9999, writable: false, configurable: false });"
+        )
         _mock_tiles(page)
         page.goto(hud_url, wait_until="domcontentloaded")
         page.wait_for_function(
