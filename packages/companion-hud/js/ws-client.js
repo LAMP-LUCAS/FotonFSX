@@ -9,7 +9,10 @@
 (function () {
   'use strict';
 
-  var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':9001/sim';
+  // Porta negociada pelo orquestrador (scripts/stack_up.py) via js/endpoint.js.
+  // Sem stack_up, cai na porta canônica 9001 da Onda 0.
+  var WS_PORT = window.FOTON_WS_PORT || 9001;
+  var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':' + WS_PORT + '/sim';
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 30000;
 

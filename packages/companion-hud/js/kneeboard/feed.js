@@ -53,7 +53,8 @@
    * estado conhecido imediatamente, com degraded/stale — o painel decide.
    */
   function defaultUrl() {
-    return 'ws://' + (location.hostname || 'localhost') + ':9001/kneeboard';
+    var port = window.FOTON_WS_PORT || 9001;
+    return 'ws://' + (location.hostname || 'localhost') + ':' + port + '/kneeboard';
   }
 
   /*

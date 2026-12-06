@@ -132,7 +132,15 @@ just test-t1     # testes de integração (tier 1)
 just wave-check  # gate completo da Onda 0
 just hud         # sobe o companion-hud na porta 8080
 just stream      # sobe sim-bridge + companion-hud
+just up          # sobe a stack completa de forma ordenada e segura (Onda 0 + Fatia 1)
+just up-replay   # o mesmo, sem FSX (replay)
+just up-status   # inspeciona a stack em execução
 ```
+
+O `just up` faz preflight, detecta bridge/stack já rodando (pergunta se derruba
+ou reutiliza), sobe os serviços em ordem com health gates, negocia a porta do
+WebSocket via `js/endpoint.js` e encerra tudo com Ctrl+C. Detalhes em
+`docs/04-desenvolvimento/stack-up.md`.
 
 ---
 
