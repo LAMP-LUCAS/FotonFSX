@@ -15,6 +15,9 @@
   var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':' + WS_PORT + '/sim';
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 30000;
+  // Pequeno fôlego apenas na PRIMEIRA tentativa: evita que o HUD tente abrir o
+  // WebSocket antes de o DOM estar pronto e antes de o ws-relay terminar de subir.
+  var FIRST_CONNECT_DELAY_MS = 300;
 
   var socket = null;
   var reconnectDelay = RECONNECT_MIN_MS;
@@ -80,12 +83,43 @@
     }
   }
 
+  function domReady() {
+    var state = document && document.readyState;
+    return !state || state === 'interactive' || state === 'complete';
+  }
+
+  function whenDomReady(fn) {
+    if (domReady()) { fn(); return; }
+    if (document && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', fn);
+    } else {
+      fn();
+    }
+  }
+
+  var firstAttempt = true;
+
   function connect() {
     if (stopped) return;
+    var open = function () { openSocket(WS_URL); };
+    // Primeira conexão: só tenta após o DOM estar pronto e com um pequeno atraso,
+    // para não disputar com o ws-relay que ainda está subindo.
+    if (firstAttempt) {
+      firstAttempt = false;
+      whenDomReady(function () {
+        setTimeout(open, FIRST_CONNECT_DELAY_MS);
+      });
+      return;
+    }
+    open();
+  }
+
+  function openSocket(url) {
     setStatus('DESCONECTADO');
     try {
-      socket = new WebSocket(WS_URL);
+      socket = new WebSocket(url);
     } catch (e) {
+      console.warn('[ws-client] falha ao abrir WebSocket (' + url + '):', e && e.message ? e.message : String(e));
       scheduleReconnect();
       return;
     }
@@ -98,7 +132,7 @@
     socket.onmessage = onMessage;
 
     socket.onerror = function (e) {
-      console.warn('[ws-client] erro no WebSocket:', e);
+      console.warn('[ws-client] erro no WebSocket (' + url + '):', e);
     };
 
     socket.onclose = function () {

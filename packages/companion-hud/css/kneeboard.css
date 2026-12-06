@@ -14,8 +14,9 @@
   position: fixed;
   top: 76px;
   right: 12px;
+  bottom: 72px;                 /* reserva a faixa inferior ocupada pelo map-dock */
   width: min(360px, calc(100vw - 24px));
-  max-height: calc(100vh - 90px);
+  max-height: calc(100vh - 148px); /* 76px (top) + 72px (reserva inferior) */
   overflow-y: auto;
   overflow-x: hidden;
   z-index: 900;
@@ -164,25 +165,40 @@
 .kb-sdr-audio { display: none; }
 
 /* ---- Responsivo ----
- * A doca do mapa (css/style.css) ocupa a faixa inferior. O kneeboard
- * reserva essa faixa para não ser coberto pelos controles/legenda e para
- * que nenhum corpo de cartão seja cortado em telas estreitas.
+ * A doca do mapa (css/style.css) fica fixa em bottom: 14px e pode quebrar em
+ * duas linhas em telas estreitas. O kneeboard define `bottom` para nunca
+ * encrostar nessa faixa e ajusta `max-height` para acompanhar (top + bottom),
+ * de modo que nenhum corpo de cartão fique por baixo da doca nem seja cortado.
  *
- * Reserva inferior por faixa:
- *   <= 1150px — dock lateral de uma linha
- *   <= 960px  — cartões compactos: mesmos dados, menos altura
- *   <= 700px  — a doca pode quebrar em duas linhas
- *   <= 599px  — a topbar ocupa duas linhas (top: 108px)
+ * Reserva inferior por faixa (bottom do kneeboard > altura do dock + folga):
+ *   default (1366px) — dock de uma linha:             bottom 72px
+ *   <= 1150px        — dock lateral de uma linha:     bottom 86px
+ *   <= 960px         — cartões compactos:             bottom 102px
+ *   <= 768px         — tela estreita:                 bottom 120px
+ *   <= 700px         — dock pode quebrar em duas linhas: bottom 150px
+ *   <= 640px         — kneeboard vira largura total:   bottom 190px
+ *   <= 599px         — topbar em duas linhas (top: 108): bottom 210px
  */
 @media (max-width: 1150px) {
-  #kneeboard { max-height: calc(100vh - 130px); }
+  #kneeboard {
+    bottom: 86px;
+    max-height: calc(100vh - 162px); /* 76 top + 86 bottom */
+  }
 }
 
 @media (max-width: 960px) {
   #kneeboard {
     width: min(320px, calc(100vw - 24px));
-    /* top 76 + dock 40 + bottom 14 + folga 10 */
-    max-height: calc(100vh - 140px);
+    bottom: 102px;
+    max-height: calc(100vh - 178px); /* 76 top + 102 bottom */
+  }
+}
+
+/* Tela estreita (tablet/portrait): dock pode ocupar mais vertical. */
+@media (max-width: 768px) {
+  #kneeboard {
+    bottom: 100px;
+    max-height: calc(100vh - 176px); /* 76 top + 100 bottom */
   }
 }
 
@@ -229,15 +245,19 @@
 @media (max-width: 700px) {
   #kneeboard {
     top: 76px;
-    /* top 76 + dock de até duas linhas (73) + bottom 14 + folga 13 */
-    max-height: calc(100vh - 176px);
+    bottom: 150px;
+    /* dock de até duas linhas + leitura de navegação/inspector à esquerda */
+    max-height: calc(100vh - 226px); /* 76 top + 150 bottom */
   }
 }
 
 @media (max-width: 640px) {
   #kneeboard {
     left: 12px;
+    right: auto;
     width: calc(100vw - 24px);
+    bottom: 190px;
+    max-height: calc(100vh - 266px); /* 76 top + 190 bottom */
   }
 }
 
@@ -245,7 +265,8 @@
   #kneeboard {
     /* A topbar quebra em duas linhas e termina em até ~103px. */
     top: 108px;
-    /* top 108 + dock de até duas linhas (101) + bottom 14 + folga 8 */
-    max-height: calc(100vh - 231px);
+    bottom: 210px;
+    /* top 108 + dock de até duas linhas + readout/inspector à esquerda + folga */
+    max-height: calc(100vh - 318px); /* 108 top + 210 bottom */
   }
 }

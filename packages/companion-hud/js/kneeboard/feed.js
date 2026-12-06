@@ -37,6 +37,9 @@
   };
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 30000;
+  // Pequeno fôlego apenas na PRIMEIRA tentativa: evita abrir o WebSocket antes
+  // do DOM estar pronto e antes de o relay terminar de subir.
+  var FIRST_CONNECT_DELAY_MS = 300;
 
   function canonicalTopic(topic) {
     return typeof topic === 'string' ? (TOPIC_ALIASES[topic] || null) : null;
@@ -160,14 +163,45 @@
     notify(topic);
   }
 
+  function domReady() {
+    var state = document && document.readyState;
+    return !state || state === 'interactive' || state === 'complete';
+  }
+
+  function whenDomReady(fn) {
+    if (domReady()) { fn(); return; }
+    if (document && typeof document.addEventListener === 'function') {
+      document.addEventListener('DOMContentLoaded', fn);
+    } else {
+      fn();
+    }
+  }
+
+  var firstAttempt = true;
+
   function connect() {
     if (stopped) return;
     if (socket && (socket.readyState === 0 || socket.readyState === 1)) return;
+    var open = function () { openSocket(url); };
+    // Primeira conexão: só tenta após o DOM estar pronto e com um pequeno atraso,
+    // para não disputar com o relay que ainda está subindo.
+    if (firstAttempt) {
+      firstAttempt = false;
+      whenDomReady(function () {
+        setTimeout(open, FIRST_CONNECT_DELAY_MS);
+      });
+      return;
+    }
+    open();
+  }
+
+  function openSocket(url) {
     setConnection('CONECTANDO');
     try {
       socket = new WebSocket(url);
     } catch (e) {
       connection.lastError = e && e.message ? e.message : String(e);
+      console.warn('[kneeboard/feed] falha ao abrir WebSocket (' + url + '):', connection.lastError);
       setConnection('DESCONECTADO', connection.lastError);
       scheduleReconnect();
       return;
@@ -185,7 +219,7 @@
 
     socket.onerror = function () {
       connection.lastError = 'erro de transporte WebSocket';
-      console.warn('[kneeboard/feed] erro no WebSocket do relay');
+      console.warn('[kneeboard/feed] erro no WebSocket do relay (' + url + ')');
     };
 
     socket.onclose = function () {
