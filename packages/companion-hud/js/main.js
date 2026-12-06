@@ -32,6 +32,36 @@
 
   FOTON.on('ws:status', onStatus);
 
+  /*
+   * Detalhes N3 (js/detail.js) são carregados dinamicamente: index.html
+   * pertence à lane F1 e não pode ser editado aqui. A falha de carga é
+   * silenciosa (warn, sem exceção) para não gerar pageerror.
+   */
+  function loadDetailModule() {
+    if (!document || typeof document.createElement !== 'function') return;
+    if (document.querySelector && document.querySelector('script[data-detail-module="1"]')) return;
+    var script = document.createElement('script');
+    script.src = 'js/detail.js';
+    script.async = true;
+    script.setAttribute('data-detail-module', '1');
+    script.onerror = function () {
+      console.warn('[main] js/detail.js indisponível — detalhes N3 desativados');
+    };
+    var host = document.head || document.documentElement;
+    if (host && typeof host.appendChild === 'function') host.appendChild(script);
+  }
+
+  FOTON.action('detail:open', function (arg, target) {
+    var detail = FOTON.get('detail');
+    if (!detail || typeof detail.open !== 'function') return;
+    detail.open(arg, target || null);
+  });
+
+  FOTON.action('detail:close', function () {
+    var detail = FOTON.get('detail');
+    if (detail && typeof detail.close === 'function') detail.close();
+  });
+
   FOTON.use(['ws', 'map'], function (ws, map) {
     FOTON.action('map:follow', function () { map.setFollow(!map.getFollow()); });
     FOTON.action('map:zoom', function (arg) {
@@ -51,6 +81,7 @@
     FOTON.ready(function () {
       var bound = FOTON.bindActions(document);
       console.info('[main] ações declarativas vinculadas: ' + bound);
+      loadDetailModule();
       ws.connect();
     });
   });
