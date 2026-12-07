@@ -33,8 +33,14 @@
   var SDR_ID = /^[a-z0-9][a-z0-9._-]*$/;
   var ORTHO_URL = /^https:\/\/[^ ]*\{z\}[^ ]*\{y\}[^ ]*\{x\}[^ ]*$/;
 
+  /*
+   * Só tópicos com contrato de payload espelhado aqui. `system.health` fica
+   * fora: não existe `system.health.v1` e o prompt-v2 (L1) proíbe mapeamento
+   * automático de tópicos. Aceitá-lo no envelope e rejeitá-lo no payload seria
+   * incoerente.
+   */
   var ENVELOPE_TOPICS = [
-    'sim.state', 'vas.metrics', 'radio.state', 'radio.degraded', 'system.health'
+    'sim.state', 'vas.metrics', 'radio.state', 'radio.degraded'
   ];
   var ENVELOPE_SOURCES = [
     'sim-bridge', 'sim-mock', 'synthetic', 'live', 'radio-svc', 'orchestrator'
@@ -48,6 +54,12 @@
   var RADIO_HEALTH = ['healthy', 'degraded', 'unavailable'];
   var ALERT_LEVELS = ['normal', 'warning', 'critical'];
   var FLIGHT_CATEGORIES = ['VFR', 'MVFR', 'IFR', 'LIFR'];
+  /*
+   * Enum de proveniência (PRIORIDADES §2) aplicado ao quadro de transporte.
+   * `validateFrame` recusa qualquer `frame.provenance` fora destes valores, de
+   * modo que o store nunca grava proveniência fora do contrato.
+   */
+  var PROVENANCES = ['SIM', 'LIVE', 'OFFLINE'];
 
   function pushError(errors, path, message) {
     if (errors.length < 20) errors.push((path || '$') + ': ' + message);
@@ -399,10 +411,21 @@
     return { ok: errors.length === 0, errors: errors, topic: canonical };
   }
 
+  function isProvenance(value) {
+    return PROVENANCES.indexOf(value) >= 0;
+  }
+
   function validateFrame(frame) {
     if (!isObject(frame)) return { ok: false, errors: ['$: quadro ausente'], topic: null };
     var canonical = canonicalTopic(frame.topic);
     if (!canonical) return { ok: false, errors: ['$: tópico desconhecido: ' + String(frame.topic)], topic: null };
+    if (frame.provenance !== undefined && !isProvenance(frame.provenance)) {
+      return {
+        ok: false,
+        errors: ['$.provenance: valor fora do enum SIM|LIVE|OFFLINE: ' + JSON.stringify(frame.provenance)],
+        topic: canonical
+      };
+    }
     var result = validateTopic(canonical, frame.payload);
     return { ok: result.ok, errors: result.errors, topic: canonical };
   }
@@ -437,6 +460,7 @@
     validateFrame: validateFrame,
     validateRadioAdapter: validateRadioAdapter,
     validateOrthoBasemap: function (payload) { return validateTopic('ortho.basemap', payload); },
+    isProvenance: isProvenance,
     provenanceOf: provenanceOf,
     isReplaySource: isReplaySource,
     schemas: {

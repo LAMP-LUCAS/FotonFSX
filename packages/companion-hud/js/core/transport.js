@@ -107,7 +107,7 @@
     if (validators && typeof validators.provenanceOf === 'function') {
       return validators.provenanceOf(source);
     }
-    if (source === 'external') return 'LIVE';
+    /* Fallback sem validadores: mesmo mapa de `provenanceOf` sem opções. */
     if (source === 'live' || source === 'sim-bridge' || source === 'synthetic' || source === 'sim-mock') {
       return 'SIM';
     }

@@ -52,7 +52,6 @@
       z: typeof input.z === 'number' ? input.z : 0,
       headingDeg: normalizeHeading(typeof input.headingDeg === 'number' ? input.headingDeg : 0),
       pitchDeg: clamp(typeof input.pitchDeg === 'number' ? input.pitchDeg : 0, -89, 89),
-      rollDeg: clamp(typeof input.rollDeg === 'number' ? input.rollDeg : 0, -89, 89),
       fovDeg: clamp(typeof input.fovDeg === 'number' ? input.fovDeg : 60, 10, 140),
       near: typeof input.near === 'number' ? input.near : 10,
       far: typeof input.far === 'number' ? input.far : 50000

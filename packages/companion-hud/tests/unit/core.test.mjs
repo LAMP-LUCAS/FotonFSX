@@ -298,6 +298,18 @@ test('validators rejeitam envelope fora do contrato', () => {
   assert.equal(V.validateEnvelope(missing).ok, false);
 });
 
+test('validators rejeitam envelope com tópico system.health (sem contrato de payload)', () => {
+  const V = makeValidators();
+  const health = clone(ENVELOPE);
+  health.topic = 'system.health';
+  health.payload = { ok: true };
+
+  assert.equal(V.canonicalTopic('system.health'), null);
+  assert.equal(V.validateEnvelope(health).ok, false, 'envelope não pode aceitar tópico sem esquema espelhado');
+  assert.equal(V.validateEnvelopeAndPayload(health).ok, false);
+  assert.equal(V.topics.includes('system.health'), false);
+});
+
 test('validators rejeitam payload inválido tópico a tópico', () => {
   const V = makeValidators();
 
@@ -389,6 +401,10 @@ test('validators resolvem aliases, frame e proveniência', () => {
   }).ok, true);
 
   assert.equal(V.validateFrame({ topic: 'sim.state', payload: SIM_STATE }).ok, true);
+  assert.equal(V.validateFrame({ topic: 'sim.state', payload: SIM_STATE, provenance: 'SIM' }).ok, true);
+  assert.equal(V.validateFrame({ topic: 'sim.state', payload: SIM_STATE, provenance: 'REPLAY' }).ok, false);
+  assert.equal(V.isProvenance('LIVE'), true);
+  assert.equal(V.isProvenance('REPLAY'), false);
   assert.equal(V.validateFrame(null).ok, false);
   assert.equal(V.validateFrame({ topic: 'outro', payload: SIM_STATE }).ok, false);
   assert.equal(V.validateEnvelopeAndPayload(ENVELOPE).ok, true);
@@ -440,6 +456,26 @@ test('store valida antes de guardar e mantém histórico limitado', () => {
   const state = store.getState();
   assert.equal(state.topics['sim.state'].topic, 'sim.state');
   assert.equal(state.stats.accepted, 3);
+});
+
+test('store descarta quadro com proveniência fora de SIM|LIVE|OFFLINE', () => {
+  const V = makeValidators();
+  const bus = makeBus();
+  const store = makeStore(null, { validators: V, foton: bus });
+
+  const rejected = store.ingest({
+    topic: 'sim.state', payload: SIM_STATE, source: 'sim-bridge', provenance: 'REPLAY'
+  });
+  assert.equal(rejected.ok, false);
+  assert.ok(rejected.errors.some((error) => error.includes('provenance')));
+  assert.equal(store.get('sim.state'), null, 'quadro inválido não chega ao estado');
+  assert.equal(store.getStats().rejected, 1);
+  assert.equal(store.getHistory('sim.state').length, 0);
+
+  const accepted = store.ingest({ topic: 'sim.state', payload: SIM_STATE, source: 'sim-bridge' });
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.entry.provenance, 'SIM', 'proveniência ausente é derivada pelo validador');
+  assert.equal(store.get('sim.state').provenance, 'SIM');
 });
 
 test('store trunca tráfego e aceita envelopes completos', () => {
@@ -705,7 +741,7 @@ test('transport sem validadores ainda deriva proveniência', () => {
   ws.pushStatus({ state: 'REPLAY', source: 'sim-mock', parseErrors: 0 });
   assert.equal(transport.getState().provenance, 'SIM');
   ws.pushStatus({ state: 'LIVE', source: 'external', parseErrors: 0 });
-  assert.equal(transport.getState().provenance, 'LIVE');
+  assert.equal(transport.getState().provenance, 'OFFLINE', 'fallback replica provenanceOf sem opções');
   ws.pushStatus({ state: 'LIVE', source: 'radio-svc', parseErrors: 0 });
   assert.equal(transport.getState().provenance, 'OFFLINE');
   transport.stop();

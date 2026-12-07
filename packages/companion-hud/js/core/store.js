@@ -120,9 +120,18 @@
     var topic = validation.topic;
     var normalized = normalizePayload(topic, face.payload);
     var payload = normalized.payload;
-    var provenance = face.provenance || (validators && validators.provenanceOf
-      ? validators.provenanceOf(face.source, { external: face.external })
-      : 'OFFLINE');
+    /*
+     * Proveniência gravada: apenas SIM | LIVE | OFFLINE. `validateFrame`
+     * já recusou qualquer `face.provenance` fora desse enum (o quadro foi
+     * descartado em `rejectFrame` acima), então aqui só resta proveniência
+     * válida ou ausente — ausente é derivada de `validators.provenanceOf`.
+     */
+    var provenance = face.provenance;
+    if (!provenance) {
+      provenance = validators && validators.provenanceOf
+        ? validators.provenanceOf(face.source, { external: face.external })
+        : 'OFFLINE';
+    }
     var entry = {
       topic: topic,
       payload: payload,

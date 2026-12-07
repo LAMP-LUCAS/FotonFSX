@@ -49,8 +49,7 @@ for (const ref of local) {
     src: ref.src,
     kind: ref.kind,
     rawBytes: raw.length,
-    gzipBytes: gzip,
-    vendor: ref.src.startsWith('public/vendor/')
+    gzipBytes: gzip
   });
 }
 
