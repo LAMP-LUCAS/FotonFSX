@@ -450,13 +450,20 @@
   function mount(body, api) {
     ensureStylesheet();
     refs.card = api.card;
-    // Se engine/client não carregarem, o painel ainda monta e degrada
-    // honestamente em vez de estourar no registry.
+    // Se engine/client não carregarem, monta estrutura mínima compatível com
+    // renderUnavailable() para que o ciclo de render não deixe refs órfãos.
     if (!window.HUD_RADIO_ENGINE || !window.HUD_RADIO_CLIENT) {
-      refs.card.setAttribute('data-radio-compact', '0');
+      refs.card.setAttribute('data-radio-compact', '1');
       refs.card.setAttribute('data-radio-visual', 'STBY');
-      body.appendChild(U.el('div', 'kb-radio-status is-stby',
-        'STBY — módulo de rádio não carregado (engine/client ausentes)'));
+      refs.card.setAttribute('data-radio-provenance', 'OFFLINE');
+      refs.card.setAttribute('data-radio-fallback', '0');
+      refs.compact = U.el('div', 'kb-radio-compact is-stby', 'RÁDIO · STBY · OFFLINE');
+      refs.statusLine = U.el('div', 'kb-radio-status is-stby',
+        'STBY — módulo de rádio não carregado (engine/client ausentes)');
+      refs.note = U.el('div', 'kb-radio-note', 'painel sem motor de rádio; nenhum dado é inventado');
+      body.appendChild(refs.compact);
+      body.appendChild(refs.statusLine);
+      body.appendChild(refs.note);
       return;
     }
     buildDom(body, api);

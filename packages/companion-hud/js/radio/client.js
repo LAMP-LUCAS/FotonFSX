@@ -20,7 +20,6 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root, options) {
   'use strict';
 
-  var opts = options || {};
   var RADIO_TOPICS = {
     'radio.state': true,
     'radio.state.v1': true,
