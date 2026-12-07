@@ -1,185 +1,140 @@
-# HANDOFF — lane o0 (fundação M0.1–M0.4)
+# HANDOFF — lane o1 (Rádio ativo · M1.1)
 
-- **Lane:** `o0` — Companion HUD, fundação M0.1–M0.4
-- **Branch:** `feat/companion-hud-o0`
-- **Worktree:** `L:\LABORATORIO\foton-companion-o0`
-- **Baseline:** `fce6434`
-- **Commit da lane:** `70d3d52` — `feat(hud): fundação M0 — validadores, store, transporte e loop (o0)`
-- **Commit de correção (revisão cega):** `adca9fd` — `fix(hud): corrige achados do revisor cego da o0`
-- **Commit de correção final (2º revisor cego):** `7558055` — `fix(hud): fecha achados finais do revisor cego da o0`
-- **Data:** 06/12/2026
-- **Estado:** `DONE` (implementação + gates A + correções das duas revisões cegas). Verificação B (revisor cego) e `T3` permanecem humanos e **não** foram executados.
+- **Lane:** `o1` — Companion HUD v2, módulo M1.1 (Rádio ativo)
+- **Branch:** `feat/companion-hud-o1`
+- **Worktree:** `L:\LABORATORIO\foton-companion-o1`
+- **Baseline:** `6cbb71f` (merge da o0)
+- **Commit da lane:** `eb3c8b2bfd9d7dce16b5d34d48e24c78a484f4e6` —
+  `feat(hud): radio ativo M1.1 - engine, tap read-only e painel T0-T4 (o1)`
+- **Data:** 07/12/2026
+- **Estado:** `DONE` — implementação + gates A/B locais. `T3` humano
+  **não executado e não aprovado**. Sem merge.
 
-## Iteração final da revisão cega — commit `7558055`
+## Arquivos da lane (6 arquivos, todos ≤ 500 linhas)
 
-Segunda e última iteração permitida. Corrigidos somente os 5 itens apontados,
-sem tocar em arquivos de outras ondas, sem merge e sem `T3`:
+| Arquivo | Linhas | Papel |
+| --- | ---: | --- |
+| `packages/companion-hud/js/radio/engine.js` | 436 | Núcleo puro: tiers, modos, comandos, fallback, snapshot/proveniência |
+| `packages/companion-hud/js/radio/client.js` | 301 | Tap WebSocket read-only de `radio.*` → engine + `transport:frame` |
+| `packages/companion-hud/js/kneeboard/panels/radio.js` | 481 | Painel registrado via `HUD_KNEEBOARD.registerPanel` |
+| `packages/companion-hud/css/radio.css` | 409 | Estilos injetados por `<link data-radio-css="1">` |
+| `packages/companion-hud/tests/unit/radio.test.mjs` | 498 | 22 testes unitários (engine + client) |
+| `packages/companion-hud/tests/e2e/test_hud_radio_e2e.py` | 492 | 4 E2E (ON/IDLE/DEG/STBY) + captura cega opcional |
 
-1. `js/core/validators.js` — `system.health` removido de `ENVELOPE_TOPICS`.
-   O contrato `system.health.v1` não existe e o prompt-v2 (L1) proíbe
-   mapeamento automático; aceitar no envelope e rejeitar no payload era
-   incoerente. Teste novo em `tests/unit/core.test.mjs` prova que envelope com
-   `system.health` é rejeitado (`validateEnvelope`, `validateEnvelopeAndPayload`
-   e `canonicalTopic`).
-2. `js/core/transport.js` — `provenanceFor` no fallback sem validadores agora
-   usa exatamente o mapa de `validators.provenanceOf` sem opções
-   (`live|sim-bridge|synthetic|sim-mock` → `SIM`; todo o resto → `OFFLINE`).
-   Removido o atalho `source === 'external' → LIVE`, que divergia de
-   `provenanceOf('external') → OFFLINE`. Teste correspondente atualizado.
-   `ingestExternal` continua carimbando `LIVE` explicitamente (fonte externa
-   real, não passa por `provenanceFor`).
-3. `js/core/store.js` + `js/core/validators.js` — **decisão: descartar o
-   quadro** (`rejectFrame`), não recalcular. `validators.validateFrame` recusa
-   qualquer `frame.provenance` presente e fora de `SIM|LIVE|OFFLINE` (novo
-   enum `PROVENANCES` + `isProvenance`); como o store valida antes de gravar,
-   o valor inválido nunca chega a `entry.provenance` e o quadro é
-   contabilizado em `stats.rejected`. Proveniência ausente continua derivada
-   por `provenanceOf`. Coberto por teste de `validateFrame` e por teste de
-   store que confirma `get() === null`, `rejected === 1` e histórico vazio.
-4. `js/render/space3d.js` — `rollDeg` removido do contrato da câmera
-   (`createCamera`). Opção mais simples: o campo era armazenado e nunca usado
-   em `cameraBasis`/`project`, então não faz parte do contrato.
-5. `tests/bundle-size.mjs` — campo `vendor` (calculado e nunca lido) removido
-   do relatório; os assets de `public/vendor/` continuam somados no orçamento.
+Nenhum arquivo de outra lane foi tocado: `js/main.js`, `index.html`,
+`css/style.css`, `js/core.js`, `js/core/**`, `js/kneeboard/feed.js`,
+`justfile`, `scripts/**`, `docs/adr/**`, `README.md`, `js/endpoint*` e os
+painéis das ondas 1–4 permanecem intactos.
 
-Gates reexecutados nesta iteração (todos exit 0):
+## O que foi entregue
 
-| Gate | Comando | Resultado |
-| --- | --- | --- |
-| Unit | `node --test packages/companion-hud/tests/unit/*.test.mjs` | **50/50** |
-| Cobertura | `node --test --experimental-test-coverage packages/companion-hud/tests/unit/*.test.mjs` | linhas **96,46%**, branches **86,18%**, funções 85,82% (≥80%) |
-| HUD completo | `just test-hud` | **50/50 unit; 11 passed, 1 skipped E2E** |
-| Bundle | `node packages/companion-hud/tests/bundle-size.mjs` | **66.038 B gzip = 32,2%** |
-| Contraste | `node packages/companion-hud/tests/contrast.mjs` | **0 falhas** (aviso esperado: fallback `#0f172a` para `--panel-bg` `rgba(...)`) |
+- **Botões tune/play/pause/mute** no painel, com validação local de
+  `radio.adapter.v1`; nenhum comando é enviado ao simulador. A nota do
+  painel deixa explícito “comando local … não enviado”.
+- **Seletor T0–T4** (`chatter`, `liveatc`, `sdr-local`, `sdr-web`,
+  `mumble-propagation`; `mumble` é alias de T4).
+- **Seletor de modo**: `sim-comms` (default), `radio-overlay`, `radio-only`.
+- **Fallback automático** para T0 chatter + `sim-comms` quando o tier
+  selecionado reporta `health degraded/unavailable`, `status degraded/error`,
+  fica stale (> 4 s) ou recebe `radio.degraded`. O prazo do contrato é < 5 s;
+  o teste unitário prova a decisão em 4,001 s.
+- **Indicador em tempo real**: chip do relay, `aria-live="polite"` no
+  estado/fallback, pulso no compacto ON e idade do último quadro válido.
+- **Proveniência sempre visível**: `SIM | LIVE | OFFLINE` ao lado de
+  `ON | IDLE | DEG | STBY`. O badge legado da topbar
+  (`LIVE/REPLAY/DESCONECTADO`) não foi alterado.
+- **Degradação honesta**: payload inválido nunca vira estado; o painel
+  nomeia o erro e mantém `STBY`. O formato mock `{adapters:[…]}` é rejeitado
+  por não ser uma resposta `radio.adapter.v1` única.
+- **Fallback visual coerente**: a borda do cartão segue
+  `ON` verde / `IDLE` neutro / `DEG` âmbar / `STBY` vermelho, independente
+  do status do registry.
 
-`tests/unit/contrast.test.mjs` foi mantido como ratificado na posse da o0 e
-passa. `tests/e2e/test_hud_visual_f1.py` não foi tocado. `T3` não foi executado
-e não houve merge.
+## Decisão de integração (DRY trade-off)
 
-## Correção da revisão cega — commit `adca9fd`
+`js/ws-client.js` (o0) só roteia `sim.state`/`vas.metrics`, e
+`js/kneeboard/feed.js` (o0) ignora `radio.*` de propósito. Ambos pertencem a
+outras lanes e não podiam ser editados. O relay, porém, já publica
+`radio.state`/`radio.degraded` no path agregado `/kneeboard`.
 
-O diff contra `fce6434` foi reprovado por 4 defeitos reais; corrigidos somente
-estes itens, sem refatorar nada além deles e sem tocar em arquivos de outras
-ondas:
+Solução: `js/radio/client.js` é um **tap de leitura** que abre uma conexão
+própria em `/kneeboard`, valida cada payload com `HUD_VALIDATORS`, alimenta o
+engine e emite `transport:frame` no barramento `FOTON` (store canônico
+revalida e persiste). O tap nunca escreve no relay/simulador. Quando a
+radio-svc real publicar, o caminho é substituir/absorver o tap por um
+roteamento de primeira classe em `ws-client.js`/`feed.js` (outra lane).
 
-1. `js/render/space3d.js` — `cameraFromGeo` agora converte `lat/lon/altFt` para
-   ENU local via `localEnu` (origem opcional, default
-   `{lat:0,lon:0,altFt:0}`) antes de chamar `createCamera`; teste novo em
-   `tests/unit/projection.test.mjs`.
-2. `js/core/loop.js` — removidas as declarações não usadas de `setTimer` e
-   `clearTimer`; nenhum ajuste em `transport.js` por este item.
-3. `tests/contrast.mjs` — guarda trocada por `resolveBackground`, que detecta
-   de fato a ausência de `--panel-bg`, usa `BASE_BG` como fallback e avisa
-   quando dispara; caso de teste em `tests/unit/contrast.test.mjs`.
-4. `js/core/transport.js` — `provenanceFor` usa `validators.provenanceOf` como
-   fonte única quando disponível e, no fallback, replica exatamente o mesmo
-   mapa (`live|sim-bridge|synthetic|sim-mock` → `SIM`; `external` → `LIVE`;
-   resto → `OFFLINE`); teste correspondente em `tests/unit/core.test.mjs`
-   atualizado.
+**Formato assumido:** cada envelope `radio.state`/`radio.degraded` carrega
+**uma** resposta `radio.adapter.v1` (`kind:"response"`, `adapter_type`,
+`mode`, `ts_utc`, `ok`, `status`, `health`). O engine acumula a última
+resposta válida por `adapter_type`.
 
-Gates reexecutados (todos exit 0):
+## Gates executados
 
 | Gate | Comando | Resultado |
 | --- | --- | --- |
-| Unit | `node --test packages/companion-hud/tests/unit/*.test.mjs` | **48/48** |
-| HUD completo | `just test-hud` | **48/48 unit; 11 passed, 1 skipped E2E** |
-| Bundle | `node packages/companion-hud/tests/bundle-size.mjs` | **65.553 B gzip = 32%** |
-| Contraste | `node packages/companion-hud/tests/contrast.mjs` | **0 falhas** (aviso esperado: `--panel-bg` é `rgba(...)`, não hex; fallback `#0f172a`) |
+| Unit | `node --test packages/companion-hud/tests/unit/*.test.mjs` | **72/72** (50 da o0 + 22 novos) |
+| Cobertura | `node --test --experimental-test-coverage packages/companion-hud/tests/unit/radio.test.mjs` | engine **96,56%** linhas / **83,33%** branches; client **90,70%** / **68,10%**; all files **92,79%** / **75,06%** |
+| HUD completo | `just test-hud` | **72/72 unit; 15 passed, 2 skipped E2E** (capturas só rodam com `HUD_CAPTURE_DIR`) |
+| Contratos | `just validate` | **OK — 7 pares validados** |
+| Auditoria Onda 0 | `just audit-check` | **10 itens PASS, 0 falhas** |
+| Bundle inicial | `node packages/companion-hud/tests/bundle-size.mjs` | **66.136 B gzip = 32,3%** do orçamento de 200 KiB |
+| Contraste | `node packages/companion-hud/tests/contrast.mjs` | **0 falhas** (aviso esperado de fallback `--panel-bg`) |
+| E2E rádio | `pytest packages/companion-hud/tests/e2e/test_hud_radio_e2e.py` | **4 passed, 1 skipped** (ON/IDLE/DEG/STBY) |
+| Gate A | teste `Gate A: tier superior indisponível…` + E2E DEG | fallback para T0 + `sim-comms` em **< 5 s** (assert E2E e unitário) |
+| Gate B | 4 capturas embaralhadas + crítico visual cego | **4/4 estados identificados corretamente** |
 
-`tests/e2e/test_hud_visual_f1.py` **não** foi modificado — o achado do revisor
-sobre ele era falso positivo. `T3` não foi executado e não houve merge.
+### Gate B — detalhe
 
-## Entregue
+Capturas geradas em
+`C:\Users\Lucas\AppData\Local\Temp\opencode\radio-captures-2\` (fora do
+repositório; não versionadas). O manifesto `radio-capture-map.json` foi
+aberto **somente depois** do julgamento. Resultado cego:
 
-| Milestone | Arquivo | O que faz |
+| Token | Estado julgado | Estado real |
 | --- | --- | --- |
-| M0.1 | `packages/companion-hud/js/core/transport.js` | Adaptador único sobre `HUD_WS` (não abre segundo socket), proveniência `SIM/LIVE/OFFLINE` e fallback local determinístico após 2 s sem relay. |
-| M0.2 | `js/core/validators.js`, `js/core/store.js` | Espelho dos 7 contratos + `ortho.basemap`; store valida antes de gravar, descarta inválidos, dirty flags, histórico 60, tráfego 200. |
-| M0.3 | `js/core/loop.js`, `js/render/space3d.js` | rAF único com pausa em `visibilitychange`, fps/p95/dropped/FCP/TTI e `perf-lite`; projetor 2D próprio sem three.js. |
-| M0.4 | `js/kneeboard/loader.js`, gates, docs, capturas | Descoberta de painéis pela listagem do diretório (sem 404), `bundle-size.mjs`, `contrast.mjs`, `docs/rollback.md`, screenshots antes/depois. |
+| `44d6b9a3` | IDLE | IDLE |
+| `64d74214` | DEG | DEG |
+| `9a0a2e4e` | ON | ON |
+| `d1c04bde` | STBY | STBY |
 
-Wiring: `index.html` carrega os 5 scripts M0 depois de `ws-client.js` e o
-loader depois do registry; `js/main.js` inicia transporte/loop e atualiza o selo
-de proveniência. `css/style.css` estiliza o selo e o `body.perf-lite`.
+O primeiro conjunto (`radio-captures/`) também acertou 4/4; o segundo foi
+gerado após o ajuste de borda do cartão STBY.
 
-## Contratos respeitados
+## Assets lazy (fora do bundle inicial)
 
-- **Read-only no simulador:** nenhum comando é enviado ao FSX; um único
-  WebSocket (o `HUD_WS` existente).
-- **DRY:** `window.FOTON` (registro/eventos), `HUD_WS`, `HUD_KNEEBOARD.registerPanel`.
-- **Proveniência:** `SIM | LIVE | OFFLINE` sempre visível no `#status`, sem
-  remover `LIVE/REPLAY/DESCONECTADO`.
-- **Sem `innerHTML` em render**, sem three.js; quadro inválido é descartado
-  antes do store.
-- **Ondas 1–4:** criam só `js/kneeboard/panels/<id>.js` + `registerPanel`;
-  não editam `index.html`, `js/main.js`, `css/style.css`, `js/core.js`,
-  `js/core/**`. O loader encontra o arquivo pela listagem de
-  `js/kneeboard/panels/` (200 do `python -m http.server`), sem sondar ausentes.
-  Se o servidor ocultar o índice, declarar em `window.HUD_PANELS` ou
-  `#kneeboard[data-panels="a,b"]` — também sem 404.
+| Asset | Raw | Gzip |
+| --- | ---: | ---: |
+| `js/radio/engine.js` | 16.637 | 4.896 |
+| `js/radio/client.js` | 10.290 | 3.249 |
+| `js/kneeboard/panels/radio.js` | 18.958 | 5.055 |
+| `css/radio.css` | 12.697 | 3.128 |
+| **Total rádio** | **58.582** | **16.328** |
 
-## Arquivos alterados/criados (28)
+Carregados sob demanda pelo painel; o orçamento inicial de 200 KiB não muda.
 
-Modificados:
+## Limitações e próximos passos
 
-- `packages/companion-hud/index.html`
-- `packages/companion-hud/css/style.css`
-- `packages/companion-hud/js/main.js`
-- `packages/companion-hud/tests/unit/core.test.mjs`
-- `packages/companion-hud/tests/e2e/test_hud_visual_f1.py`
-- `docs/02-modulos/companion-hud.md`
-- `docs/02-modulos/companion-hud-ux.md`
+1. **Sem radio-svc real nesta onda.** Em produção o painel fica `STBY`
+   (compacto, `OFFLINE`) até existir publisher canônico; não há dado fake.
+2. **Comandos são intenção local.** tune/play/pause/mute não têm ACK da
+   radio-svc; a UI mostra “comando local … não enviado”. Quando a lane de
+   execução existir, o `applyCommand` pode passar a emitir um `radio.command`
+   com confirmação.
+3. **Merge:** o orquestrador deve rodar `git diff --name-only` contra as
+   outras lanes e fazer `--no-ff` somente com interseção vazia. A o1 não fez
+   merge nem escreveu `STATE.md`/`status.json`.
+4. **T3 humano:** não executado. Requer validação manual em cenário real
+   (tier externo caindo, áudio, legibilidade em cockpit) antes de declarar
+   aprovado.
+5. **Regressão visual da F1:** o cartão de rádio é o 5º painel. Em STBY ele
+   é compacto; em viewports baixos/estreitos o CSS comprime gap/padding
+   **somente quando o rádio existe**, preservando o layout da o0 sem rádio.
+6. **Capturas não versionadas:** `HUD_CAPTURE_DIR` deve apontar para um
+   diretório temporário; o teste grava manifesto + PNGs e é `skip` por
+   padrão.
 
-Criados:
+## Verificação final
 
-- `packages/companion-hud/js/core/{validators,store,transport,loop}.js`
-- `packages/companion-hud/js/render/space3d.js`
-- `packages/companion-hud/js/kneeboard/loader.js`
-- `packages/companion-hud/tests/bundle-size.mjs`
-- `packages/companion-hud/tests/contrast.mjs`
-- `docs/rollback.md`
-- `packages/companion-hud/docs/screenshots/{before,after}/hud-{ok,degraded,absent}.png`
-- `packages/companion-hud/docs/screenshots/{before,after}/hud-narrow-{768x700,600x800,390x844}.png`
-
-Fora do diff: `mockups/` (pré-existente) não foi commitado; nenhum contrato,
-`justfile`, `scripts/**`, `docs/adr/**`, `README.md`, `js/endpoint*.js` foi
-tocado.
-
-## Gates executados (todos verdes)
-
-| Gate | Comando | Resultado |
-| --- | --- | --- |
-| Unit | `node --test --experimental-test-coverage packages/companion-hud/tests/unit/*.test.mjs` | **46/46**, linhas **98,82%**, branches **85,13%**, funções 86,56% |
-| Cobertura mínima | — | ≥80% linhas/branches ✅ |
-| E2E | `just test-hud` | **11 passed, 1 skipped** (capture exige `HUD_CAPTURE_DIR`) |
-| Contratos | `just validate` | **7/7** |
-| Auditoria | `just audit-check` | **10/10 PASS** |
-| Bundle | `node packages/companion-hud/tests/bundle-size.mjs` | **65.549 B gzip = 32%** do teto de 200 KiB, 1 ausente esperado (`endpoint.runtime.js`) |
-| Contraste | `node packages/companion-hud/tests/contrast.mjs` | **0 falhas**; menor par 6,31:1 (text-dim), selos 12,02–14,73:1 |
-| Console | probe Playwright (dev) | `pageerror == []`; único 404 é o `js/endpoint.runtime.js` opcional pré-existente — loader não gera erro |
-
-Métricas de loop: teste determinístico de 60 s a 60 Hz → `fps ≈ 60`,
-`dropped == 0` (≤2%). Capturas: 3 estados + 3 larguras (768/600/390), topbar sem
-overflow (`scrollWidth == clientWidth`) e kneeboard abaixo dela.
-
-Capturas antes: baseline `fce6434`; depois: commit `70d3d52`, ambos com relay
-mockado e tiles 1×1. O estado `absent` isola a porta 9001 real
-(`FOTON_WS_PORT=9999`) para não depender de uma sim-bridge no ar.
-
-## Não executado (humano)
-
-- **`T3` / crítico visual cego:** não executado e **não** declarado aprovado.
-- **Verificador B (revisor cego do diff):** pendente no hub.
-- **Aprovação de merge:** `merge_gate` continua com o orquestrador; a lane não
-  escreve em `STATE.md`/`status.json`.
-
-## Próxima ação
-
-1. Orquestrador: revisar o diff de `70d3d52` e rodar o verificador B.
-2. Humano: executar `T3`/crítico visual com as capturas de
-   `packages/companion-hud/docs/screenshots/after/`.
-3. Se aprovado, liberar a onda `o1` (rádio) para criar
-   `js/kneeboard/panels/radio.js` e registrar via `registerPanel` — sem tocar
-   nos arquivos da o0.
-4. Rollback, se necessário: `git revert 70d3d52` (procedimento completo em
-   `docs/rollback.md`).
+`git status --porcelain` deve ficar vazio após o commit deste HANDOFF.
+Nenhuma escrita em hub, simulador ou arquivos de outras lanes.
