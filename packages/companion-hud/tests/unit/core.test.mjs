@@ -701,6 +701,12 @@ test('transport sem validadores ainda deriva proveniência', () => {
   ws.pushStatus({ state: 'LIVE', source: 'sim-bridge', parseErrors: 0 });
   assert.equal(transport.getState().provenance, 'SIM');
   ws.pushStatus({ state: 'REPLAY', source: 'synthetic', parseErrors: 0 });
+  assert.equal(transport.getState().provenance, 'SIM', 'fallback replica validators.provenanceOf');
+  ws.pushStatus({ state: 'REPLAY', source: 'sim-mock', parseErrors: 0 });
+  assert.equal(transport.getState().provenance, 'SIM');
+  ws.pushStatus({ state: 'LIVE', source: 'external', parseErrors: 0 });
+  assert.equal(transport.getState().provenance, 'LIVE');
+  ws.pushStatus({ state: 'LIVE', source: 'radio-svc', parseErrors: 0 });
   assert.equal(transport.getState().provenance, 'OFFLINE');
   transport.stop();
 });

@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 
+const localRequire = createRequire(import.meta.url);
+const makeSpace3d = localRequire('../../js/render/space3d.js');
 const leafletPath = path.resolve('packages/companion-hud/public/vendor/leaflet/leaflet.min.js');
 const code = fs.readFileSync(leafletPath, 'utf8');
 
@@ -46,4 +49,26 @@ test('L.latLonToPixel nunca excede worldWidth(z) dentro do globo', () => {
     assert.ok(px.x >= 0 && px.x <= w, `px.x=${px.x} fora de [0, ${w}]`);
     assert.ok(px.y >= 0 && px.y <= w, `px.y=${px.y} fora de [0, ${w}]`);
   }
+});
+
+test('cameraFromGeo converte lat/lon/alt para ENU local antes de criar a câmera', () => {
+  const S = makeSpace3d();
+  const origin = { lat: -16.0, lon: -49.0, altFt: 0 };
+
+  const camera = S.cameraFromGeo(-16.0, -49.0, 3000, 90, 0, 60, origin);
+  const expected = S.localEnu(-16.0, -49.0, 3000, origin);
+  assert.equal(camera.x, expected.x);
+  assert.equal(camera.y, expected.y);
+  assert.ok(Math.abs(camera.z - 914.4) < 0.1);
+  assert.equal(camera.headingDeg, 90);
+  assert.notDeepEqual({ x: camera.x, y: camera.y, z: camera.z }, { x: 0, y: 0, z: 0 });
+
+  const elsewhere = S.cameraFromGeo(-15.0, -48.0, 1000, 0, 0, 60, origin);
+  assert.ok(elsewhere.x > 0, `x=${elsewhere.x}`);
+  assert.ok(elsewhere.y > 0, `y=${elsewhere.y}`);
+
+  const withDefaultOrigin = S.cameraFromGeo(1, 1, 0, 0, 0, 60);
+  const defaultEnu = S.localEnu(1, 1, 0);
+  assert.equal(withDefaultOrigin.x, defaultEnu.x);
+  assert.equal(withDefaultOrigin.y, defaultEnu.y);
 });

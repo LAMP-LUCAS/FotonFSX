@@ -8,6 +8,8 @@
  * As cores são lidas do próprio CSS (tokens de :root e selos de proveniência),
  * então uma mudança de paleta que quebre o contraste falha aqui. O fundo de
  * referência é --panel-bg (#0f172a) opaco, o pior caso do topbar/kneeboard.
+ * Se --panel-bg não existir no CSS, a guarda dispara e BASE_BG é usado como
+ * fallback.
  *
  * Uso: node packages/companion-hud/tests/contrast.mjs
  * Saída: tabela + JSON; exit 1 se algum par ficar abaixo do mínimo.
@@ -21,8 +23,6 @@ const PKG = resolve(here, '..');
 const MIN_TEXT = 4.5;
 const MIN_UI = 3.0;
 const BASE_BG = '#0f172a';
-
-const css = readFileSync(resolve(PKG, 'css/style.css'), 'utf8');
 
 function extractVars(source) {
   const vars = {};
@@ -67,67 +67,82 @@ function contrast(a, b) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const vars = extractVars(css);
-const provenance = extractProvenance(css);
-
-if (!vars['panel-bg'] && !BASE_BG) {
-  console.error('FALHA: não foi possível ler --panel-bg de css/style.css');
-  process.exit(1);
-}
-
-const pairs = [
-  { label: 'text-strong', fg: vars['text-strong'], min: MIN_TEXT },
-  { label: 'text-base', fg: vars['text-base'], min: MIN_TEXT },
-  { label: 'text-muted', fg: vars['text-muted'], min: MIN_TEXT },
-  { label: 'text-dim', fg: vars['text-dim'], min: MIN_TEXT },
-  { label: 'state-ok-text', fg: vars['state-ok-text'], min: MIN_TEXT },
-  { label: 'state-warn-text', fg: vars['state-warn-text'], min: MIN_TEXT },
-  { label: 'state-bad-text', fg: vars['state-bad-text'], min: MIN_TEXT },
-  { label: 'provenance padrao (.status-provenance)', fg: '#cbd5e1', min: MIN_TEXT }
-];
-
-if (provenance.SIM) pairs.push({ label: 'provenance SIM', fg: provenance.SIM, min: MIN_TEXT });
-if (provenance.LIVE) pairs.push({ label: 'provenance LIVE', fg: provenance.LIVE, min: MIN_TEXT });
-if (provenance.OFFLINE) pairs.push({ label: 'provenance OFFLINE', fg: provenance.OFFLINE, min: MIN_TEXT });
-
-const rows = [];
-let failed = 0;
-
-for (const pair of pairs) {
-  if (!pair.fg || !/^#[0-9a-fA-F]{6}$/.test(pair.fg)) {
-    rows.push({ label: pair.label, fg: pair.fg || null, ratio: null, min: pair.min, ok: false, reason: 'cor ausente' });
-    failed += 1;
-    continue;
+/*
+ * Guarda de fundo: detecta a ausência real de --panel-bg e cai para BASE_BG.
+ * Exportada para o teste unitário forçar o caso sem CSS.
+ */
+export function resolveBackground(vars, fallback = BASE_BG) {
+  if (!vars || !vars['panel-bg']) {
+    console.error(`AVISO: --panel-bg ausente em css/style.css; usando fallback ${fallback}`);
+    return { background: fallback, missing: true };
   }
-  const ratio = Math.round(contrast(pair.fg, BASE_BG) * 100) / 100;
-  const ok = ratio >= pair.min;
-  if (!ok) failed += 1;
-  rows.push({ label: pair.label, fg: pair.fg, bg: BASE_BG, ratio, min: pair.min, ok });
+  return { background: vars['panel-bg'], missing: false };
 }
 
-console.log(`Contraste WCAG (fundo ${BASE_BG})`);
-for (const row of rows) {
-  const status = row.ok ? 'OK ' : 'FAIL';
-  console.log(
-    status,
-    row.label.padEnd(38),
-    String(row.fg || '--').padEnd(9),
-    row.ratio === null ? '--' : row.ratio.toFixed(2),
-    '>=',
-    row.min
-  );
+function main() {
+  const css = readFileSync(resolve(PKG, 'css/style.css'), 'utf8');
+  const vars = extractVars(css);
+  const provenance = extractProvenance(css);
+  const { background } = resolveBackground(vars);
+
+  const pairs = [
+    { label: 'text-strong', fg: vars['text-strong'], min: MIN_TEXT },
+    { label: 'text-base', fg: vars['text-base'], min: MIN_TEXT },
+    { label: 'text-muted', fg: vars['text-muted'], min: MIN_TEXT },
+    { label: 'text-dim', fg: vars['text-dim'], min: MIN_TEXT },
+    { label: 'state-ok-text', fg: vars['state-ok-text'], min: MIN_TEXT },
+    { label: 'state-warn-text', fg: vars['state-warn-text'], min: MIN_TEXT },
+    { label: 'state-bad-text', fg: vars['state-bad-text'], min: MIN_TEXT },
+    { label: 'provenance padrao (.status-provenance)', fg: '#cbd5e1', min: MIN_TEXT }
+  ];
+
+  if (provenance.SIM) pairs.push({ label: 'provenance SIM', fg: provenance.SIM, min: MIN_TEXT });
+  if (provenance.LIVE) pairs.push({ label: 'provenance LIVE', fg: provenance.LIVE, min: MIN_TEXT });
+  if (provenance.OFFLINE) pairs.push({ label: 'provenance OFFLINE', fg: provenance.OFFLINE, min: MIN_TEXT });
+
+  const rows = [];
+  let failed = 0;
+
+  for (const pair of pairs) {
+    if (!pair.fg || !/^#[0-9a-fA-F]{6}$/.test(pair.fg)) {
+      rows.push({ label: pair.label, fg: pair.fg || null, ratio: null, min: pair.min, ok: false, reason: 'cor ausente' });
+      failed += 1;
+      continue;
+    }
+    const ratio = Math.round(contrast(pair.fg, background) * 100) / 100;
+    const ok = ratio >= pair.min;
+    if (!ok) failed += 1;
+    rows.push({ label: pair.label, fg: pair.fg, bg: background, ratio, min: pair.min, ok });
+  }
+
+  console.log(`Contraste WCAG (fundo ${background})`);
+  for (const row of rows) {
+    const status = row.ok ? 'OK ' : 'FAIL';
+    console.log(
+      status,
+      row.label.padEnd(38),
+      String(row.fg || '--').padEnd(9),
+      row.ratio === null ? '--' : row.ratio.toFixed(2),
+      '>=',
+      row.min
+    );
+  }
+
+  console.log(JSON.stringify({
+    background,
+    minText: MIN_TEXT,
+    minUi: MIN_UI,
+    failed,
+    samples: rows
+  }));
+
+  if (failed > 0) {
+    console.error(`\nFALHA: ${failed} par(es) abaixo do contraste mínimo.`);
+    process.exit(1);
+  }
+  console.log('\nOK: todos os pares de texto >= 4.5:1.');
 }
 
-console.log(JSON.stringify({
-  background: BASE_BG,
-  minText: MIN_TEXT,
-  minUi: MIN_UI,
-  failed,
-  samples: rows
-}));
-
-if (failed > 0) {
-  console.error(`\nFALHA: ${failed} par(es) abaixo do contraste mínimo.`);
-  process.exit(1);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
 }
-console.log('\nOK: todos os pares de texto >= 4.5:1.');

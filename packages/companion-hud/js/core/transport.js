@@ -107,7 +107,11 @@
     if (validators && typeof validators.provenanceOf === 'function') {
       return validators.provenanceOf(source);
     }
-    return source === 'live' || source === 'sim-bridge' ? 'SIM' : 'OFFLINE';
+    if (source === 'external') return 'LIVE';
+    if (source === 'live' || source === 'sim-bridge' || source === 'synthetic' || source === 'sim-mock') {
+      return 'SIM';
+    }
+    return 'OFFLINE';
   }
 
   function pushLatency(ms) {

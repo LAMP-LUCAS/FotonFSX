@@ -59,11 +59,12 @@
     };
   }
 
-  function cameraFromGeo(lat, lon, altFt, headingDeg, pitchDeg, fovDeg) {
+  function cameraFromGeo(lat, lon, altFt, headingDeg, pitchDeg, fovDeg, origin) {
+    var enu = localEnu(lat, lon, altFt, origin);
     return createCamera({
-      lat: lat,
-      lon: lon,
-      altFt: altFt,
+      x: enu.x,
+      y: enu.y,
+      z: enu.z,
       headingDeg: headingDeg,
       pitchDeg: pitchDeg,
       fovDeg: fovDeg

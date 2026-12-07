@@ -36,8 +36,6 @@
   var caf = opts.cancelAnimationFrame ||
     (root && root.cancelAnimationFrame) ||
     function (handle) { clearTimeout(handle); };
-  var setTimer = opts.setTimeout || (root && root.setTimeout) || setTimeout;
-  var clearTimer = opts.clearTimeout || (root && root.clearTimeout) || clearTimeout;
   var now = opts.clock || function () { return Date.now(); };
 
   var WINDOW = opts.windowSize || 240;
