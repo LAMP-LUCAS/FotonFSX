@@ -125,6 +125,52 @@ html, body {
   box-shadow: 0 0 6px rgba(241, 196, 15, 0.8);
 }
 
+/*
+ * Proveniência (M0): SIM | LIVE | OFFLINE ao lado do badge legado.
+ * O badge continua respondendo por LIVE/REPLAY/DESCONECTADO; este selo
+ * responde por "de onde vem o dado". Cores com contraste >= 4.5:1 sobre
+ * --panel-bg (ver tests/contrast.mjs).
+ */
+.status-badge .status-provenance {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.status-badge .status-provenance[data-provenance="SIM"] {
+  background: rgba(125, 211, 252, 0.12);
+  border-color: rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+}
+
+.status-badge .status-provenance[data-provenance="LIVE"] {
+  background: rgba(126, 226, 168, 0.12);
+  border-color: rgba(126, 226, 168, 0.45);
+  color: #bbf7d0;
+}
+
+.status-badge .status-provenance[data-provenance="OFFLINE"] {
+  background: rgba(255, 155, 155, 0.10);
+  border-color: rgba(255, 155, 155, 0.42);
+  color: #fecaca;
+}
+
+/* Loop M0.3: modo econômico medido (fps < 48 por 60 amostras). */
+body.perf-lite .hud-topbar {
+  backdrop-filter: none;
+  background: rgba(15, 23, 42, 0.98);
+}
+
+body.perf-lite #kneeboard .kb-card {
+  backdrop-filter: none;
+  background: rgba(15, 23, 42, 0.98);
+}
+
 .telemetry-strip {
   display: flex;
   align-items: center;

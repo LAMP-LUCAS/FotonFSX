@@ -11,9 +11,10 @@
 
   <!-- Nível 1 (Contexto): Barra superior compacta com status, aviônicos e VAS -->
   <header id="hud-topbar" class="hud-topbar" role="banner">
-    <div id="status" class="status-badge">
+    <div id="status" class="status-badge" title="Estado da conexão e proveniência dos dados">
       <span class="dot"></span>
-      <span>Desconectado</span>
+      <span class="status-text">Desconectado</span>
+      <span class="status-provenance" data-provenance="OFFLINE">OFFLINE</span>
     </div>
 
     <div id="telemetry" class="telemetry-strip" aria-label="Aviônicos primários">
@@ -104,6 +105,13 @@
   <!-- Runtime canônico: registro de módulos, eventos e ações declarativas -->
   <script src="js/core.js"></script>
   <script src="js/ws-client.js"></script>
+  <!-- Fundação M0 (o0): validadores -> store -> transporte -> loop -> projeção.
+       O store só aceita quadros que passam em js/core/validators.js. -->
+  <script src="js/core/validators.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/transport.js"></script>
+  <script src="js/core/loop.js"></script>
+  <script src="js/render/space3d.js"></script>
   <script src="js/map.js"></script>
   <script src="js/vas-panel.js"></script>
   <script src="js/telemetry.js"></script>
@@ -113,6 +121,9 @@
   <div id="kneeboard" class="kneeboard" role="region" aria-label="Kneeboard — painéis de fontes externas"></div>
   <script src="js/kneeboard/util.js"></script>
   <script src="js/kneeboard/registry.js"></script>
+  <!-- Descoberta de painéis: ondas 1-4 só criam js/kneeboard/panels/<id>.js
+       e registram via HUD_KNEEBOARD.registerPanel; não editam este HTML. -->
+  <script src="js/kneeboard/loader.js"></script>
   <script src="js/kneeboard/feed.js"></script>
   <script src="js/kneeboard/panels/basemap.js"></script>
   <script src="js/kneeboard/panels/weather.js"></script>
