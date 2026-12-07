@@ -1,0 +1,77 @@
+/* layers.css - M2.1: camadas externas (clima + trafego) do kneeboard. */
+
+.kb-wx-prov,
+.kb-tr-prov {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.kb-prov-live { color: #7ee2a8; background: rgba(46, 204, 113, 0.12); }
+.kb-prov-sim { color: #9fd4ff; background: rgba(56, 189, 248, 0.12); }
+.kb-prov-offline { color: #ff9b9b; background: rgba(231, 76, 60, 0.14); }
+
+.kb-wx-cat {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #dfe6f1;
+}
+.kb-wx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 10px;
+  margin-top: 5px;
+}
+.kb-wx-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.66rem;
+  line-height: 1.35;
+}
+.kb-wx-label {
+  color: #8b9bb1;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.58rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kb-wx-value {
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.kb-tr-top .kb-tr-prov { margin-left: 2px; }
+.kb-tr-row.kb-tr-clickable { cursor: pointer; border-radius: 4px; padding: 1px 3px; }
+.kb-tr-row.kb-tr-clickable:hover,
+.kb-tr-row.kb-tr-clickable:focus-visible { background: rgba(56, 189, 248, 0.12); }
+
+@media (max-width: 700px) {
+  .kb-wx-grid { grid-template-columns: minmax(0, 1fr); }
+  .kb-wx-station { font-size: 1.12rem; }
+}
+
+/* Compactacao para viewports estreitas (gate F1): mantem os cards sem scroll interno. */
+@media (max-width: 900px) {
+  .kb-wx-grid { display: none !important; }
+  .kb-wx-raw { display: none !important; }
+  .kb-wx-source { display: none !important; }
+  .kb-wx-cat { display: none !important; }
+  .kb-tr-list { display: none !important; }
+  .kb-tr-filter { display: none !important; }
+  .kb-tr-mode { display: none !important; }
+  .kb-tr-more { display: none !important; }
+}
