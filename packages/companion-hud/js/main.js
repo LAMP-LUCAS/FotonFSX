@@ -8,13 +8,32 @@
   'use strict';
 
   var statusEl = document.getElementById('status');
-  var textEl = statusEl ? statusEl.querySelector('span:last-child') : null;
+  var textEl = statusEl ? statusEl.querySelector('.status-text') : null;
+  var provenanceEl = statusEl ? statusEl.querySelector('.status-provenance') : null;
 
   var labels = {
     LIVE: 'LIVE',
     REPLAY: 'REPLAY',
     DESCONECTADO: 'Desconectado'
   };
+
+  /*
+   * Proveniência canônica (PRIORIDADES §2): SIM | LIVE | OFFLINE.
+   * Vive ao lado do badge legado e nunca o substitui: o badge continua
+   * LIVE/REPLAY/DESCONECTADO e este selo responde "de onde vem o dado".
+   */
+  function setProvenance(value) {
+    if (!provenanceEl) return;
+    var provenance = value === 'SIM' || value === 'LIVE' ? value : 'OFFLINE';
+    provenanceEl.textContent = provenance;
+    provenanceEl.setAttribute('data-provenance', provenance);
+  }
+
+  setProvenance('OFFLINE');
+
+  FOTON.on('transport:status', function (status) {
+    setProvenance(status && status.provenance);
+  });
 
   function onStatus(s) {
     if (!statusEl) return;
@@ -25,8 +44,9 @@
       statusEl.classList.add('replay');
     }
     if (textEl) {
-      var suffix = s.source ? ' (' + s.source + ')' : '';
-      textEl.textContent = labels[s.state] + suffix;
+      // A origem granular ("live"/"sim-bridge") saiu do texto: o selo de
+      // proveniência ao lado já responde SIM/LIVE/OFFLINE sem duplicar.
+      textEl.textContent = labels[s.state];
     }
   }
 
@@ -82,6 +102,14 @@
       var bound = FOTON.bindActions(document);
       console.info('[main] ações declarativas vinculadas: ' + bound);
       loadDetailModule();
+
+      // Transporte observa o HUD_WS existente (não abre um segundo socket) e
+      // publica quadros com proveniência; o store valida antes de guardar.
+      var transport = FOTON.get('transport');
+      var loop = FOTON.get('loop');
+      if (transport && typeof transport.start === 'function') transport.start();
+      if (loop && typeof loop.start === 'function') loop.start();
+
       ws.connect();
     });
   });

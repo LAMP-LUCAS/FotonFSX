@@ -1,6 +1,6 @@
 # Módulo: `companion-hud`
 
-- **Status:** Onda 0 (implementação obrigatória) + F0 implantado em `8bd810d` (06/12/2026).
+- **Status:** Onda 0 (implementação obrigatória) + F0 implantado em `8bd810d` (06/12/2026); fundação M0.1–M0.4 entregue pela lane `o0` (06/12/2026).
 - **Diretório:** `packages/companion-hud/`
 - **Stack:** HTML5 + CSS + JavaScript (Leaflet + OpenStreetMap gratuito) servido via Python `http.server` na porta `8080`; runtime próprio `window.FOTON` em `js/core.js`, sem framework e sem bundler.
 - **ADRs relacionados:** [ADR-001](../01-arquitetura/adrs/ADR-001-monorepo.md), [ADR-005](../01-arquitetura/adrs/ADR-005-sim-mock-substitui-bridge-na-porta.md).
@@ -58,3 +58,58 @@ Fornecer uma interface web leve, acessível em qualquer dispositivo da rede loca
 - Consome `sim.state.v1` e `vas.metrics.v1` do mesmo WebSocket sem transformador intermediário.
 - `A02`: Latência exibida `< 500 ms` (p95).
 - `V2-visual`: Crítico visual cego aprova legibilidade do mapa, telemetria e barra VAS (`>= 4/5`). **Pendente** — não executado nesta sessão.
+
+## 7. Fundação M0 (onda `o0`)
+
+A `o0` não adiciona painel novo: prepara o terreno para as ondas 1–4 sem tocar
+em `justfile`, `scripts/**`, contratos ou `js/endpoint.js`. Todos os módulos são
+UMD (`module.exports` no Node, `window.*` + `FOTON.register` no navegador), de
+modo que os testes cobrem o mesmo código que roda no navegador.
+
+| Módulo | Papel |
+| --- | --- |
+| `js/core/validators.js` | Espelha os 7 `contracts/*.v1.json` + `contracts/ortho.basemap.json`. Valida envelope (`version/topic/source/seq/ts_utc/payload`), payload por tópico e proveniência. |
+| `js/core/store.js` | `transport:frame` → validação → store. Quadro inválido é descartado antes de gravar, com `store:rejected`; dirty flags, histórico de 60 amostras e teto de 200 contatos. |
+| `js/core/transport.js` | Adaptador único sobre `HUD_WS` (não abre segundo socket). Carimba `SIM | LIVE | OFFLINE`; após 2 s sem relay publica `sim.state` determinístico local marcado `OFFLINE`/`fallback: true`. |
+| `js/core/loop.js` | Um único `requestAnimationFrame`; pausa em `visibilitychange`; mede fps, p95, dropped, FCP e TTI; liga `body.perf-lite` quando fps < 48 por 60 amostras. |
+| `js/render/space3d.js` | Projetor perspectiva 2D próprio (sem three.js): câmera, `localEnu`, `project`, `projectGeo`, ordenação por profundidade e `drawScene` em canvas 2D. |
+| `js/kneeboard/loader.js` | Descobre `js/kneeboard/panels/*.js` lendo a listagem do diretório UMA vez (200 do `python -m http.server`). Não sonda arquivo ausente, então não gera 404/console error. Injeta só o que existe e o que o autor declarar em `window.HUD_PANELS`/`#kneeboard[data-panels]`. |
+
+### Proveniência visível
+
+`#status` mantém o badge legado (`● LIVE` / `◆ REPLAY` / `■ DESCONECTADO`) e
+ganha um selo pequeno com `SIM`, `LIVE` ou `OFFLINE`. Os dois vocabulários são
+independentes: o badge responde pela conexão; o selo responde pela origem do
+dado. A origem granular (`live`, `sim-bridge`) saiu do texto e continua
+disponível em `HUD_TRANSPORT.getState()` para diagnóstico.
+
+### Descoberta de painéis (ondas 1–4)
+
+1. A onda cria apenas `js/kneeboard/panels/<id>.js` e chama
+   `HUD_KNEEBOARD.registerPanel(...)`.
+2. `loader.js` lê a listagem do diretório no `DOMContentLoaded`, injeta o
+   script e o registry monta o painel (suporta registro tardio).
+3. Nenhuma onda edita `index.html`, `js/main.js`, `css/style.css`,
+   `js/core.js` ou `js/core/**`.
+
+Limitação conhecida: se o HUD for servido por um servidor que oculta o índice
+do diretório, a descoberta automática não encontra arquivos novos; nesse caso,
+declare-os em `window.HUD_PANELS` ou em `#kneeboard[data-panels="a,b"]`. Não há
+sondagem por arquivo, portanto nenhum dos dois caminhos produz 404.
+
+### Gates locais
+
+```powershell
+node packages/companion-hud/tests/bundle-size.mjs   # <= 200 KiB gzip
+node packages/companion-hud/tests/contrast.mjs      # >= 4.5:1 texto / >= 3:1 UI
+node --test --experimental-test-coverage packages/companion-hud/tests/unit/*.test.mjs
+just test-hud
+```
+
+Capturas antes/depois: `packages/companion-hud/docs/screenshots/{before,after}/`
+(`hud-ok`, `hud-degraded`, `hud-absent`, `hud-narrow-{768x700,600x800,390x844}`),
+geradas com `HUD_CAPTURE_DIR=... pytest ...::test_capture_three_states`. O estado
+`absent` isola a porta 9001 real (`FOTON_WS_PORT=9999`) para a captura ficar
+determinística mesmo com uma sim-bridge no ar.
+
+Rollback: [`docs/rollback.md`](../rollback.md).

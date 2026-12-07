@@ -567,11 +567,19 @@ def test_capture_three_states(hud_url: str):
             relay: bool,
             degraded: bool = False,
             ready: bool = True,
+            offline: bool = False,
             viewport: tuple[int, int] = (1366, 820),
         ):
             width, height = viewport
             context = browser.new_context(viewport={"width": width, "height": height})
             page = context.new_page()
+            if offline:
+                # Isola a captura DESCONECTADO de uma sim-bridge real em :9001
+                # (mesmo recurso de test_status_badge_vocabulary).
+                page.add_init_script(
+                    "Object.defineProperty(window, 'FOTON_WS_PORT', "
+                    "{ value: 9999, writable: false, configurable: false });"
+                )
             _mock_tiles(page)
             if relay:
                 _mock_relay(page, weather_degraded=degraded)
@@ -607,7 +615,7 @@ def test_capture_three_states(hud_url: str):
         assert degraded_counts["degraded"] >= 1, degraded_counts
         assert degraded_counts["absent"] == 0, degraded_counts
 
-        absent_counts = shoot("absent", relay=False, ready=False)
+        absent_counts = shoot("absent", relay=False, ready=False, offline=True)
         assert absent_counts["absent"] >= 4, absent_counts
         assert "DESCONECTADO" in absent_counts["status"].upper(), absent_counts
 

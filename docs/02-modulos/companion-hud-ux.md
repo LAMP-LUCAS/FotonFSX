@@ -115,3 +115,19 @@ voo continua fora de escopo.
   1x1 determinísticos.
 - `just validate` e `just audit-check` verdes; nenhum arquivo de `js/**`,
   contrato ou teste unitário tocado.
+
+### M0 — Proveniência e descoberta (o0, 06/12/2026)
+- A topbar mantém o badge de conexão e ganha um selo compacto de proveniência
+  ao lado (`SIM` / `LIVE` / `OFFLINE`). O selo usa as mesmas formas e tokens de
+  estado; o badge `● LIVE`, `◆ REPLAY`, `■ DESCONECTADO` não foi substituído.
+- A origem granular deixou o texto visível (evita “LIVE (sim-bridge)” numa
+  topbar de 390px) e permanece em `HUD_TRANSPORT.getState().source`.
+- Em dispositivo lento (`fps < 48` por 60 amostras) o loop liga
+  `body.perf-lite`: o topbar e os cartões perdem `backdrop-filter` e usam fundo
+  sólido, preservando contraste e legibilidade.
+- Layout revalidado em 1366x820, 768x700, 600x800 e 390x844; a topbar continua
+  sem overflow (`scrollWidth == clientWidth`) e o kneeboard continua abaixo
+  dela.
+- Capturas antes/depois em `packages/companion-hud/docs/screenshots/`.
+- Novos gates: `tests/bundle-size.mjs` (<= 200 KiB gzip) e
+  `tests/contrast.mjs` (>= 4.5:1 texto, >= 3:1 UI).
