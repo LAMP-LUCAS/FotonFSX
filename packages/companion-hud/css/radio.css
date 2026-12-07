@@ -1,0 +1,409 @@
+/* radio.css — M1.1: Rádio ativo (painel do kneeboard)
+ *
+ * Vocabulário visual único (mesmo de css/style.css e kneeboard.css):
+ *   ON   → verde   (adapter tocando e saudável)
+ *   IDLE → neutro  (idle/paused/muted, mas saudável)
+ *   DEG  → âmbar   (fallback, health degradada, stale ou erro)
+ *   STBY → vermelho/neutro (sem link, sem contrato ou aguardando)
+ *
+ * Proveniência SIM | LIVE | OFFLINE usa as mesmas cores do selo da topbar.
+ *
+ * Em STBY o cartão vira uma linha compacta (head/foot escondidos) para não
+ * empurrar os demais painéis em viewports estreitas. Quando há contrato, o
+ * painel completo aparece com controles e lista de adapters.
+ */
+
+.kb-radio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* ---- Linha compacta (STBY) --------------------------------------------- */
+.kb-radio-compact {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  color: var(--text-muted, #a6b4c8);
+}
+.kb-radio-compact::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.kb-radio-compact.is-on { color: var(--state-ok-text, #7ee2a8); }
+.kb-radio-compact.is-idle { color: var(--text-muted, #a6b4c8); }
+.kb-radio-compact.is-deg { color: var(--state-warn-text, #f7d774); }
+.kb-radio-compact.is-stby { color: var(--state-bad-text, #ff9b9b); }
+.kb-radio-compact.is-on::before { animation: kb-radio-pulse 1.6s ease-in-out infinite; }
+
+@keyframes kb-radio-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* Cartão compacto: preserva o encaixe dos 4 painéis originais da o0. */
+.kb-card[data-kb-panel="radio"][data-radio-compact="1"] .kb-card-head,
+.kb-card[data-kb-panel="radio"][data-radio-compact="1"] .kb-card-foot {
+  display: none;
+}
+.kb-card[data-kb-panel="radio"][data-radio-compact="1"] .kb-card-body {
+  margin-top: 0;
+}
+.kb-card[data-kb-panel="radio"][data-radio-compact="1"] .kb-radio-full {
+  display: none;
+}
+.kb-card[data-kb-panel="radio"][data-radio-compact="1"] .kb-radio-compact {
+  display: flex;
+}
+.kb-card[data-kb-panel="radio"]:not([data-radio-compact="1"]) .kb-radio-compact {
+  display: none;
+}
+
+/*
+ * A borda esquerda do cartão segue o visual do rádio (ON/IDLE/DEG/STBY),
+ * não o status do registry. Em STBY o registry marca o painel como
+ * "degraded" (relay ok, radio-svc silencioso), mas a borda vermelha evita
+ * a leitura contraditória de âmbar + "STBY · OFFLINE".
+ */
+.kb-card[data-kb-panel="radio"][data-radio-visual="ON"] { border-left-color: var(--state-ok, #2ecc71); }
+.kb-card[data-kb-panel="radio"][data-radio-visual="IDLE"] { border-left-color: #6b7688; }
+.kb-card[data-kb-panel="radio"][data-radio-visual="DEG"] { border-left-color: var(--state-warn, #f1c40f); }
+.kb-card[data-kb-panel="radio"][data-radio-visual="STBY"] { border-left-color: var(--state-bad, #e74c3c); }
+
+/*
+ * O radio é o 5º cartão. Quando ele existe, ganhamos ~28 px com a linha
+ * compacta e devolvemos o restante reduzindo o respiro vertical dos cartões
+ * e o gap da lista. Sem o cartão de rádio, as regras não se aplicam.
+ */
+#kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-list {
+  gap: 4px;
+}
+#kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-card {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+/* ---- Cabeçalho de chips ------------------------------------------------ */
+.kb-radio-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.kb-radio-chip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.12);
+  color: var(--text-muted, #a6b4c8);
+  white-space: nowrap;
+}
+.kb-radio-prov.is-sim {
+  background: rgba(125, 211, 252, 0.12);
+  border-color: rgba(125, 211, 252, 0.45);
+  color: #bae6fd;
+}
+.kb-radio-prov.is-live {
+  background: rgba(126, 226, 168, 0.12);
+  border-color: rgba(126, 226, 168, 0.45);
+  color: #bbf7d0;
+}
+.kb-radio-prov.is-offline {
+  background: rgba(255, 155, 155, 0.10);
+  border-color: rgba(255, 155, 155, 0.42);
+  color: #fecaca;
+}
+.kb-radio-visual.is-on {
+  color: var(--state-ok-text, #7ee2a8);
+  background: var(--state-ok-soft, rgba(46, 204, 113, 0.16));
+  border-color: var(--state-ok-border, rgba(46, 204, 113, 0.5));
+}
+.kb-radio-visual.is-idle {
+  color: var(--text-muted, #a6b4c8);
+  background: rgba(255, 255, 255, 0.06);
+}
+.kb-radio-visual.is-deg {
+  color: var(--state-warn-text, #f7d774);
+  background: var(--state-warn-soft, rgba(241, 196, 15, 0.16));
+  border-color: var(--state-warn-border, rgba(241, 196, 15, 0.5));
+}
+.kb-radio-visual.is-stby {
+  color: var(--state-bad-text, #ff9b9b);
+  background: var(--state-bad-soft, rgba(231, 76, 60, 0.18));
+  border-color: var(--state-bad-border, rgba(231, 76, 60, 0.55));
+}
+.kb-radio-link.is-ok { color: var(--state-ok-text, #7ee2a8); border-color: var(--state-ok-border, rgba(46, 204, 113, 0.5)); }
+.kb-radio-link.is-degraded { color: var(--state-warn-text, #f7d774); border-color: var(--state-warn-border, rgba(241, 196, 15, 0.5)); }
+.kb-radio-link.is-absent { color: var(--state-bad-text, #ff9b9b); border-color: var(--state-bad-border, rgba(231, 76, 60, 0.55)); }
+.kb-radio-tier-active {
+  color: #c3b1ff;
+  border-color: rgba(195, 177, 255, 0.35);
+  background: rgba(195, 177, 255, 0.10);
+}
+.kb-radio-tier-active.is-degraded {
+  color: var(--state-warn-text, #f7d774);
+  border-color: var(--state-warn-border, rgba(241, 196, 15, 0.5));
+  background: var(--state-warn-soft, rgba(241, 196, 15, 0.16));
+}
+
+/* ---- Controles --------------------------------------------------------- */
+.kb-radio-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px;
+}
+.kb-radio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kb-radio-field-grow { flex: 1 1 auto; }
+.kb-radio-label {
+  font-size: 0.55rem;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-dim, #8b9bb1);
+}
+.kb-radio-select,
+.kb-radio-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 5px;
+  background: #12141b;
+  color: var(--text-base, #e2e8f0);
+  border: 1px solid #3a3f4b;
+  border-radius: 5px;
+  font-size: 0.66rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.kb-radio-select:disabled,
+.kb-radio-input:disabled { opacity: 0.45; }
+.kb-radio-freq-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+.kb-radio-transport { display: flex; gap: 5px; }
+.kb-radio-btn {
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  background: #1b1f28;
+  color: var(--text-base, #e2e8f0);
+  border: 1px solid #3a3f4b;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kb-radio-btn:hover:not(:disabled) {
+  border-color: #6b7688;
+  background: #232833;
+}
+.kb-radio-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.kb-radio-btn[aria-pressed="true"] {
+  border-color: var(--state-warn-border, rgba(241, 196, 15, 0.5));
+  color: var(--state-warn-text, #f7d774);
+  background: var(--state-warn-soft, rgba(241, 196, 15, 0.16));
+}
+
+/* ---- Fallback e lista -------------------------------------------------- */
+.kb-radio-fallback {
+  padding: 5px 7px;
+  border-left: 3px solid var(--state-warn, #f1c40f);
+  border-radius: 4px;
+  background: var(--state-warn-soft, rgba(241, 196, 15, 0.16));
+  color: var(--state-warn-text, #f7d774);
+  font-size: 0.64rem;
+  line-height: 1.3;
+}
+.kb-radio-list-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 2px;
+}
+.kb-radio-list-title {
+  font-size: 0.56rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim, #8b9bb1);
+}
+.kb-radio-list-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.6rem;
+  color: var(--text-muted, #a6b4c8);
+}
+.kb-radio-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.kb-radio-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 5px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-left: 2px solid transparent;
+  border-radius: 4px;
+  font-size: 0.64rem;
+}
+.kb-radio-row.is-active {
+  border-left-color: var(--state-ok, #2ecc71);
+  background: rgba(46, 204, 113, 0.06);
+}
+.kb-radio-row.is-degraded {
+  border-left-color: var(--state-warn, #f1c40f);
+  background: rgba(241, 196, 15, 0.06);
+}
+.kb-radio-row.is-selected {
+  outline: 1px dashed rgba(125, 211, 252, 0.35);
+  outline-offset: -1px;
+}
+.kb-radio-tier {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.54rem;
+  color: #c3b1ff;
+  border: 1px solid rgba(195, 177, 255, 0.3);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.kb-radio-name {
+  color: var(--text-base, #e2e8f0);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kb-radio-freq {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--text-muted, #a6b4c8);
+  white-space: nowrap;
+}
+.kb-radio-state {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.54rem;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+.kb-radio-state.is-on {
+  color: var(--state-ok-text, #7ee2a8);
+  background: var(--state-ok-soft, rgba(46, 204, 113, 0.16));
+}
+.kb-radio-state.is-idle {
+  color: var(--text-muted, #a6b4c8);
+  background: rgba(255, 255, 255, 0.06);
+}
+.kb-radio-state.is-deg {
+  color: var(--state-warn-text, #f7d774);
+  background: var(--state-warn-soft, rgba(241, 196, 15, 0.16));
+}
+.kb-radio-state.is-stby {
+  color: var(--state-bad-text, #ff9b9b);
+  background: var(--state-bad-soft, rgba(231, 76, 60, 0.18));
+}
+.kb-radio-health {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.52rem;
+  color: var(--text-dim, #8b9bb1);
+  white-space: nowrap;
+}
+.kb-radio-status {
+  font-size: 0.64rem;
+  line-height: 1.3;
+  color: var(--text-muted, #a6b4c8);
+}
+.kb-radio-status.is-on { color: var(--state-ok-text, #7ee2a8); }
+.kb-radio-status.is-deg { color: var(--state-warn-text, #f7d774); }
+.kb-radio-status.is-stby { color: var(--state-bad-text, #ff9b9b); }
+.kb-radio-note {
+  font-size: 0.56rem;
+  line-height: 1.3;
+  color: var(--text-dim, #8b9bb1);
+}
+
+/* ---- Foco visível / teclado ------------------------------------------- */
+.kb-radio-select:focus-visible,
+.kb-radio-input:focus-visible,
+.kb-radio-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring, 0 0 0 2px rgba(125, 211, 252, 0.9));
+  border-color: #7dd3fc;
+}
+
+/* ---- Movimento reduzido ----------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .kb-radio,
+  .kb-radio * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ---- Alto contraste ---------------------------------------------------- */
+:root[data-contrast="high"] .kb-radio-row,
+:root[data-contrast="high"] .kb-radio-chip,
+:root[data-contrast="high"] .kb-radio-select,
+:root[data-contrast="high"] .kb-radio-input,
+:root[data-contrast="high"] .kb-radio-btn {
+  border-color: rgba(255, 255, 255, 0.6);
+}
+:root[data-contrast="high"] .kb-radio-row {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+@media (forced-colors: active) {
+  .kb-radio-chip,
+  .kb-radio-row,
+  .kb-radio-select,
+  .kb-radio-input,
+  .kb-radio-btn {
+    border: 1px solid CanvasText;
+  }
+  .kb-radio-compact::before { forced-color-adjust: none; }
+}
+
+/* ---- Responsivo -------------------------------------------------------- */
+@media (max-width: 480px) {
+  .kb-radio-controls { grid-template-columns: 1fr; }
+  .kb-radio-row { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  .kb-radio-row .kb-radio-health { display: none; }
+}
+
+/*
+ * Em viewports baixos ou estreitos o 5º cartão (rádio compacto em STBY)
+ * precisa caber sem rolagem interna. A compressão só se aplica quando o
+ * painel de rádio existe; sem ele, o layout da o0 fica intacto.
+ */
+@media (max-height: 760px), (max-width: 480px) {
+  #kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-list { gap: 2px; }
+  #kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-card {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-card-body { margin-top: 3px; }
+  #kneeboard:has(.kb-card[data-kb-panel="radio"]) .kb-card-foot { margin-top: 3px; }
+}
