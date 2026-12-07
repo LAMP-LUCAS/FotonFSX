@@ -1,12 +1,16 @@
 /*
- * panels/traffic.js — M3.4: overlay de tráfego ao redor da posição própria.
+ * panels/traffic.js — M2.1: tráfego externo ao redor da posição própria.
  *
- * Fonte: contrato `traffic.state.v1` publicado pela Lane A; posição própria
- * vem de `window.HUD_WS.onState` (sem editar ws-client.js).
+ * Registro por convenção (loader injeta sem editar `index.html`). O domínio
+ * vive em `js/traffic/engine.js` (puro, validado por `HUD_VALIDATORS`); aqui
+ * só existe DOM e a ponte read-only com `HUD_MAP.setTraffic/setTrafficFilter`.
  *
- * Regra dura: ZERO aeronaves com feed ok é diferente de SEM FEED. O painel
- * escreve a diferença na tela e nunca apresenta a última lista como fresca
- * depois que o feed para.
+ * Regras duras:
+ *  - ZERO aeronaves com feed ok é diferente de SEM FEED; sem contrato não há
+ *    lista nem marcadores;
+ *  - proveniência LIVE | OFFLINE sempre visível;
+ *  - data stale/degradada continua visível com banner e marcadores esmaecidos;
+ *  - nada de `innerHTML` em laço de render: nós criados e texto atualizado.
  */
 (function () {
   'use strict';
@@ -18,329 +22,236 @@
 
   var KB = window.HUD_KNEEBOARD;
   var U = KB.util;
-  var ZOOM = 13; // mesmo zoom fixo de js/map.js
+  var DEPS = ['js/traffic/engine.js'];
   var FEED_STALE_MS = 30 * 1000;
-  var DEFAULT_RADIUS_NM = 60;
-
-  var M_TO_FT = 3.28084;
-  var MS_TO_KTS = 1.94384;
+  var MAX_ROWS = 1;
 
   var refs = {};
-  var overlay = null;
-  var lastMarkers = 0;
+  var engine = null;
+  var loading = false;
   var lastListSignature = '';
 
-  function overlaySvg() {
-    if (overlay && overlay.parentNode) return overlay;
-    var mapEl = document.getElementById('map');
-    if (!mapEl) return null;
-    overlay = U.ns('svg', { class: 'kb-traffic-overlay', 'aria-hidden': 'true' });
-    overlay.setAttribute('preserveAspectRatio', 'none');
-    mapEl.appendChild(overlay);
-    return overlay;
+  function ensureStylesheet() {
+    if (document.querySelector('link[data-layers-css="1"]')) return;
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'css/layers.css';
+    link.setAttribute('data-layers-css', '1');
+    (document.head || document.documentElement).appendChild(link);
   }
 
-  function asNumber(value) {
-    var n = U.coerceNum(value);
-    return n === null ? null : n;
-  }
-
-  function normalizeAircraft(item, payload) {
-    if (!item) return null;
-
-    // OpenSky state vector posicional: [icao24, callsign, ..., lon, lat, baro_alt, ...]
-    if (U.isArr(item)) {
-      var callsignArr = typeof item[1] === 'string' ? item[1].trim() : null;
-      return {
-        callsign: callsignArr || (typeof item[0] === 'string' ? item[0] : '?'),
-        hex: typeof item[0] === 'string' ? item[0] : null,
-        lat: asNumber(item[6]),
-        lon: asNumber(item[5]),
-        altFt: asNumber(item[7]) !== null ? asNumber(item[7]) * M_TO_FT : null,
-        hdg: asNumber(item[10]),
-        gsKts: asNumber(item[9]) !== null ? asNumber(item[9]) * MS_TO_KTS : null,
-        distanceNm: null,
-        flag: null
+  function loadDeps(done) {
+    if (loading) return;
+    loading = true;
+    var index = 0;
+    function next() {
+      if (index >= DEPS.length) { done(); return; }
+      var src = DEPS[index++];
+      var script = document.createElement('script');
+      script.src = src;
+      script.async = false;
+      script.onload = next;
+      script.onerror = function () {
+        console.error('[kneeboard/traffic] falha ao carregar ' + src);
+        next();
       };
+      (document.head || document.documentElement).appendChild(script);
     }
-
-    if (typeof item !== 'object') return null;
-    var lat = asNumber(U.pick(item, ['lat', 'latitude']));
-    var lon = asNumber(U.pick(item, ['lon', 'lng', 'longitude']));
-    var altFt = asNumber(U.pick(item, ['alt_ft', 'alt', 'altitude', 'altitude_ft']));
-    if (altFt === null) {
-      var baro = asNumber(U.pick(item, ['baro_altitude', 'geo_altitude']));
-      if (baro !== null) altFt = baro * M_TO_FT;
-    }
-    var gsKts = asNumber(U.pick(item, ['gs_kts', 'gs', 'ground_speed_kt', 'ground_speed', 'groundspeed']));
-    if (gsKts === null) {
-      var vel = asNumber(U.pick(item, ['velocity', 'speed']));
-      if (vel !== null) gsKts = vel * MS_TO_KTS;
-    }
-    return {
-      callsign: (U.pick(item, ['callsign', 'call', 'ident', 'flight', 'name']) || '').toString().trim() || '?',
-      hex: U.pick(item, ['hex', 'icao24', 'icao', 'id']) || null,
-      lat: lat,
-      lon: lon,
-      altFt: altFt,
-      hdg: asNumber(U.pick(item, ['hdg', 'hdg_deg', 'heading_deg', 'heading', 'track', 'true_track'])),
-      gsKts: gsKts,
-      distanceNm: asNumber(U.pick(item, ['distance_nm', 'dist_nm'])),
-      flag: U.flagsDegraded(item)
-    };
+    next();
   }
 
-  function candidatesFrom(payload) {
-    var arrays = [payload.aircraft, payload.aircrafts, payload.traffic, payload.planes, payload.states];
-    var list = [];
-    for (var i = 0; i < arrays.length; i++) {
-      if (U.isArr(arrays[i])) {
-        for (var j = 0; j < arrays[i].length; j++) {
-          var a = normalizeAircraft(arrays[i][j], payload);
-          if (a) list.push(a);
-        }
-        return { list: list, present: true };
-      }
-    }
-    if (payload.lat !== undefined || payload.latitude !== undefined) {
-      var single = normalizeAircraft(payload, payload);
-      if (single) return { list: [single], present: true };
-    }
-    return { list: [], present: false };
+  function ensureRuntime() {
+    if (engine) return true;
+    if (!window.HUD_TRAFFIC_ENGINE || typeof window.HUD_TRAFFIC_ENGINE.create !== 'function') return false;
+    engine = window.HUD_TRAFFIC_ENGINE.create({ validators: window.HUD_VALIDATORS });
+    if (KB.refresh) KB.refresh();
+    return true;
+  }
+
+  function setProvenance(prov) {
+    var value = prov === 'LIVE' || prov === 'SIM' ? prov : 'OFFLINE';
+    refs.root.setAttribute('data-tr-provenance', value);
+    U.setText(refs.prov, value);
+    refs.prov.className = 'kb-tr-prov kb-prov-' + value.toLowerCase();
+  }
+
+  function showWarn(text, kind) {
+    refs.warn.style.display = '';
+    refs.warn.className = 'kb-inline-warn is-' + kind;
+    U.setText(refs.warn, text);
+  }
+
+  function hideWarn() {
+    refs.warn.style.display = 'none';
+    refs.warn.className = 'kb-inline-warn';
+    U.setText(refs.warn, '');
   }
 
   function computeView(ctx) {
+    if (!engine) {
+      return {
+        status: 'degraded',
+        reason: 'módulo de tráfego carregando…',
+        meta: 'fonte: traffic.state.v1',
+        data: null
+      };
+    }
     var presence = ctx.feed.presence('traffic.state', {
       label: 'traffic.state.v1',
       graceMs: 8000,
       maxAgeMs: FEED_STALE_MS
     });
-
-    var view = { status: presence.status, reason: presence.reason, meta: '', data: null };
-
-    if (presence.status === 'absent') {
-      view.meta = 'fonte: traffic.state.v1 · sem feed';
-      return view;
-    }
-
-    var payload = presence.entry ? presence.entry.payload : null;
-    if (!payload) return view;
-
-    var parsed = candidatesFrom(payload);
-    if (!parsed.present) {
-      view.status = 'degraded';
-      view.reason = 'traffic.state.v1 sem lista de aeronaves reconhecível';
-      return view;
-    }
-
-    var radius = asNumber(U.pick(payload, ['radius_nm', 'max_distance_nm', 'range_nm'])) || DEFAULT_RADIUS_NM;
-    var contractFlag = U.flagsDegraded(payload);
-    var invalid = 0;
-    var withPosition = [];
-    var all = parsed.list;
-
-    for (var i = 0; i < all.length; i++) {
-      var aircraft = all[i];
-      if (aircraft.flag) contractFlag = contractFlag || aircraft.flag;
-      if (aircraft.lat === null || aircraft.lon === null) {
-        invalid++;
-        continue;
-      }
-      if (ctx.position.available) {
-        var dist = U.haversineNm(
-          { lat: ctx.position.lat, lon: ctx.position.lon },
-          { lat: aircraft.lat, lon: aircraft.lon }
-        );
-        aircraft.distanceNm = dist;
-        if (dist !== null && dist <= radius) withPosition.push(aircraft);
-      } else {
-        withPosition.push(aircraft);
-      }
-    }
-
-    // Ordena por distância quando existe fix.
-    if (ctx.position.available) {
-      withPosition.sort(function (a, b) {
-        var da = a.distanceNm === null ? Infinity : a.distanceNm;
-        var db = b.distanceNm === null ? Infinity : b.distanceNm;
-        return da - db;
-      });
-    }
-
-    var reasons = [];
-    if (contractFlag) reasons.push(contractFlag);
-    if (!ctx.position.available) {
-      reasons.push('posição própria ' + (ctx.position.status === 'degraded' ? 'atrasada' : 'ausente') + ' — filtro por raio e distâncias indisponíveis');
-    }
-    if (invalid > 0) reasons.push(invalid + ' aeronave' + (invalid === 1 ? '' : 's') + ' sem lat/lon descartada' + (invalid === 1 ? '' : 's'));
-    if (presence.status === 'degraded' && presence.reason) reasons.push(presence.reason);
-
-    if (presence.status === 'degraded' || reasons.length) {
-      view.status = 'degraded';
-      view.reason = reasons.join(' · ') || presence.reason;
-    } else {
-      view.status = 'ok';
-      view.reason = null;
-    }
-
-    // Contagem 0 só é "ok" com feed fresco e lista válida — e o texto diz isso.
-    view.data = {
-      aircraft: withPosition,
-      count: withPosition.length,
-      radiusNm: radius,
-      contractCount: all.length,
-      invalid: invalid,
-      stale: presence.status === 'degraded' || !!contractFlag,
-      positionOk: ctx.position.available,
-      source: (presence.entry && presence.entry.source) || null
-    };
-
-    var payloadSource = (payload && (payload.source || payload.provider)) || (presence.entry && presence.entry.source) || 'traffic.state.v1';
-    var meta = ['fonte: ' + payloadSource];
-    meta.push(withPosition.length + ' no raio de ' + U.fmtNum(radius, 0) + ' NM');
-    var staleView = presence.status === 'degraded' || !!contractFlag;
-    if (staleView) {
-      // Nunca escrever "atualizado agora" quando o contrato está stale: a
-      // idade relevante é a da OBSERVAÇÃO publicada, não a do recebimento.
-      var observedMs = U.parseTime(U.pick(payload, ['observed_at', 'timestamp', 'time', 'ts_utc']));
-      if (observedMs !== null) {
-        meta.push('obs ' + U.fmtClock(observedMs) + ' (' + U.fmtAge(ctx.now - observedMs) + ')');
-      } else if (presence.ageMs !== null) {
-        meta.push('sem atualização ' + U.fmtAge(presence.ageMs));
-      }
-    } else if (presence.ageMs !== null) {
-      meta.push('atualizado ' + U.fmtAge(presence.ageMs));
-    }
-    view.meta = meta.join(' · ');
-    return view;
+    return engine.computeView({ presence: presence, position: ctx.position, now: ctx.now });
   }
 
-  function worldPixel(lat, lon, z) {
-    // Mesma projeção local da camada de basemap (ver basemap.js): o vendor
-    // da Onda 0 não converte metros -> pixels corretamente.
-    var size = 256 * Math.pow(2, z);
-    var sin = Math.sin(lat * Math.PI / 180);
-    return {
-      x: (lon + 180) / 360 * size,
-      y: (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * size
-    };
-  }
-
-  function renderMarkers(view, ctx) {
-    if (window.HUD_MAP && window.HUD_MAP.setTraffic) {
-      var list = (view.status !== 'absent' && view.data && view.data.aircraft) ? view.data.aircraft : [];
-      var stale = !!(view.data && view.data.stale);
-      window.HUD_MAP.setTraffic(list, stale);
+  function fieldLookup(fields) {
+    var map = Object.create(null);
+    if (!Array.isArray(fields)) return map;
+    for (var i = 0; i < fields.length; i++) {
+      if (fields[i] && typeof fields[i].key === 'string') map[fields[i].key] = fields[i].text;
     }
+    return map;
   }
 
-  function render(view, ctx) {
+  function renderMarkers(view) {
+    if (!window.HUD_MAP || typeof window.HUD_MAP.setTraffic !== 'function') return;
     var d = view.data;
+    var list = d && Array.isArray(d.aircraft) ? d.aircraft : [];
+    var stale = !!(d && (d.stale || d.legacy || view.status === 'degraded'));
+    window.HUD_MAP.setTraffic(list, stale);
+  }
+
+  function renderRows(d, q) {
+    var filtered = q
+      ? d.aircraft.filter(function (item) {
+        return String(item.callsign || '').toUpperCase().indexOf(q) !== -1 ||
+          String(item.icao24 || '').toUpperCase().indexOf(q) !== -1;
+      })
+      : d.aircraft;
+    var show = filtered.slice(0, MAX_ROWS);
+    var fields = fieldLookup(d.fields);
+    var sig = q + '|' + d.count + '|' + show.map(function (item) {
+      return (item.icao24 || '') + ':' + (item.callsign || '') + ':' + (item.distanceNm || '') + ':' + (item.altFt || '');
+    }).join(',');
+
+    if (sig === lastListSignature) return;
+    lastListSignature = sig;
+    U.clear(refs.list);
+
+    for (var i = 0; i < show.length; i++) {
+      var a = show[i];
+      var baseIndex = d.aircraft.indexOf(a);
+      var id = a.icao24 || ('idx' + (baseIndex >= 0 ? baseIndex : i));
+      var row = U.el('div', 'kb-tr-row kb-tr-clickable');
+      var cs = U.el('span', 'kb-tr-callsign', fields['ac.' + id + '.callsign'] || a.callsign || (a.icao24 || 'AC'));
+      var parts = [];
+      var dist = fields['ac.' + id + '.distance'];
+      var alt = fields['ac.' + id + '.alt'];
+      var gs = fields['ac.' + id + '.gs'];
+      var hdg = fields['ac.' + id + '.hdg'];
+      var ground = fields['ac.' + id + '.ground'];
+      if (dist && dist !== '—') parts.push(dist);
+      if (alt && alt !== '—') parts.push(alt);
+      if (gs && gs !== '—') parts.push(gs);
+      if (hdg && hdg !== '—') parts.push('HDG ' + hdg);
+      if (ground === 'SOLO') parts.push('SOLO');
+      var meta = U.el('span', 'kb-tr-meta', parts.join(' · '));
+      row.appendChild(cs);
+      row.appendChild(meta);
+      (function (item) {
+        row.addEventListener('click', function () {
+          if (window.HUD_MAP && typeof window.HUD_MAP.focusOn === 'function' && item.lat !== null && item.lon !== null) {
+            window.HUD_MAP.focusOn(item.lat, item.lon, item.callsign);
+          }
+        });
+      })(a);
+      refs.list.appendChild(row);
+    }
+
+    if (filtered.length > show.length) {
+      refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (filtered.length - show.length) + ' aeronaves'));
+    }
+    if (!show.length) {
+      refs.list.appendChild(U.el('div', 'kb-tr-more', q
+        ? 'Nenhuma aeronave corresponde ao filtro.'
+        : 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
+    }
+  }
+
+  function render(view) {
+    var d = view.data;
+    var q = refs.filterInput ? refs.filterInput.value.trim().toUpperCase() : '';
+    refs.root.classList.toggle('is-empty', !d);
 
     if (view.status === 'absent') {
+      setProvenance('OFFLINE');
       U.setText(refs.count, 'SEM FEED');
       U.setText(refs.mode, 'ausência de feed — não é zero tráfego');
-      U.setText(refs.list, 'Contagem indisponível. Nenhuma aeronave é desenhada.');
-      refs.warn.style.display = '';
-      refs.warn.className = 'kb-inline-warn is-absent';
-      U.setText(refs.warn, 'SEM FEED — ' + (view.reason || 'traffic.state.v1 ausente') + '. Zero aeronaves só é exibido com feed ok.');
-      refs.root.classList.add('is-empty');
-      renderMarkers(view, ctx);
+      U.clear(refs.list);
+      refs.list.appendChild(U.el('div', 'kb-tr-more', 'Contagem indisponível. Nenhuma aeronave é desenhada.'));
+      lastListSignature = '';
+      showWarn('SEM FEED — ' + (view.reason || 'traffic.state.v1 ausente') + '. Zero aeronaves só é exibido com feed ok.', 'absent');
+      renderMarkers(view);
       return;
     }
 
     if (!d) {
+      setProvenance('OFFLINE');
       U.setText(refs.count, 'aguardando…');
       U.setText(refs.mode, 'contrato traffic.state.v1');
-      U.setText(refs.list, '—');
-      refs.warn.style.display = '';
-      refs.warn.className = 'kb-inline-warn is-degraded';
-      U.setText(refs.warn, view.reason || 'aguardando traffic.state.v1 no relay');
-      refs.root.classList.add('is-empty');
-      renderMarkers(view, ctx);
+      U.clear(refs.list);
+      refs.list.appendChild(U.el('div', 'kb-tr-more', '—'));
+      lastListSignature = '';
+      showWarn(view.reason || 'aguardando traffic.state.v1 no relay', 'degraded');
+      renderMarkers(view);
       return;
     }
 
-    refs.root.classList.remove('is-empty');
+    setProvenance(d.provenance);
     U.setText(refs.count, d.count + (d.count === 1 ? ' aeronave' : ' aeronaves'));
     if (d.count === 0) {
-      U.setText(refs.mode, 'feed ok · zero no raio de ' + U.fmtNum(d.radiusNm, 0) + ' NM (zero é um dado válido)');
+      U.setText(refs.mode, 'feed ok · zero no raio de ' + U.fmtNum(d.rangeNm, 0) + ' NM (zero é um dado válido)');
     } else {
-      U.setText(refs.mode, 'no raio de ' + U.fmtNum(d.radiusNm, 0) + ' NM' + (d.stale ? ' · feed parado' : ' · feed ok'));
+      U.setText(refs.mode, 'no raio de ' + U.fmtNum(d.rangeNm, 0) + ' NM' +
+        (d.stale ? ' · feed parado' : (d.legacy ? ' · contrato legado' : ' · feed ok')));
     }
 
-    var q = refs.filterInput ? refs.filterInput.value.trim().toUpperCase() : '';
-    var filtered = q
-      ? d.aircraft.filter(function (item) { return String(item.callsign || '').toUpperCase().indexOf(q) !== -1; })
-      : d.aircraft;
-    var show = filtered.slice(0, 6);
-    var sig = q + '|' + d.count + '|' + show.map(function (x) {
-      return x.callsign + ':' + (x.distanceNm || '') + ':' + (x.altFt || '') + ':' + (x.hdg || '');
-    }).join(',');
-
-    if (sig !== lastListSignature) {
-      lastListSignature = sig;
-      U.clear(refs.list);
-      for (var i = 0; i < show.length; i++) {
-        var a = show[i];
-        var row = U.el('div', 'kb-tr-row kb-tr-clickable');
-        var cs = U.el('span', 'kb-tr-callsign', a.callsign);
-        var info = [];
-        if (a.distanceNm !== null && a.distanceNm !== undefined) info.push(U.fmtNum(a.distanceNm, 1) + ' NM');
-        if (a.altFt !== null) info.push(U.fmtInt(a.altFt) + ' ft');
-        if (a.hdg !== null) info.push('HDG ' + U.fmtInt(a.hdg) + '°');
-        var meta = U.el('span', 'kb-tr-meta', info.join(' · '));
-        row.appendChild(cs);
-        row.appendChild(meta);
-        (function (acItem) {
-          row.addEventListener('click', function () {
-            if (window.HUD_MAP && window.HUD_MAP.focusOn && acItem.lat !== null && acItem.lon !== null) {
-              window.HUD_MAP.focusOn(acItem.lat, acItem.lon, acItem.callsign);
-            }
-          });
-        })(a);
-        refs.list.appendChild(row);
-      }
-      if (filtered.length > show.length) {
-        refs.list.appendChild(U.el('div', 'kb-tr-more', '+ ' + (filtered.length - show.length) + ' aeronaves'));
-      }
-      if (!show.length) {
-        refs.list.appendChild(U.el('div', 'kb-tr-more', q ? 'Nenhuma aeronave corresponde ao filtro.' : 'Nenhuma aeronave no raio — feed ok, contagem zero.'));
-      }
-    }
+    renderRows(d, q);
 
     if (view.status === 'degraded') {
-      refs.warn.style.display = '';
-      refs.warn.className = 'kb-inline-warn is-degraded';
-      U.setText(refs.warn, 'DEGRADADO — ' + (view.reason || 'feed degradado') + '. Marcadores esmaecidos quando o feed está parado.');
+      showWarn('DEGRADADO — ' + (view.reason || 'feed degradado') + '. Marcadores esmaecidos quando o feed está parado.', 'degraded');
     } else {
-      refs.warn.style.display = 'none';
-      U.setText(refs.warn, '');
+      hideWarn();
     }
-
-    renderMarkers(view, ctx);
+    renderMarkers(view);
   }
 
   KB.registerPanel({
     id: 'traffic',
-    title: 'Tráfego',
+    title: 'Tráfego externo',
     order: 30,
     mount: function (body) {
+      ensureStylesheet();
+
       var root = U.el('div', 'kb-tr');
+      root.setAttribute('data-tr-provenance', 'OFFLINE');
       refs.root = root;
 
       var top = U.el('div', 'kb-tr-top');
       refs.count = U.el('span', 'kb-tr-count', '--');
       refs.mode = U.el('span', 'kb-tr-mode', 'aguardando contrato');
+      refs.prov = U.el('span', 'kb-tr-prov kb-prov-offline', 'OFFLINE');
+      refs.prov.setAttribute('data-tr-prov', '');
       top.appendChild(refs.count);
       top.appendChild(refs.mode);
+      top.appendChild(refs.prov);
 
       refs.filterInput = document.createElement('input');
       refs.filterInput.type = 'search';
       refs.filterInput.className = 'kb-tr-filter';
       refs.filterInput.placeholder = 'Filtrar callsign (ex: AZU, TAM)...';
       refs.filterInput.addEventListener('input', function () {
-        if (window.HUD_MAP && window.HUD_MAP.setTrafficFilter) {
+        if (window.HUD_MAP && typeof window.HUD_MAP.setTrafficFilter === 'function') {
           window.HUD_MAP.setTrafficFilter(refs.filterInput.value);
         }
         if (KB.refresh) KB.refresh();
@@ -355,12 +266,13 @@
       root.appendChild(refs.list);
       root.appendChild(refs.warn);
       body.appendChild(root);
+
+      loadDeps(function () {
+        ensureRuntime();
+        if (KB.refresh) KB.refresh();
+      });
     },
     computeView: computeView,
     render: render
-  });
-
-  window.addEventListener('resize', function () {
-    if (KB.refresh) KB.refresh();
   });
 })();
