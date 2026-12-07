@@ -113,3 +113,42 @@ geradas com `HUD_CAPTURE_DIR=... pytest ...::test_capture_three_states`. O estad
 determinística mesmo com uma sim-bridge no ar.
 
 Rollback: [`docs/rollback.md`](../rollback.md).
+
+
+## 8. Shell Onda 0 — Paridade Mockup + Drill-down (atualização 2026-12-07)
+
+**Referência visual:** mockups/mockup_CompanionHUD_2026-12-06_01.html (FotonFSX Companion HUD v0.3 · Onda 0).
+
+### Layout (paridade estrutural)
+- **Topbar (Contexto):** marca FotonFSX/Onda 0, toggles de painéis L/R, tabs Mapa/Perfil/3D, central de alertas (badge), pílula de conexão (modo+latência), pílula VAS, relógio UTC, Configurações/Diagnóstico, Ajuda.
+- **Layer bar:** Rota / Clima / Vento / Tráfego / Aerovias / Seguir.
+- **Sidebar esquerda (Evidências):** Plano de Voo (slot; aguarda lightplan.state — sem dado fabricado), Aeronave (peso/combustível/CG/trim/endurance), Clima (cards METAR/weather.state).
+- **Sidebar direita (Evidências/Detalhes):** Camadas + lista de tráfego (ordenação dist/alt/callsign) e modo Selecionado (abas Voo/Clima/Rádio) com drill-down da aeronave.
+- **Drawer analítico (Evidências):** Aviônicos / Perfil Vertical / 3D Airspace / Gráficos; colapsável com mini-resumo ALT/IAS/VAS.
+- **Overlays:** coordenadas/escala, chip "ONDA 0 · SOMENTE LEITURA", toasts, popovers (alertas/config), modais (gráfico/help).
+
+### Drill-down obrigatório (Contexto > Evidências > Detalhes)
+| Nível | Superfície | Blind features / estados expostos |
+|---|---|---|
+| Contexto | Topbar/pills/chips | conexão (modo/proveniência/latência), VAS nível, alertas não reconhecidos, UTC, readonly Onda 0, follow/camadas |
+| Evidências | Sidebars + drawer + lista/cards | sim.state (ALT/IAS/HDG/VS/GS/pos), VAS/serviços, weather cards, traffic lista/contagem/tendência, perfil/gráficos, estado de camadas, stale por fatia |
+| Detalhes | Popovers/modais/selecionado | diagnóstico (transport/store/loop fps-drop/fcp/tti, frames válidos/inválidos, latência p95, stale, sessão), blackbox export .jsonl, alert ACK/histerese VAS, detalhe aeronave (Voo/Clima/Rádio), export CSV/JSON gráfico, help/atalhos, config (movimento/contraste/trilhas/rótulos/fonte/reconectar) |
+
+### Mapeamento de blind features (expostas)
+- **HUD_LOOP.getMetrics()**: fps, p95FrameMs, droppedPct, fcpMs, ttiMs, perfLite/paused → Diagnóstico.
+- **HUD_STORE.getStats()**: accepted/rejected/lastReject/byTopic → Diagnóstico.
+- **HUD_TRANSPORT.getState()/getMetrics()**: mode/provenance/fallback/reason/latencyP95Ms/frames/fallbackTicks → pílula conexão + Diagnóstico.
+- **VAS**: gib/bytes/serviços/alert_level/histerese 3.4/3.6 → pílula VAS + Aviônicos + Alertas.
+- **Weather/Traffic/Radio engines**: stale/degraded/reason/source/count/campos → cards/listas/detalhe selecionado.
+- **Config local**: persistida (prefs) → popover Configurações.
+- **Blackbox**: gravação/export .jsonl/limpeza → Configurações/Diagnóstico.
+
+### Limitações declaradas
+- lightplan.state não existe no backend atual: UI mostra slot "ausente/aguardando fonte" (sem dado fabricado).
+- Vento/Aerovias: camadas/slots preparados; exibem indisponível até haver fonte real.
+- Onda 0 permanece somente leitura (rádio com cadeado).
+
+### Evidência de validação (2026-12-07)
+- 
+ode --test packages/companion-hud/tests/unit/{contrast,core,detail,projection,radio,traffic,weather}.test.mjs → PASS 114/114 (baseline e pós-mudança).
+- git status --porcelain registrado antes/depois no hub da execução.

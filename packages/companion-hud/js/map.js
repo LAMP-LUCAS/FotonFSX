@@ -18,13 +18,15 @@
   var NM_TO_METERS = 1852;
   var zoom = 12;
   var follow = true;
-  var showRings = true;
+    var showRings = true;
   var showTraffic = true;
+  var showTrails = true;
   var layerMode = 'sat'; // 'sat' | 'topo' | 'osm'
-  var center = { lat: -23.4356, lon: -46.4731 }; // fallback SBGR até chegar 1ª amostra
+  var center = { lat: -23.4356, lon: -46.4731 }; // fallback SBGR ate chegar 1a amostra
   var ownship = null;                             // { lat, lon, hdg, ias, alt, source }
   var trafficList = [];                           // aeronaves normalizadas
-  var trafficStale = false;
+  var ownTrail = [];
+  var trafficTrails = {};  var trafficStale = false;
   var trafficFilter = '';
   var selectedCallsign = null;
   var esriManaged = false; // true quando basemap.js está provendo a camada ESRI
@@ -365,11 +367,41 @@
     }
   }
 
+  function pushTrail(arr, lat, lon, maxPts) {
+    if (typeof lat !== 'number' || typeof lon !== 'number') return arr;
+    var last = arr[arr.length - 1];
+    if (last && Math.abs(last.lat-lat) < 0.00005 && Math.abs(last.lon-lon) < 0.00005) return arr;
+    arr.push({lat:lat, lon:lon});
+    if (arr.length > (maxPts||60)) arr.splice(0, arr.length - (maxPts||60));
+    return arr;
+  }
+  function renderTrails(w, h) {
+    if (!showTrails) return;
+    function drawTrail(points, color) {
+      if (!points || points.length < 2) return;
+      var d = '';
+      for (var i=0;i<points.length;i++) {
+        var p = worldToScreen(points[i].lat, points[i].lon, w, h);
+        d += (i===0?'M':'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1);
+      }
+      var path = document.createElementNS('http://www.w3.org/2000/svg','path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill','none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width','2');
+      path.setAttribute('stroke-opacity','0.55');
+      path.setAttribute('stroke-linecap','round');
+      ringsLayer.appendChild(path);
+    }
+    drawTrail(ownTrail, '#5ed1ff');
+    for (var k in trafficTrails) { if (Object.prototype.hasOwnProperty.call(trafficTrails,k)) drawTrail(trafficTrails[k], '#4be3a3'); }
+  }
   function render(w, h) {
     w = w || container.clientWidth;
     h = h || container.clientHeight;
     renderTiles(w, h);
     renderRings(w, h);
+    renderTrails(w, h);
     renderTraffic(w, h);
 
     if (ownship) {
@@ -402,6 +434,7 @@
       ias: payload.ias_kts,
       source: payload.source
     };
+    pushTrail(ownTrail, ownship.lat, ownship.lon, 120);
     if (follow) {
       center = { lat: payload.lat, lon: payload.lon };
     }
@@ -480,6 +513,11 @@
     render(container.clientWidth, container.clientHeight);
   }
 
+  function setShowTrails(next) {
+    showTrails = !!next;
+    render(container.clientWidth, container.clientHeight);
+  }
+  function getShowTrails() { return showTrails; }
   function setShowRings(next) {
     showRings = !!next;
     var b = document.getElementById('btn-toggle-rings');
@@ -497,6 +535,11 @@
   function setTraffic(list, stale) {
     trafficList = Array.isArray(list) ? list : [];
     trafficStale = !!stale;
+    try {
+      trafficList.forEach(function(ac){ var id = ac.callsign || ac.icao24; if(!id) return; if(!trafficTrails[id]) trafficTrails[id]=[]; pushTrail(trafficTrails[id], ac.lat, ac.lon, 40); });
+      var seen={}; trafficList.forEach(function(ac){ seen[ac.callsign||ac.icao24]=true; });
+      Object.keys(trafficTrails).forEach(function(k){ if(!seen[k]) delete trafficTrails[k]; });
+    } catch(e) {}
     renderTraffic(container.clientWidth, container.clientHeight);
   }
 
@@ -543,6 +586,8 @@
     setLayer: setLayer,
     setShowRings: setShowRings,
     getShowRings: function () { return showRings; },
+    setShowTrails: setShowTrails,
+    getShowTrails: getShowTrails,
     setShowTraffic: setShowTraffic,
     getShowTraffic: function () { return showTraffic; },
     setTraffic: setTraffic,

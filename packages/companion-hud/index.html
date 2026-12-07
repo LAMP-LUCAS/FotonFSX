@@ -1,112 +1,312 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-drawer="expanded" data-motion="auto" data-contrast="normal" data-source="connecting">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plêiades FSX — Companion HUD</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <title>FotonFSX · Companion HUD — Onda 0</title>
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/layers.css">
+  <link rel="stylesheet" href="css/detail.css">
+  <link rel="stylesheet" href="css/kneeboard.css">
+  <link rel="stylesheet" href="css/radio.css">
 </head>
 <body>
-  <div id="map"></div>
+<div class="app" id="app">
+  <div id="map" aria-hidden="true"></div>
+  <div class="map-fallback" id="mapFallback"><div>Mapa indisponível — o Leaflet não carregou (offline?).<br/>Todos os dados do HUD continuam ativos.</div></div>
+  <div class="atmosphere" aria-hidden="true"></div>
 
-  <!-- Nível 1 (Contexto): Barra superior compacta com status, aviônicos e VAS -->
-  <header id="hud-topbar" class="hud-topbar" role="banner">
-    <div id="status" class="status-badge" title="Estado da conexão e proveniência dos dados">
-      <span class="dot"></span>
-      <span class="status-text">Desconectado</span>
-      <span class="status-provenance" data-provenance="OFFLINE">OFFLINE</span>
-    </div>
-
-    <div id="telemetry" class="telemetry-strip" aria-label="Aviônicos primários">
-      <div class="telemetry-item">
-        <span class="label">ALT</span>
-        <span class="value" id="tel-alt">--</span>
-        <span class="unit">ft</span>
-      </div>
-      <div class="telemetry-item">
-        <span class="label">IAS</span>
-        <span class="value" id="tel-ias">--</span>
-        <span class="unit">kts</span>
-      </div>
-      <div class="telemetry-item">
-        <span class="label">HDG</span>
-        <span class="value" id="tel-hdg">--</span>
-        <span class="unit">&#176;</span>
-      </div>
-    </div>
-
-    <div id="vas-panel" class="vas-panel vas-compact">
-      <div class="vas-header">
-        <span class="vas-label">VAS</span>
-        <span class="vas-value" id="vas-value">-- GiB</span>
-        <span class="vas-badge" id="vas-badge">--</span>
-      </div>
-      <div class="vas-bar">
-        <div class="vas-fill" id="vas-fill"></div>
-      </div>
-      <div class="vas-meta">
-        <span id="vas-pct">0%</span>/4.00 GiB · <span id="vas-ram">-- MB</span>
-      </div>
-    </div>
-
-    <button id="kb-toggle-btn" class="hud-btn" type="button" data-action="kb:toggle" title="Mostrar/ocultar Kneeboard">
-      Kneeboard
-    </button>
+  <header class="topbar glass" role="banner">
+    <button class="icon-btn" id="btnLeft" title="Painel esquerdo (L)" aria-label="Alternar painel esquerdo" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="brand"><div class="brand-logo" aria-hidden="true">F</div><div><div class="brand-name">FotonFSX</div><div class="brand-sub">Companion · Onda 0</div></div></div>
+    <div class="divider-v" aria-hidden="true"></div>
+    <nav class="view-tabs" aria-label="Modo de visualização">
+      <button class="view-tab active" data-view="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/></svg>Mapa</button>
+      <button class="view-tab" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/></svg>Perfil</button>
+      <button class="view-tab" data-view="3d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>3D</button>
+    </nav>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="btnAlerts" title="Central de alertas (A)" aria-label="Central de alertas" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge hidden" id="alertCount" aria-hidden="true">0</span></button>
+    <button class="pill conn" id="connPill" title="Estado da conexão — clique para diagnóstico" aria-label="Estado da conexão"><span class="dot" aria-hidden="true"></span><strong id="connMode">CONECTANDO</strong><span class="lat" id="connLat"></span></button>
+    <button class="pill ok" id="vasPill" title="Memória virtual do simulador (VAS)" aria-label="VAS do simulador"><span class="dot" aria-hidden="true"></span><i class="ico" id="vasPillIco" aria-hidden="true">●</i><span>VAS</span><strong id="vasPillVal">—</strong></button>
+    <div class="clock" aria-label="Hora UTC"><span class="clock-label">UTC</span><span id="utc">--:--:--Z</span></div>
+    <button class="icon-btn" id="btnSettings" title="Configurações e diagnóstico (S)" aria-label="Configurações" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></button>
+    <button class="icon-btn" id="btnHelp" title="Atalhos e ajuda (?)" aria-label="Ajuda e atalhos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/></svg></button>
+    <button class="icon-btn" id="btnRight" title="Painel direito (T)" aria-label="Alternar painel direito" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h12M3 18h18"/></svg></button>
   </header>
 
-  <!-- Ferramentas de interação no mapa (Follow, Pan, Presets de Zoom) -->
-  <div id="map-dock" class="map-dock">
-    <div id="map-controls" class="map-controls" role="toolbar" aria-label="Controles do mapa">
-      <button id="btn-follow" class="map-btn active" type="button" data-action="map:follow" title="Seguir aeronave">Follow</button>
-      <div class="map-sep"></div>
-      <button id="btn-zoom-app" class="map-btn" type="button" data-action="map:zoom" data-action-arg="14" title="Zoom Aproximação (14)">APP</button>
-      <button id="btn-zoom-tma" class="map-btn" type="button" data-action="map:zoom" data-action-arg="11" title="Zoom Terminal (11)">TMA</button>
-      <button id="btn-zoom-enr" class="map-btn" type="button" data-action="map:zoom" data-action-arg="8" title="Zoom Rota (8)">ENR</button>
-      <div class="map-sep"></div>
-      <button id="btn-zoom-in" class="map-btn" type="button" data-action="map:zoom-in" title="Aumentar zoom">+</button>
-      <button id="btn-zoom-out" class="map-btn" type="button" data-action="map:zoom-out" title="Diminuir zoom">−</button>
-      <div class="map-sep"></div>
-      <button id="btn-layer-sat" class="map-btn active" type="button" data-action="map:layer" data-action-arg="sat" title="Fotogrametria (ESRI Satélite)">SAT</button>
-      <button id="btn-layer-topo" class="map-btn" type="button" data-action="map:layer" data-action-arg="topo" title="Topografia e relevo (OpenTopoMap)">TOPO</button>
-      <button id="btn-layer-osm" class="map-btn" type="button" data-action="map:layer" data-action-arg="osm" title="Mapa político e vias (OSM)">OSM</button>
-      <div class="map-sep"></div>
-      <button id="btn-toggle-rings" class="map-btn active" type="button" data-action="map:rings" title="Mostrar/ocultar anéis de distância (NM)">Anéis</button>
-      <button id="btn-toggle-traffic" class="map-btn active" type="button" data-action="map:traffic" title="Mostrar/ocultar tráfego no mapa">Tráfego</button>
-    </div>
+  <nav class="layer-bar glass" id="layerBar" aria-label="Camadas do mapa">
+    <button class="layer-btn active" data-layer="route" title="Rota ativa" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 12c6-8 12 8 18 0"/></svg><span>Rota</span></button>
+    <button class="layer-btn active" data-layer="wx" title="Clima" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 16.2A4.5 4.5 0 0017.5 8h-1.8A7 7 0 104 14.9"/></svg><span>Clima</span></button>
+    <button class="layer-btn" data-layer="wind" title="Vento em altitude" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9.6 4.6A2 2 0 1111 8H2M12.6 19.4A2 2 0 1014 16H2M17.7 7.7A2.5 2.5 0 1119.5 12H2"/></svg><span>Vento</span></button>
+    <button class="layer-btn active" data-layer="traffic" title="Tráfego" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 22l10-4 10 4L12 2z"/></svg><span>Tráfego</span></button>
+    <button class="layer-btn" data-layer="airways" title="Aerovias" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M8 6h8M6 8v8M18 6v8M8 18h8"/></svg><span>Aerovias</span></button>
+    <button class="layer-btn active" data-layer="rings" title="Anéis de alcance (NM)" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><span>Anéis</span></button>
+    <div class="sep-v" aria-hidden="true"></div>
+    <button class="layer-btn active" id="btnFollow" title="Seguir aeronave própria (F)" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Seguir</span></button>
+  </nav>
 
-    <!-- Legenda compacta: visibilidade derivada das classes .active dos
-         botões acima (CSS :has, sem JS novo). -->
-    <div id="map-legend" class="map-legend" role="note" aria-label="Legenda das camadas do mapa">
-      <span class="map-legend-item map-legend-rings" title="Anéis de distância em milhas náuticas (NM)">
-        <svg class="map-legend-glyph" viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx="8" cy="8" r="6.5"></circle>
-          <circle cx="8" cy="8" r="3"></circle>
-        </svg>
-        <span class="map-legend-label">Anéis</span>
-        <span class="map-legend-value">NM</span>
-      </span>
-      <span class="map-legend-item map-legend-traffic" title="Marcadores de tráfego ADS-B no entorno">
-        <svg class="map-legend-glyph" viewBox="-8 -8 16 16" aria-hidden="true">
-          <polygon points="0,-7 4.5,6 0,3 -4.5,6"></polygon>
-        </svg>
-        <span class="map-legend-label">Tráfego</span>
-        <span class="map-legend-value">ADS-B</span>
-      </span>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+  <aside class="sidebar sidebar-l glass" id="sidebarL" aria-label="Plano de voo, aeronave e clima">
+    <div class="sidebar-inner">
+      <section class="panel" aria-label="Plano de voo">
+        <div class="panel-head"><div class="panel-title">Plano de Voo</div><span class="stale-chip" id="stalePlan">▲ obsoleto</span><div class="panel-meta" id="planMeta">aguardando fonte</div></div>
+        <div id="fpList" class="fp-route" role="list"><div class="empty-state">Sem flightplan.state — aguardando fonte (nenhum dado fabricado).</div></div>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill" id="planFill" style="width:0%"></div></div>
+        <div class="progress-labels"><span id="planPct">—</span><span>resta <strong id="planRemain">—</strong></span><span><i class="est">est.</i> ETA <strong id="planEta">—</strong></span></div></div>
+      </section>
+      <section class="panel" aria-label="Aeronave própria">
+        <div class="panel-head"><div class="panel-title">Aeronave</div><span class="stale-chip" id="staleOwn">▲ obsoleto</span><div class="panel-meta" id="ownMeta">—</div></div>
+        <div class="kv-grid">
+          <div class="kv"><div class="k">Peso</div><div class="v" id="acWeight">—</div></div>
+          <div class="kv"><div class="k">Combustível</div><div class="v" id="acFuel">—</div></div>
+          <div class="kv"><div class="k">CG</div><div class="v" id="acCG">—</div></div>
+          <div class="kv"><div class="k">Trim</div><div class="v" id="acTrim">—</div></div>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar"><div class="progress-fill fuel" id="fuelFill" style="width:0%"></div><div class="reserve-tick" id="fuelReserveTick" style="left:28%" title="Reserva de 45 min"></div></div>
+        <div class="progress-labels"><span>consumo <strong id="fuelBurn">—</strong></span><span><i class="est">est.</i> autonomia <strong id="fuelEnd">—</strong></span></div></div>
+      </section>
+      <section class="panel" aria-label="Clima nos aeroportos">
+        <div class="panel-head"><div class="panel-title">Clima</div><span class="stale-chip" id="staleWx">▲ obsoleto</span><div class="panel-meta" id="wxMeta">aguardando fonte</div></div>
+        <div id="wxList"><div class="empty-state">Aguardando weather.state…</div></div>
+      </section>
+      <section class="panel" aria-label="Fontes e saúde">
+        <div class="panel-head"><div class="panel-title">Fontes &amp; Saúde</div><div class="panel-meta" id="sourcesMeta">engines</div></div>
+        <div id="sourcesList" class="layer-list"><div class="empty-state">Coletando estado das fontes…</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <button class="btn" id="btnDetailWeather" type="button">Detalhe clima</button>
+          <button class="btn" id="btnDetailTraffic" type="button">Detalhe tráfego</button>
+          <button class="btn" id="btnDetailSdr" type="button">Detalhe SDR</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <aside class="sidebar sidebar-r glass" id="sidebarR" aria-label="Camadas e tráfego">
+    <div class="sidebar-inner">
+      <div id="overviewMode">
+        <section class="panel" aria-label="Camadas"><div class="panel-head"><div class="panel-title">Camadas</div><div class="panel-meta" id="layerCountMeta">—</div></div><div class="layer-list" id="layerList" role="group" aria-label="Alternar camadas"></div></section>
+        <section class="panel" aria-label="Tráfego">
+          <div class="panel-head"><div class="panel-title">Tráfego</div><select class="sort-select" id="trafficSort" aria-label="Ordenar tráfego"><option value="dist">por distância</option><option value="alt">por altitude</option><option value="call">por callsign</option></select></div>
+          <div class="panel-meta" id="trafficCount" style="text-align:left;margin-bottom:8px">— contatos</div>
+          <div class="traffic-list" id="trafficList" role="listbox" aria-label="Lista de tráfego"></div>
+        </section>
+      </div>
+      <div id="selectedMode" style="display:none">
+        <div class="sel-header">
+          <button class="back-btn" id="backBtn" title="Voltar ao overview (Esc)" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <div class="sel-title"><div class="sel-call" id="selCall">—</div><div class="sel-type" id="selType">—</div></div>
+          <span class="sel-badge own" id="selBadge">OWN</span>
+          <button class="back-btn" id="btnDetailSelected" title="Detalhes técnicos" aria-label="Detalhes técnicos" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button>
+        </div>
+        <div class="tab-strip" role="tablist" aria-label="Detalhe da aeronave">
+          <button class="tab-btn active" data-sel-tab="flight" role="tab" aria-selected="true">Voo</button>
+          <button class="tab-btn" data-sel-tab="wx" role="tab" aria-selected="false">Clima</button>
+          <button class="tab-btn" data-sel-tab="radio" role="tab" aria-selected="false">Rádio</button>
+        </div>
+        <div id="selTabFlight" role="tabpanel">
+          <section class="panel">
+            <div class="panel-head" style="margin-bottom:8px"><span class="stale-chip" id="staleSel">▲ obsoleto</span></div>
+            <div class="pfd-grid">
+              <div class="pfd-card"><div class="pfd-label">Altitude</div><div class="pfd-value" id="selAlt">—</div><div class="pfd-sub" id="selAltSub">—</div><div class="spark"><canvas id="sparkSelAlt"></canvas></div></div>
+              <div class="pfd-card"><div class="pfd-label">Vel. Indicada</div><div class="pfd-value" id="selIas">—</div><div class="pfd-sub" id="selIasSub">—</div><div class="spark"><canvas id="sparkSelIas"></canvas></div></div>
+              <div class="pfd-card"><div class="pfd-label">Proa</div><div class="pfd-value" id="selHdg">—</div><div class="pfd-sub" id="selHdgSub">—</div></div>
+              <div class="pfd-card"><div class="pfd-label">Razão</div><div class="pfd-value" id="selVs">—</div><div class="pfd-sub" id="selVsSub">—</div><div class="spark"><canvas id="sparkSelVs"></canvas></div></div>
+            </div>
+          </section>
+          <section class="panel">
+            <div class="panel-head"><div class="panel-title">Posição</div><div class="panel-meta" id="selPos">—</div></div>
+            <div class="kv-grid">
+              <div class="kv"><div class="k">Vento</div><div class="v" id="selWind">—</div></div>
+              <div class="kv"><div class="k">OAT</div><div class="v" id="selOat">—</div></div>
+              <div class="kv"><div class="k">Desv. ISA</div><div class="v" id="selIsa">—</div></div>
+              <div class="kv"><div class="k">QNH</div><div class="v" id="selQnh">—</div></div>
+            </div>
+          </section>
+          <section class="panel" id="selFuelPanel">
+            <div class="panel-head"><div class="panel-title">Combustível</div><div class="panel-meta" id="selFuelMeta">—</div></div>
+            <div class="progress-bar" style="height:6px"><div class="progress-fill fuel" id="selFuelFill" style="width:0%"></div></div>
+            <div class="progress-labels"><span>consumo <strong id="selFuelBurn">—</strong></span><span><i class="est">est.</i> autonomia <strong id="selFuelEnd">—</strong></span></div>
+          </section>
+        </div>
+        <div id="selTabWx" style="display:none" role="tabpanel"><section class="panel"><div class="panel-head"><div class="panel-title">METAR mais próxima</div><div class="panel-meta" id="selWxMeta">—</div></div><div id="selWxBox"></div></section></div>
+        <div id="selTabRadio" style="display:none" role="tabpanel"><section class="panel"><div class="panel-head"><div class="panel-title">Adaptadores</div><div class="panel-meta" id="radioMeta">—</div></div><div id="selRadioList"></div></section></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="map-coords glass" aria-label="Posição e escala"><span id="mapCoord">—</span><span><strong id="mapAlt">—</strong></span><span class="scale-ruler" aria-hidden="true"></span><span id="mapScale">—</span></div>
+  <div class="readonly-chip glass" title="Onda 0: nenhum comando é enviado ao simulador"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>ONDA 0 · SOMENTE LEITURA</div>
+  <div class="map-base glass" id="mapBaseCtl" aria-label="Base do mapa">
+    <button class="layer-btn" data-base="sat" aria-pressed="true" title="Satélite">SAT</button>
+    <button class="layer-btn" data-base="topo" aria-pressed="false" title="Topográfico">TOPO</button>
+    <button class="layer-btn" data-base="osm" aria-pressed="false" title="OpenStreetMap">OSM</button>
+  </div>
+
+  <div class="drawer glass" id="drawer">
+    <div class="drawer-tabs" role="tablist" aria-label="Ferramentas analíticas">
+      <button class="drawer-tab active" data-pane="avionics" role="tab" aria-selected="true" title="Aviônicos (1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>Aviônicos</button>
+      <button class="drawer-tab" data-pane="altimetry" role="tab" aria-selected="false" title="Perfil vertical (2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 20L21 20M3 20L3 4"/><path d="M6 16l4-8 4 5 4-6"/></svg>Perfil Vertical</button>
+      <button class="drawer-tab" data-pane="3d" role="tab" aria-selected="false" title="Espaço aéreo 3D (3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>3D Airspace</button>
+      <button class="drawer-tab" data-pane="charts" role="tab" aria-selected="false" title="Gráficos (4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Gráficos</button>
+      <div class="spacer"></div>
+      <div class="drawer-mini" aria-hidden="true"><span><span class="mk">ALT</span> <strong id="miniAlt">—</strong></span><span><span class="mk">IAS</span> <strong id="miniIas">—</strong></span><span><span class="mk">VAS</span> <strong id="miniVas">—</strong></span></div>
+      <button class="icon-btn" id="drawerToggle" title="Recolher/expandir (D)" aria-label="Recolher drawer" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" id="drawerChevron"><path d="M6 9l6 6 6-6"/></svg></button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-pane active" data-pane="avionics" role="tabpanel">
+        <div class="avionics-strip">
+          <div class="strip-cell c-alt"><div class="label">Altitude</div><div class="val" id="dAlt">—</div><div class="sub" id="dAltSub">—</div><div class="spark"><canvas id="spkAlt"></canvas></div></div>
+          <div class="strip-cell c-ias"><div class="label">Vel. Indicada</div><div class="val" id="dIas">—</div><div class="sub" id="dIasSub">—</div><div class="spark"><canvas id="spkIas"></canvas></div></div>
+          <div class="strip-cell c-hdg"><div class="label">Proa</div><div class="val" id="dHdg">—</div><div class="sub" id="dHdgSub">—</div></div>
+          <div class="strip-cell c-vs"><div class="label">Razão</div><div class="val" id="dVs">—</div><div class="sub" id="dVsSub">—</div><div class="spark"><canvas id="spkVs"></canvas></div></div>
+          <div class="strip-cell c-wind"><div class="label">Vento</div><div class="val" id="dWind">—</div><div class="sub" id="dWindSub">—</div></div>
+          <div class="strip-cell c-oat"><div class="label">OAT</div><div class="val" id="dOat">—</div><div class="sub" id="dOatSub">—</div></div>
+          <div class="strip-cell c-vas"><div class="label">VAS Simulador</div>
+            <div class="vas-bar" role="img" aria-label="Uso de VAS" id="vasBarWrap"><div class="vas-fill" id="dvasFill" style="width:0%"></div><div class="vas-tick warn" style="left:85%"></div><div class="vas-tick crit" style="left:90%"></div><span class="vas-mark end-l">0</span><span class="vas-mark warn" style="left:85%">3.4</span><span class="vas-mark crit" style="left:90%">3.6</span><span class="vas-mark end-r">4 GiB</span></div>
+            <div class="sub"><span id="dvasVal">—</span> GiB · <i class="vas-status-ico" id="dvasIco">●</i><span id="dvasStatus">—</span></div><span class="stale-chip" id="staleVas">▲ obsoleto</span></div>
+          <div class="strip-cell c-svc"><div class="label">Serviços</div><div class="val" id="dSvc" style="font-size:17px">—</div><div class="sub" id="dSvcSub">bridge · radio-svc</div><div class="spark"><canvas id="spkRam"></canvas></div></div>
+        </div>
+      </div>
+      <div class="drawer-pane" data-pane="altimetry" role="tabpanel"><div class="canvas-wrap"><canvas class="stage" id="profileCanvas" tabindex="0" aria-label="Perfil vertical: aeronaves por distância ao longo da rota e altitude. Clique para selecionar."></canvas><div class="canvas-tip" id="profileTip"></div></div></div>
+      <div class="drawer-pane" data-pane="3d" role="tabpanel"><div class="canvas-wrap">
+        <canvas class="stage" id="spaceCanvas" tabindex="0" aria-label="Espaço aéreo 3D. Arraste para orbitar, scroll/pinça para zoom, setas para orbitar, mais e menos para zoom."></canvas>
+        <div class="space-tools">
+          <button class="icon-btn" id="btn3dPlanes" title="Planos de nível de voo (FL100–400)" aria-pressed="false" aria-label="Alternar planos FL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h20M2 14h20M2 20h20"/></svg></button>
+          <button class="icon-btn" id="btn3dReset" title="Reenquadrar câmera" aria-label="Reenquadrar câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9"/><path d="M3 3v6h6"/></svg></button>
+        </div>
+        <div class="space-legend" id="spaceLegend"></div>
+        <div class="space-hint">arraste · scroll/pinça · setas · duplo clique reenquadra</div>
+        <div class="canvas-tip" id="spaceTip"></div>
+      </div></div>
+      <div class="drawer-pane" data-pane="charts" role="tabpanel"><div class="charts-grid">
+        <button class="chart-card" data-chart="alt" aria-label="Expandir gráfico de altitude"><div class="chart-head"><div class="chart-title">Altitude · 60s</div><div class="chart-value" id="chartAltVal">—</div></div><div class="chart-body"><canvas id="chartAlt"></canvas></div></button>
+        <button class="chart-card" data-chart="ias" aria-label="Expandir gráfico de velocidade"><div class="chart-head"><div class="chart-title">Velocidade · 60s</div><div class="chart-value" id="chartSpeedVal">—</div></div><div class="chart-body"><canvas id="chartSpeed"></canvas></div></button>
+        <button class="chart-card" data-chart="vs" aria-label="Expandir gráfico de razão de subida"><div class="chart-head"><div class="chart-title">Razão · 60s</div><div class="chart-value" id="chartVsVal">—</div></div><div class="chart-body"><canvas id="chartVs"></canvas></div></button>
+      </div></div>
     </div>
   </div>
 
-  <!-- Vendor: projeção Web Mercator (Leaflet-like mínimo, sem CDN) -->
+  <div class="popover glass" id="alertPop" role="dialog" aria-label="Central de alertas" aria-modal="false">
+    <div class="pop-head"><div class="pop-title">Alertas</div><button class="btn" id="btnAckAll" style="padding:5px 10px;font-size:10px">Reconhecer todos</button></div>
+    <div class="pop-body"><div class="alert-list" id="alertList"></div><div class="alert-empty" id="alertEmpty">Nenhum alerta ativo. Céus tranquilos. ●</div>
+    <div class="alert-foot">Alertas informativos de consciência situacional — não substituem TCAS, ATC ou procedimentos operacionais. Limiares de VAS com histerese para evitar oscilação.</div></div>
+  </div>
+
+  <div class="popover glass" id="settingsPop" role="dialog" aria-label="Configurações e diagnóstico" aria-modal="false">
+    <div class="pop-head"><div class="pop-title">Configurações · Diagnóstico</div></div>
+    <div class="pop-body">
+      <div class="pop-section"><div class="pop-label">Aparência e acessibilidade</div>
+        <div class="pop-row"><span class="lbl">Reduzir movimento<span class="hint">desativa pulsos, transições e fly-to</span></span><button class="switch" id="swMotion" role="switch" aria-checked="false" aria-label="Reduzir movimento"></button></div>
+        <div class="pop-row"><span class="lbl">Alto contraste<span class="hint">painéis sólidos, texto mais claro</span></span><button class="switch" id="swContrast" role="switch" aria-checked="false" aria-label="Alto contraste"></button></div>
+        <div class="pop-row"><span class="lbl">Trilhas no mapa</span><button class="switch" id="swTrails" role="switch" aria-checked="true" aria-label="Trilhas no mapa"></button></div>
+        <div class="pop-row"><span class="lbl">Rótulos de aeronaves</span><button class="switch" id="swLabels" role="switch" aria-checked="true" aria-label="Rótulos de aeronaves"></button></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Fonte de dados</div>
+        <div class="pop-row"><span class="lbl">Origem<span class="hint">Auto tenta o sim-bridge e cai para simulação</span></span><select class="sort-select" id="selSource" aria-label="Fonte de dados"><option value="auto">Auto (WS → SIM)</option><option value="sim">Simulação local</option></select></div>
+        <div class="pop-row" style="gap:6px"><input class="field" id="wsUrl" type="text" inputmode="url" spellcheck="false" aria-label="URL do sim-bridge" value="ws://127.0.0.1:9001/sim" /><button class="btn primary" id="btnReconnect" style="flex-shrink:0">Reconectar</button></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Mapa (reexposto)</div>
+        <div class="pop-row"><span class="lbl">Base do mapa<span class="hint">SAT/TOPO/OSM (legado do HUD antigo)</span></span><select class="sort-select" id="cfg-map-layer" aria-label="Base do mapa"><option value="sat">Satélite</option><option value="topo">Topografia</option><option value="osm">OSM</option></select></div>
+        <div class="pop-row"><span class="lbl">Anéis de alcance (NM)</span><button class="switch" id="swRings" role="switch" aria-checked="true" aria-label="Anéis de alcance"></button></div>
+        <div class="pop-row"><span class="lbl">Zoom rápido<span class="hint">presets antigos</span></span><div style="display:flex;gap:6px"><button class="btn" id="btnZoomEnr" type="button">ENR</button><button class="btn" id="btnZoomTma" type="button">TMA</button><button class="btn" id="btnZoomApp" type="button">APP</button></div></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Tráfego / Clima (config avançada)</div>
+        <div class="pop-row"><span class="lbl">Raio tráfego (NM)</span><input class="field" id="cfg-traffic-radius" type="number" min="5" max="250" step="5" style="max-width:90px"></div>
+        <div class="pop-row"><span class="lbl">Alt máx tráfego (ft)</span><input class="field" id="cfg-traffic-alt-max" type="number" min="0" max="60000" step="500" style="max-width:110px" placeholder="sem limite"></div>
+        <div class="pop-row"><span class="lbl">Poll tráfego (s)</span><input class="field" id="cfg-traffic-poll" type="number" min="2" max="120" step="1" style="max-width:90px"></div>
+        <div class="pop-row"><span class="lbl">Centralizar no avião (follow-sim)</span><button class="switch" id="swTrafficFollowSim" role="switch" aria-checked="true" aria-label="Centralizar no avião"></button></div>
+        <div class="pop-row"><span class="lbl">Estação METAR (ICAO)</span><input class="field" id="cfg-metar-station" type="text" maxlength="4" style="max-width:90px" placeholder="SBGR"></div>
+        <div class="pop-row"><span class="lbl">GPS posição (lat,lon)</span><input class="field" id="cfg-gps-pos" type="text" style="max-width:160px" placeholder="-23.43,-46.47"></div>
+        <div class="pop-row"><span class="lbl">Poll clima (s)</span><input class="field" id="cfg-weather-poll" type="number" min="30" max="600" step="10" style="max-width:90px"></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Rádio / Radar (preferências locais)</div>
+        <div class="pop-row"><span class="lbl">Banda</span><select class="sort-select" id="cfg-radio-band"><option value="air">AIR</option><option value="vhf">VHF</option><option value="uhf">UHF</option><option value="hf">HF</option></select></div>
+        <div class="pop-row"><span class="lbl">Frequência (MHz)</span><input class="field" id="cfg-radio-freq" type="text" style="max-width:110px" placeholder="118.000"></div>
+        <div class="pop-row"><span class="lbl">Modo</span><select class="sort-select" id="cfg-radio-mode"><option value="AM">AM</option><option value="FM">FM</option><option value="LSB">LSB</option><option value="USB">USB</option></select></div>
+        <div class="pop-row"><span class="lbl">Radar habilitado</span><button class="switch" id="swRadarEnabled" role="switch" aria-checked="true" aria-label="Radar habilitado"></button></div>
+        <div class="pop-row"><span class="lbl">Poll radar (s)</span><input class="field" id="cfg-radar-poll" type="number" min="60" max="3600" step="30" style="max-width:90px"></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Fontes / BYOK (detalhes)</div>
+        <div class="pop-row" style="align-items:flex-start"><span class="lbl">Status BYOK / fontes<span class="hint" id="cfg-byok-status">use o painel Fontes no kneeboard legado (engine ativo) ou configure via source-kernel.</span></span></div>
+        <div class="pop-row"><span class="lbl">Comando (copiar)</span><button class="btn" id="btnCopyByok" type="button">Copiar comando</button></div>
+        <div class="pop-row"><span class="lbl">Salvar config avançada</span><button class="btn primary" id="btnSaveAdvanced" type="button">Salvar</button></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Blackbox · prévia da Onda 3</div>
+        <div class="pop-row"><span class="lbl">Gravar sessão (.jsonl)<span class="hint" id="recCount">0 quadros gravados</span></span><button class="switch" id="swRecord" role="switch" aria-checked="false" aria-label="Gravar sessão"></button></div>
+        <div class="pop-row" style="gap:6px"><button class="btn" id="btnExportRec" disabled>Exportar .jsonl</button><button class="btn" id="btnClearRec" disabled>Limpar</button></div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Diagnóstico (blind features)</div>
+        <div class="diag-grid">
+          <span class="diag-k">transporte</span><span class="diag-v" id="diagMode">—</span>
+          <span class="diag-k">endpoint</span><span class="diag-v" id="diagUrl">—</span>
+          <span class="diag-k">taxa</span><span class="diag-v" id="diagHz">—</span>
+          <span class="diag-k">latência (p95/EMA)</span><span class="diag-v" id="diagLat">—</span>
+          <span class="diag-k">quadros válidos</span><span class="diag-v" id="diagOk">0</span>
+          <span class="diag-k">quadros inválidos</span><span class="diag-v" id="diagBad">0</span>
+          <span class="diag-k">fatias obsoletas</span><span class="diag-v" id="diagStale">—</span>
+          <span class="diag-k">loop fps/drop</span><span class="diag-v" id="diagFps">—</span>
+          <span class="diag-k">sessão</span><span class="diag-v" id="diagUptime">—</span>
+        </div>
+      </div>
+      <div class="pop-section"><div class="pop-label">Sobre</div>
+        <div style="font-size:10.5px;color:var(--txt-3);line-height:1.6">FotonFSX Companion HUD v0.3 · Onda 0 — <strong style="color:var(--green)">somente leitura</strong>: nenhum comando é enviado ao simulador. Contratos: sim.state · vas.metrics · traffic.state · radio.adapter/state · weather.state · sources.health/quota.event (quando disponíveis). Dados inválidos são descartados; o último estado válido permanece com selo de obsoleto.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="chartModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="chartModalTitle">
+    <div class="modal-head"><div class="modal-title" id="chartModalTitle">Gráfico</div><button class="icon-btn" id="chartModalClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="modal-body">
+      <div class="canvas-wrap" style="height:300px"><canvas class="stage" id="chartModalCanvas"></canvas><div class="canvas-tip" id="chartTip"></div></div>
+      <div class="stats-grid">
+        <div class="kv"><div class="k">Mínimo</div><div class="v" id="statMin">—</div></div>
+        <div class="kv"><div class="k">Máximo</div><div class="v" id="statMax">—</div></div>
+        <div class="kv"><div class="k">Média</div><div class="v" id="statAvg">—</div></div>
+        <div class="kv"><div class="k">Atual</div><div class="v" id="statCur">—</div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn primary" id="btnCsv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Exportar CSV</button>
+        <button class="btn" id="btnJson">Exportar JSON</button>
+        <span class="modal-note" id="statWindow">janela 60 s · origem: —</span>
+      </div>
+    </div>
+  </div></div>
+
+  <div class="modal-backdrop" id="helpModal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="max-width:560px">
+    <div class="modal-head"><div class="modal-title" id="helpTitle">Atalhos e filosofia</div><button class="icon-btn" id="helpClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <div class="modal-body">
+      <table class="help-table">
+        <tr><td><kbd>L</kbd> / <kbd>T</kbd></td><td>painéis esquerdo / direito</td></tr>
+        <tr><td><kbd>D</kbd></td><td>recolher / expandir drawer analítico</td></tr>
+        <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>abas do drawer (Aviônicos · Perfil · 3D · Gráficos)</td></tr>
+        <tr><td><kbd>F</kbd></td><td>seguir aeronave própria no mapa</td></tr>
+        <tr><td><kbd>A</kbd> / <kbd>S</kbd></td><td>alertas / configurações</td></tr>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd> + <kbd>Enter</kbd></td><td>navegar e selecionar tráfego</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>fechar modal → popover → desselecionar</td></tr>
+        <tr><td><kbd>?</kbd></td><td>esta ajuda</td></tr>
+      </table>
+      <div class="help-note"><strong style="color:var(--txt-1)">Proveniência sempre visível:</strong> âmbar = dados simulados, verde = ao vivo, vermelho = offline. O HUD nunca exibe um dado sem saber de onde veio.<br/><br/><strong style="color:var(--txt-1)">Onda 0:</strong> somente leitura. Controles de rádio aparecerão na Onda 1 — por ora, os cadeados nos adaptadores são intencionais.<br/><br/><strong style="color:var(--txt-1)">Drill-down:</strong> Contexto (topbar/pills) → Evidências (painéis/listas/gráficos) → Detalhes (popovers/modais/inspector/diagnóstico).</div>
+    </div>
+  </div></div>
+
+  <div class="toast-stack" id="toastStack" role="region" aria-label="Notificações" aria-live="polite"></div>
+  <div class="sr-only" id="liveAssertive" aria-live="assertive"></div>
+
+  <!-- Legacy/compat containers kept for existing modules (hidden by new shell) -->
+  <div id="status" class="status-badge" style="display:none"><span class="dot"></span><span class="status-text">Desconectado</span><span class="status-provenance" data-provenance="OFFLINE">OFFLINE</span></div>
+  <div id="telemetry" style="display:none"><span id="tel-alt"></span><span id="tel-ias"></span><span id="tel-hdg"></span></div>
+  <div id="vas-panel" class="vas-panel vas-compact" style="display:none"><span id="vas-value"></span><span id="vas-badge"></span><div id="vas-fill"></div><span id="vas-pct"></span><span id="vas-ram"></span></div>
+  <div id="kneeboard" class="kneeboard" style="display:none" aria-hidden="true"></div>
+
+  <!-- Vendor + runtime -->
   <script src="public/vendor/leaflet/leaflet.min.js"></script>
-  <!-- Porta WS: endpoint.js (default versionado, 9001) + endpoint.runtime.js
-       (gerado por scripts/stack_up.py quando a porta negociada difere; gitignored).
-       O runtime sobrescreve o default sem sujar o working tree. -->
   <script src="js/endpoint.js"></script>
   <script src="js/endpoint.runtime.js" onerror="/* sem runtime: usa default */"></script>
-  <!-- Runtime canônico: registro de módulos, eventos e ações declarativas -->
   <script src="js/core.js"></script>
   <script src="js/ws-client.js"></script>
-  <!-- Fundação M0 (o0): validadores -> store -> transporte -> loop -> projeção.
-       O store só aceita quadros que passam em js/core/validators.js. -->
   <script src="js/core/validators.js"></script>
   <script src="js/core/store.js"></script>
   <script src="js/core/transport.js"></script>
@@ -116,18 +316,17 @@
   <script src="js/vas-panel.js"></script>
   <script src="js/telemetry.js"></script>
   <script src="js/main.js"></script>
-
-  <!-- Kneeboard (FATIA 1): Nível 2 (Evidências) + Nível 3 (Detalhes) -->
-  <div id="kneeboard" class="kneeboard" role="region" aria-label="Kneeboard — painéis de fontes externas"></div>
   <script src="js/kneeboard/util.js"></script>
   <script src="js/kneeboard/registry.js"></script>
-  <!-- Descoberta de painéis: ondas 1-4 só criam js/kneeboard/panels/<id>.js
-       e registram via HUD_KNEEBOARD.registerPanel; não editam este HTML. -->
   <script src="js/kneeboard/loader.js"></script>
   <script src="js/kneeboard/feed.js"></script>
+  <script src="js/kneeboard/panels/sources.js"></script>
   <script src="js/kneeboard/panels/basemap.js"></script>
   <script src="js/kneeboard/panels/weather.js"></script>
   <script src="js/kneeboard/panels/traffic.js"></script>
   <script src="js/kneeboard/panels/sdr.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/shell.js"></script>
+</div>
 </body>
 </html>
