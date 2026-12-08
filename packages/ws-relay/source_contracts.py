@@ -77,6 +77,78 @@ PARAM_ALIASES = {"poll_s": "interval", "poll_s_seconds": "interval"}
 
 _HASH_RE = re.compile(r"^[0-9a-f]{8,64}$")
 
+# Canonical JSON idêntico ao do kernel (JSON.stringify default: chaves em ordem
+# de inserção, separadores compactos, não-ASCII escapado como \uXXXX — espelha
+# charCodeAt do JS no fnv1a).
+def stable_json(obj: Any) -> str:
+    return json.dumps(obj, ensure_ascii=True, separators=(",", ":"))
+
+
+def fnv1a_hex(text: str) -> str:
+    """FNV-1a 32-bit idêntico ao `fnv1a` do source-kernel (util.mjs).
+
+    Retorna hexadecimal sem padding (ex.: "1a2b3c4d"), igual ao kernel.
+    """
+    h = 2166136261
+    for ch in text:
+        h ^= ord(ch)
+        h = (h * 16777619) & 0xFFFFFFFF
+    return format(h, "x")
+
+
+def config_hash_for_params(type_id: str, params: dict, secret_ref: str | None = None) -> str:
+    """config_hash compatível com o kernel (catalog.mjs applyInstanceConfig).
+
+    kernel: fnv1a(stableJson({ type_hash, params, secretRef })). Aqui o
+    type_id é usado como type_hash quando o tipo do kernel não está disponível
+    no relay, preservando determinismo e colisão baixa.
+    """
+    canonico = stable_json({"type_id": type_id, "params": params or {}, "secretRef": secret_ref})
+    return fnv1a_hex(canonico)
+
+
+def sanitize_config_params(params: dict) -> tuple[dict, list[str]]:
+    """Remove chaves sensíveis de params e lista os campos redigidos.
+
+    Nunca expõe valores de segredo; apenas remove a chave e a registra em
+    redacted_fields. Usado pelos endpoints de config do relay.
+    """
+    sanitized: dict = {}
+    redacted: list[str] = []
+    if not isinstance(params, dict):
+        return sanitized, redacted
+    for chave, valor in params.items():
+        if any(hint in chave.lower() for hint in SENSITIVE_HINTS) or has_secret_material(valor):
+            redacted.append(chave)
+            continue
+        sanitized[chave] = valor
+    return sanitized, redacted
+
+
+def make_series_payload(
+    instance_id: str,
+    type_id: str,
+    payload_sanitizado: dict,
+    provenance: dict | None = None,
+    latency_ms: float | None = None,
+    redacted_fields: list[str] | None = None,
+) -> dict:
+    """Constrói o payload de source.series.v1 (tabela source_series do kernel)."""
+    prov = dict(provenance or {})
+    prov.setdefault("source", "source-kernel")
+    prov.setdefault("contract", "source.series.v1")
+    return {
+        "version": "v1",
+        "type": "source.series.v1",
+        "ts_utc": utc_now_iso(),
+        "instance_id": instance_id,
+        "type_id": type_id,
+        "payload_sanitizado": payload_sanitizado,
+        "provenance": prov,
+        "latency_ms": latency_ms,
+        "redacted_fields": redacted_fields if isinstance(redacted_fields, list) else [],
+    }
+
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")

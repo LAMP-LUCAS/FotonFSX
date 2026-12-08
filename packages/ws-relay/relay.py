@@ -44,12 +44,227 @@ from typing import Any
 
 import aiohttp
 import jsonschema
+import sqlite3
 import websockets
 from aiohttp import web
 from websockets.asyncio.server import ServerConnection, serve
 
+from source_contracts import config_hash_for_params, sanitize_config_params, utc_now_iso
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS_DIR = REPO_ROOT / "contracts"
+CONFIG_DB_PATH = REPO_ROOT / "source-kernel" / ".cache" / "kernel.sqlite"
+
+SOURCE_INSTANCES_DDL = """
+CREATE TABLE IF NOT EXISTS source_instances (
+  instance_id TEXT PRIMARY KEY,
+  type_id TEXT NOT NULL,
+  label TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  params TEXT NOT NULL,
+  secretRef TEXT,
+  priority INTEGER NOT NULL DEFAULT 100,
+  config_hash TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+"""
+
+
+class ConfigWriteError(Exception):
+    """Erro de gravacao de config (vira HTTP 400/404/409)."""
+
+    def __init__(self, message: str, status: int = 400) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class KernelConfigStore:
+    """Acesso direto ao SQLite do source-kernel (tabela source_instances).
+
+    Mesmo esquema usado por catalog.mjs (InstanceStore). Quando o banco ainda
+    nao foi criado pelo kernel, a existencia de uma instancia e confirmada
+    contra os instances-padrão do registry (type_id@default).
+    """
+
+    def __init__(self, db_path: Path = CONFIG_DB_PATH) -> None:
+        self.db_path = db_path
+        self._type_ids: set[str] | None = None
+
+    def _connect(self) -> sqlite3.Connection:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(str(self.db_path))
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def ensure_schema(self) -> None:
+        with self._connect() as conn:
+            conn.execute(SOURCE_INSTANCES_DDL)
+            conn.commit()
+
+    def _registry_path(self) -> Path:
+        return REPO_ROOT / "source-kernel" / "registry" / "sources.yaml"
+
+    def known_type_ids(self) -> set[str]:
+        if self._type_ids is None:
+            self._type_ids = self._load_type_ids()
+        return self._type_ids
+
+    def _load_type_ids(self) -> set[str]:
+        try:
+            import yaml  # type: ignore
+
+            registry = yaml.safe_load(self._registry_path().read_text(encoding="utf-8")) or {}
+            ids: set[str] = set()
+            for item in list(registry.get("sources") or []) + list(registry.get("deferred") or []):
+                if isinstance(item, dict) and item.get("id"):
+                    ids.add(str(item["id"]))
+            return ids
+        except Exception:
+            return set()
+
+    def known_instance_ids(self) -> set[str]:
+        ids: set[str] = set()
+        try:
+            self.ensure_schema()
+            with self._connect() as conn:
+                ids = {str(row[0]) for row in conn.execute("SELECT instance_id FROM source_instances")}
+        except sqlite3.Error:
+            pass
+        ids |= {f"{type_id}@default" for type_id in self.known_type_ids()}
+        return ids
+
+    def instance_exists(self, instance_id: str) -> bool:
+        return instance_id in self.known_instance_ids()
+
+    def get(self, instance_id: str) -> dict | None:
+        try:
+            self.ensure_schema()
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT * FROM source_instances WHERE instance_id=?", (instance_id,)
+                ).fetchone()
+        except sqlite3.Error:
+            return None
+        if row is None:
+            return None
+        return {
+            "instance_id": row["instance_id"],
+            "type_id": row["type_id"],
+            "label": row["label"],
+            "enabled": bool(row["enabled"]),
+            "params": json.loads(row["params"] or "{}"),
+            "secretRef": row["secretRef"],
+            "priority": row["priority"],
+            "config_hash": row["config_hash"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def apply(self, instance_id: str, patch: dict, method: str) -> dict:
+        """Aplica patch na tabela source_instances do kernel.
+
+        PUT substitui params; POST mescla params sobre os existentes.
+        Reescreve config_hash com o mesmo esquema do kernel (fnv1a/stableJson
+        sobre type_id + params + secretRef).
+        """
+        self.ensure_schema()
+        current = self.get(instance_id)
+        if current is None:
+            if instance_id not in self.known_instance_ids():
+                raise ConfigWriteError(
+                    f"instancia nao existe no catalogo do kernel: {instance_id}", status=404
+                )
+            type_id = str(
+                patch.get("type_id") or (instance_id.rsplit("@", 1)[0] if "@" in instance_id else None)
+            )
+            if not type_id:
+                raise ConfigWriteError("type_id e obrigatorio para criar instancia", status=400)
+            if self.known_type_ids() and type_id not in self.known_type_ids():
+                raise ConfigWriteError(f"type_id desconhecido no registro: {type_id}", status=400)
+            now = utc_now_iso()
+            current = {
+                "instance_id": instance_id,
+                "type_id": type_id,
+                "label": instance_id,
+                "enabled": True,
+                "params": {},
+                "secretRef": None,
+                "priority": 100,
+                "config_hash": "",
+                "created_at": now,
+                "updated_at": now,
+            }
+        else:
+            type_id = str(patch.get("type_id") or current["type_id"])
+            if type_id != current["type_id"]:
+                raise ConfigWriteError(
+                    "type_id de uma instancia existente nao pode ser alterado", status=409
+                )
+            if self.known_type_ids() and type_id not in self.known_type_ids():
+                raise ConfigWriteError(f"type_id desconhecido no registro: {type_id}", status=400)
+        if method == "PUT":
+            params = dict(patch.get("params") or {})
+        else:  # POST: mescla params sobre os existentes
+            params = {**(current.get("params") or {}), **(patch.get("params") or {})}
+        sanitized, redacted = sanitize_config_params(params)
+        secret_ref = patch.get("secretRef", current.get("secretRef"))
+        label = patch.get("label", current["label"])
+        enabled = patch.get("enabled", current["enabled"])
+        config_hash = config_hash_for_params(type_id, sanitized, secret_ref)
+        now = utc_now_iso()
+        with self._connect() as conn:
+            conn.execute(
+                """INSERT INTO source_instances(instance_id,type_id,label,enabled,params,secretRef,priority,config_hash,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(instance_id) DO UPDATE SET
+                     type_id=excluded.type_id, label=excluded.label, enabled=excluded.enabled,
+                     params=excluded.params, secretRef=excluded.secretRef,
+                     config_hash=excluded.config_hash, updated_at=excluded.updated_at""",
+                (
+                    instance_id,
+                    type_id,
+                    label,
+                    1 if enabled else 0,
+                    json.dumps(sanitized, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                    secret_ref,
+                    current["priority"],
+                    config_hash,
+                    current["created_at"],
+                    now,
+                ),
+            )
+            conn.commit()
+        return {
+            "instance_id": instance_id,
+            "type_id": type_id,
+            "label": label,
+            "enabled": bool(enabled),
+            "params": sanitized,
+            "secretRef": secret_ref,
+            "config_hash": config_hash,
+            "redacted_fields": redacted,
+            "updated_at": now,
+        }
+
+
+def build_config_payload(store: KernelConfigStore, instance_id: str, patch: dict, method: str) -> dict:
+    """Constrói o payload de source.config.v1 a ser publicado pelo relay."""
+    applied = store.apply(instance_id, patch, method)
+    return {
+        "version": "v1",
+        "type": "source.config.v1",
+        "ts_utc": utc_now_iso(),
+        "instance_id": applied["instance_id"],
+        "type_id": applied["type_id"],
+        "config_hash": applied["config_hash"],
+        "params": applied["params"],
+        "secretRef": applied["secretRef"],
+        "applied_to": [instance_id],
+        "source": "kernel-sqlite",
+        "provenance": {"source": "ws-relay", "contract": "source.config.v1", "method": method},
+        "redacted_fields": applied["redacted_fields"],
+    }
 
 LOG = logging.getLogger("ws-relay")
 
@@ -65,6 +280,9 @@ TOPIC_CONTRACTS = {
     "sources.health": "sources.health.v1.json",
     "quota.event": "quota.event.v1.json",
 }
+# Topico de gravacao de configuracao (Q2): POST/PUT/GET /config/{id} gravam
+# no SQLite do kernel e publicam source.config.v1 pela ingestao normal.
+TOPIC_CONTRACTS["source.config"] = "source.config.v1.json"
 
 # Roteamento por path do WebSocket. Path desconhecido recebe todos os topicos.
 PATH_TOPICS: dict[str, set[str]] = {
@@ -176,6 +394,7 @@ class Relay:
     def __init__(self, contratos: dict[str, dict]) -> None:
         self.contratos = contratos
         self.clients: dict[ServerConnection, str] = {}
+        self.config_store = KernelConfigStore()
         self.published: dict[str, int] = {topic: 0 for topic in contratos}
         self.last_raw: dict[str, str] = {}
         self.upstream_connected = False
@@ -309,6 +528,83 @@ class Relay:
             }
         )
 
+    # ---- Gravacao de configuracao no kernel (Q2) -------------------------
+    async def handle_config_put(self, request: web.Request) -> web.Response:
+        return await self._handle_config(request, "PUT")
+
+    async def handle_config_post(self, request: web.Request) -> web.Response:
+        return await self._handle_config(request, "POST")
+
+    async def handle_config_get(self, request: web.Request) -> web.Response:
+        instance_id = (request.match_info.get("instance_id") or "").strip()
+        if not instance_id:
+            return web.json_response({"ok": False, "error": "instance_id ausente"}, status=400)
+        row = self.config_store.get(instance_id)
+        if row is None:
+            return web.json_response(
+                {"ok": False, "error": f"instancia nao encontrada: {instance_id}"}, status=404
+            )
+        return web.json_response(
+            {
+                "ok": True,
+                "source": "kernel-sqlite",
+                "instance_id": row["instance_id"],
+                "type_id": row["type_id"],
+                "params": row["params"],
+                "secretRef": row["secretRef"],
+                "config_hash": row["config_hash"],
+                "updated_at": row["updated_at"],
+            }
+        )
+
+    async def _handle_config(self, request: web.Request, method: str) -> web.Response:
+        instance_id = (request.match_info.get("instance_id") or "").strip()
+        if not instance_id or "/" in instance_id:
+            return web.json_response({"ok": False, "error": "instance_id invalido"}, status=400)
+        try:
+            body = await request.json()
+        except json.JSONDecodeError:
+            return web.json_response({"ok": False, "error": "JSON invalido"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"ok": False, "error": "body precisa ser um objeto JSON"}, status=400)
+        try:
+            payload = build_config_payload(self.config_store, instance_id, body, method)
+        except ConfigWriteError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=exc.status)
+        except (ValueError, KeyError, TypeError) as exc:
+            return web.json_response({"ok": False, "error": f"config invalida: {exc}"}, status=400)
+
+        seq = self.seq_counter.get("source.config", 0)
+        self.seq_counter["source.config"] = seq + 1
+        envelope = {
+            "version": "1.0",
+            "topic": "source.config",
+            "source": "ws-relay",
+            "seq": seq,
+            "ts_utc": utc_now_iso(),
+            "payload": payload,
+        }
+        try:
+            self.publish(envelope)
+        except PublishError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=exc.status)
+        raw = json.dumps(envelope, ensure_ascii=False, separators=(",", ":"))
+        await self.broadcast(raw, "source.config")
+        return web.json_response(
+            {
+                "ok": True,
+                "topic": "source.config",
+                "seq": seq,
+                "instance_id": instance_id,
+                "type_id": payload["type_id"],
+                "config_hash": payload["config_hash"],
+                "applied_to": payload["applied_to"],
+                "params": payload["params"],
+                "redacted_fields": payload["redacted_fields"],
+            },
+            status=200,
+        )
+
 
 async def basemap_loop(relay: Relay, path: Path, interval: float) -> None:
     if not path.is_file():
@@ -348,6 +644,9 @@ async def run(args: argparse.Namespace) -> None:
     app.router.add_get("/health", relay.handle_health)
     app.router.add_get("/topics", relay.handle_topics)
     app.router.add_get("/", relay.handle_topics)
+    app.router.add_put("/config/{instance_id}", relay.handle_config_put)
+    app.router.add_post("/config/{instance_id}", relay.handle_config_post)
+    app.router.add_get("/config/{instance_id}", relay.handle_config_get)
 
     runner = web.AppRunner(app)
     await runner.setup()
