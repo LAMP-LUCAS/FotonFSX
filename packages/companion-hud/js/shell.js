@@ -321,6 +321,88 @@
     if(inst.type_id==='traffic.opensky'){ if(p.radius_nm!=null) s.trafficRadiusNm = Number(p.radius_nm)||s.trafficRadiusNm; if(p.poll_s!=null) s.trafficPollSec = Number(p.poll_s)||s.trafficPollSec; if(p.max_alt_ft!==undefined) s.trafficAltMaxFt = p.max_alt_ft; syncAdvancedSettingsUI(); persistAdvancedSettings(); }
     if(inst.type_id==='map.tiles' && p.map_layer){ setBaseLayer(String(p.map_layer)); }
   }
+  /* ===== Fase D: gravacao de config via endpoint, historico de series e filtros aplicados ===== */
+  function configRelayBase(){
+    if(window.FOTON_INSTANCE_CONFIG) return String(window.FOTON_INSTANCE_CONFIG).replace(/\/+$/,'');
+    const s = window.FOTON_SETTINGS || {};
+    const ingest = s.relayIngestUrl || 'http://127.0.0.1:9003/publish';
+    return String(ingest).replace(/\/publish\s*$/,'').replace(/\/+$/,'');
+  }
+  function paramsHash(params){
+    const canon = JSON.stringify(params||{}, function(k,v){
+      if(k==='secretRef'||k==='secret'||k==='password'||k==='token'||k==='apiKey'||k==='apikey') return '<redacted>';
+      return v;
+    });
+    let h = 2166136261 >>> 0;
+    for(let i=0;i<canon.length;i++){ h ^= canon.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h.toString(16).padStart(8,'0');
+  }
+  async function postConfigToRelay(inst, params){
+    const base = configRelayBase();
+    const url = base + '/config/' + encodeURIComponent(inst.instance_id);
+    const body = {
+      version:'v1', type:'source.config.v1', ts_utc: new Date().toISOString(),
+      instance_id: inst.instance_id, source_id: inst.instance_id, type_id: inst.type_id,
+      label: inst.label || '', enabled: !!inst.enabled, params: params,
+      config_hash: paramsHash(params),
+      provenance: { source: 'hud', contract: 'source.config.v1' },
+      redacted_fields: ['secretRef']
+    };
+    if(typeof fetch !== 'function') throw new Error('fetch indisponível');
+    const res = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    return res;
+  }
+  S.sourceSeriesCache = S.sourceSeriesCache || Object.create(null);
+  async function fetchSourceSeries(inst){
+    const base = configRelayBase();
+    const url = base + '/series/' + encodeURIComponent(inst.instance_id);
+    S.sourceSeriesCache[inst.instance_id] = 'carregando';
+    try {
+      if(typeof fetch !== 'function') throw new Error('fetch indisponível');
+      const res = await fetch(url);
+      if(!res.ok) { S.sourceSeriesCache[inst.instance_id] = []; return; }
+      const data = await res.json();
+      S.sourceSeriesCache[inst.instance_id] = Array.isArray(data) ? data : (data && Array.isArray(data.series) ? data.series : []);
+    } catch(e){
+      S.sourceSeriesCache[inst.instance_id] = [];
+    }
+  }
+  function seriesHtml(series){
+    if(series === 'carregando') return '<div class="empty-state" style="font-size:10.5px">buscando historico de coleta…</div>';
+    if(!Array.isArray(series) || series.length === 0) return '<div class="empty-state" style="font-size:10.5px">sem historico publicado (aguardando source-kernel)</div>';
+    const rows = series.slice(0, 20).map(function(s){
+      const ts = s && s.ts_utc ? esc(String(s.ts_utc)) : '-';
+      const hash = s && s.config_hash ? esc(String(s.config_hash)) : '-';
+      const state = s && s.state ? esc(String(s.state)) : '-';
+      return '<div class="pop-row" style="gap:8px;font-size:10.5px"><span class="lbl">' + ts + '</span><span class="hint">config_hash ' + hash + ' . estado ' + state + '</span></div>';
+    }).join('');
+    return rows + '<div class="panel-meta" style="margin-top:6px;text-align:left;font-size:9.5px;color:var(--txt-3)">series da tabela source_series do kernel (via GET /series/{instance_id}).</div>';
+  }
+  function filtersHtml(inst, t){
+    const defaults = t.defaults || {};
+    const params = inst.params || {};
+    const rows = [];
+    (t.ui_schema||[]).forEach(function(f){
+      const g = f.group || 'config';
+      if(g !== 'filtro' && g !== 'payload') return;
+      const val = params[f.key] !== undefined ? params[f.key] : defaults[f.key];
+      const defVal = defaults[f.key];
+      if(String(val) === String(defVal)) return;
+      let efeito = '';
+      if(f.key === 'callsign_filter') efeito = 'tráfego filtrado por callsign contendo "' + esc(String(val)) + '"';
+      else if(f.key === 'filter_raw_contains') efeito = 'METAR filtrado por texto bruto contendo "' + esc(String(val)) + '"';
+      else if(f.key === 'min_alt_ft') efeito = 'altitude minima aplicada ao payload recebido';
+      else if(f.key === 'max_alt_ft') efeito = 'altitude maxima aplicada ao payload recebido';
+      else if(f.key === 'fields') efeito = 'payload reduzido aos campos: ' + esc(String(val));
+      else if(f.key === 'on_ground') efeito = 'aeronaves em solo: ' + esc(String(val));
+      else efeito = esc(String(val));
+      rows.push('<div class="pop-row" style="gap:8px;font-size:10.5px"><span class="lbl">' + esc(f.label) + ' (' + esc(f.key) + ')</span><span class="hint">ativo: ' + efeito + '</span></div>');
+    });
+    let out = rows.join('') || '<div class="empty-state" style="font-size:10.5px">Nenhum filtro de payload/filtro ativo (defaults do tipo).</div>';
+    out += '<div class="panel-meta" style="margin-top:6px;text-align:left;font-size:9.5px;color:var(--txt-3)">Filtro persistido localmente; aplicacao no stream depende do adapter (Fase D).</div>';
+    return out;
+  }
   function exportSourceConfig(){
     const payload = { version:1, exportedAt:new Date().toISOString(), types: SOURCE_TYPES, instances: getSourceInstances(), obs:{health:S.sourceHealthById,quota:S.quotaById} };
     download('fotonfsx_sources_config.json', JSON.stringify(payload,null,2), 'application/json');
@@ -402,6 +484,7 @@
     ensureSourceDetailModal();
     const id = S.selectedSourceId; const body = $('sourceDetailBody');
     if(!body) return;
+    if(S.sourceSeriesCache[id] === undefined) S.sourceSeriesCache[id] = 'carregando';
     var inst = getSourceInstances().find(function(i){ return i.instance_id===id; });
     var isDeclaredCatalog = false;
     if(!inst && String(id||'').indexOf('declared:')===0){
@@ -448,20 +531,44 @@
       '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">licenca/auth</span><span class="diag-v">'+esc(t.license||'-')+' / '+esc(t.auth_mode||'-')+'</span><span class="diag-k">segredo</span><span class="diag-v">'+esc(secretTxt)+' (secretRef mascarado; nunca expor)</span><span class="diag-k">aplicacao</span><span class="diag-v">config local/UI imediata; servicos externos (weather-svc/traffic-svc/source-kernel) requerem Fase B/C para aplicar runtime.</span></div></div>' +
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Evidencias (runtime)</div></div>' +
       '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">estado</span><span class="diag-v">'+esc(rt.state)+' '+(rt.reason?'. '+esc(rt.reason):'')+'</span><span class="diag-k">idade/latencia</span><span class="diag-v">'+esc(fmtAge(rt.age_s))+' / '+(rt.latency_ms!=null?esc(Math.round(rt.latency_ms))+' ms':'-')+'</span><span class="diag-k">quota</span><span class="diag-v">'+esc(quotaTxt)+'</span><span class="diag-k">breaker/cache</span><span class="diag-v">'+esc((rt.health&&rt.health.breaker_state)||'-')+' / '+esc((rt.health&&rt.health.cache)||'-')+'</span><span class="diag-k">last_ok</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_ok_at||rt.health.lastOkAt))||'-')+'</span><span class="diag-k">last_error</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_error||rt.health.lastError))||'-')+'</span><span class="diag-k">probe local</span><span class="diag-v">'+esc(rt.localTest && rt.localTest.at ? (fmtAge((Date.now()-rt.localTest.at)/1000)+' atras . '+(rt.localTest.note||'')) : '-')+'</span></div></div>' +
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Historico de coleta</div></div>' +
+      '<div id="srcSeries" class="layer-list" style="font-size:10.5px">' + seriesHtml(S.sourceSeriesCache[id]) + '</div></div>' +
       '<div class="panel"><div class="panel-head"><div class="panel-title">Configuracao da instancia (maximo por payload)</div></div>' +
       '<div class="pop-row" style="gap:8px"><span class="lbl">Rotulo</span><input class="field" id="srcLabel" type="text" value="'+esc(inst.label)+'" style="max-width:260px"></div>' +
       '<div class="pop-row" style="gap:8px"><span class="lbl">Habilitada</span><button class="switch" id="srcEnabled" role="switch" aria-checked="'+(inst.enabled?'true':'false')+'"></button></div>' +
       configHtml +
       '<div style="margin-top:10px"><div class="panel-meta" style="text-align:left;margin-bottom:4px">AMOSTRA/PAYLOAD (observado)</div><pre style="white-space:pre-wrap;font-size:10px;color:var(--txt-2);margin:0;max-height:140px;overflow:auto">'+payloadPreview+'</pre></div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="srcSave">Salvar</button><button class="btn" id="srcReset">Resetar para padrao do tipo</button><button class="btn" id="srcProbe">Testar/Probe</button><button class="btn" id="srcAudit">Auditar payload</button><button class="btn" id="srcToggle">'+(inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" id="srcExport">Exportar config</button></div>' +
-      '<div class="panel-meta" style="margin-top:8px;text-align:left">Reset restaura defaults do tipo e mantem instance_id/secretRef. Probe e local (sem chamada externa). Filtros/campos/budget sao persistidos localmente e usados para governanca/UI; aplicacao no runtime externo depende da Fase B/C.</div></div>';
+      '<div class="panel-meta" style="margin-top:8px;text-align:left">Reset restaura defaults do tipo e mantem instance_id/secretRef. Probe e local (sem chamada externa). Filtros/campos/budget sao persistidos localmente e usados para governanca/UI; aplicacao no runtime externo depende da Fase B/C.</div></div>' +
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Filtros aplicados ao stream</div></div>' +
+      '<div id="srcFilters" class="layer-list" style="font-size:10.5px">' + filtersHtml(inst, t) + '</div></div>';
     bindSwitch('srcEnabled', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); return !!(cur&&cur.enabled); }, function(v){ updateSourceInstance(id,{enabled:v}); renderSources(); renderSourceDetail(); });
-    $('srcSave')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; const params=Object.assign({}, cur.params); body.querySelectorAll('[data-sf]').forEach(function(el){ const k=el.getAttribute('data-sf'); const schema=(t.ui_schema||[]).find(function(f){ return f.key===k; })||{}; if(schema.type==='boolean') params[k]=!!el.checked; else if(schema.type==='number'){ const n=Number(el.value); params[k]=Number.isFinite(n)?n:params[k]; } else params[k]=el.value; }); const label=$('srcLabel')?.value?.trim()||cur.label; const enabled=$('srcEnabled')?.getAttribute('aria-checked')==='true'; updateSourceInstance(id,{params:params,label:label,enabled:enabled}); const updated=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(updated) applyInstanceConfigToRuntime(updated); toast('ok','Fonte salva', label + ' atualizada (config local).'); renderSources(); renderSourceDetail(); });
+    $('srcSave')?.addEventListener('click', async function(){
+      const cur=getSourceInstances().find(function(i){ return i.instance_id===id; });
+      if(!cur) return;
+      const params=Object.assign({}, cur.params);
+      body.querySelectorAll('[data-sf]').forEach(function(el){ const k=el.getAttribute('data-sf'); const schema=(t.ui_schema||[]).find(function(f){ return f.key===k; })||{}; if(schema.type==='boolean') params[k]=!!el.checked; else if(schema.type==='number'){ const n=Number(el.value); params[k]=Number.isFinite(n)?n:params[k]; } else params[k]=el.value; });
+      const label=$('srcLabel')?.value?.trim()||cur.label;
+      const enabled=$('srcEnabled')?.getAttribute('aria-checked')==='true';
+      // Persiste localmente sempre (garante que nao se perca se o relay estiver indisponivel).
+      updateSourceInstance(id,{params:params,label:label,enabled:enabled});
+      const updated=getSourceInstances().find(function(i){ return i.instance_id===id; });
+      if(updated) applyInstanceConfigToRuntime(updated);
+      // Tenta gravar no relay via POST /config/{instance_id}.
+      try {
+        await postConfigToRelay(updated, updated.params);
+        toast('ok','Config gravada', label + ' enviada para o relay (POST /config/' + esc(id) + ').');
+      } catch(e) {
+        toast('warn','Endpoint indisponível', 'config salva localmente; pendente runtime (Fase D).');
+      }
+      renderSources(); renderSourceDetail();
+    });
     $('srcReset')?.addEventListener('click', function(){ resetSourceInstance(id); const updated=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(updated) applyInstanceConfigToRuntime(updated); toast('info','Padrao restaurado', 'Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); renderSourceDetail(); });
     $('srcProbe')?.addEventListener('click', function(){ S.sourceTests=S.sourceTests||{}; S.sourceTests[id]={ at: Date.now(), note:'probe local solicitado; sem chamada externa' }; persistObs(); const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); toast('info','Probe solicitado', (cur?cur.label:id) + ': estado local marcado para verificacao.'); renderSources(); renderSourceDetail(); });
     $('srcToggle')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); renderSources(); renderSourceDetail(); });
     $('srcExport')?.addEventListener('click', exportSourceConfig);
     $('srcAudit')?.addEventListener('click', function(){ openSourceAudit(id); });
+    if(S.sourceSeriesCache[id] === 'carregando'){ fetchSourceSeries(inst); }
   }
 
   // ===== Modal de auditoria de payload (transparencia total sobre o dado) =====
