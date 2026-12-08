@@ -12,7 +12,10 @@
   // Porta negociada pelo orquestrador (scripts/stack_up.py) via js/endpoint.js.
   // Sem stack_up, cai na porta canônica 9001 da Onda 0.
   var WS_PORT = window.FOTON_WS_PORT || 9001;
-  var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':' + WS_PORT + '/sim';
+  // default /sim preserva compatibilidade com testes/mocks existentes.
+  // Para receber também tópicos externos no mesmo socket, configure window.FOTON_WS_PATH='/hud'.
+  var WS_PATH = window.FOTON_WS_PATH || '/sim';
+  var WS_URL = 'ws://' + (location.hostname || 'localhost') + ':' + WS_PORT + WS_PATH;
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 30000;
   // Pequeno fôlego apenas na PRIMEIRA tentativa: evita que o HUD tente abrir o
@@ -80,6 +83,10 @@
     } else if (env.topic === 'vas.metrics' && env.payload) {
       emit(vasListeners, env.payload);
       if (window.FOTON) window.FOTON.emit('ws:vas', env.payload);
+    } else if (env.topic === 'sources.health' && env.payload) {
+      if (window.FOTON) window.FOTON.emit('ws:sources_health', env.payload);
+    } else if (env.topic === 'quota.event' && env.payload) {
+      if (window.FOTON) window.FOTON.emit('ws:quota_event', env.payload);
     }
   }
 

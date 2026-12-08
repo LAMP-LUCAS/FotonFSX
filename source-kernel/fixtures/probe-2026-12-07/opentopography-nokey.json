@@ -1,0 +1,22 @@
+{
+  "name": "opentopography-nokey",
+  "url": "https://portal.opentopography.org/API/globaldem?demtype=SRTMGL1&south=-23.5&north=-23.4&west=-46.6&east=-46.5&outputFormat=GTiff&API_Key=",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:31.321152+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 401,
+  "headers": {
+    "Date": "Mon, 07 Dec 2026 12:05:32 GMT",
+    "Server": "Apache",
+    "Access-Control-Allow-Origin": "*",
+    "Connection": "close",
+    "Transfer-Encoding": "chunked",
+    "Content-Type": "application/xml"
+  },
+  "latency_ms": null,
+  "body_sha256": "f3d26e9ae911d8dc89c3dfcda1fc914aceac1b4d5ead04f01c3b548a27b75458",
+  "body_trimmed": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><error>Error: Not a valid format API Key: . Please register for an API key at www.opentopography.org</error>",
+  "error": "HTTP Error 401: 401"
+}

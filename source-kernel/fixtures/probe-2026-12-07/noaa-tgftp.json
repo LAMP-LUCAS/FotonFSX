@@ -1,0 +1,31 @@
+{
+  "name": "noaa-tgftp",
+  "url": "https://tgftp.nws.noaa.gov/data/observations/metar/stations/SBGR.TXT",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:10.977651+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 200,
+  "headers": {
+    "Date": "Mon, 07 Dec 2026 12:05:12 GMT",
+    "Server": "Apache",
+    "Set-Cookie": "<redacted>",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "X-XSS-Protection": "1; mode=block",
+    "Content-Security-Policy": "script-src 'self'",
+    "Referrer-Policy": "no-referrer",
+    "Strict-Transport-Security": "max-age=31536000; includeSubdomains; preload",
+    "Cache-Control": "no-cache, private",
+    "Last-Modified": "Mon, 07 Dec 2026 11:57:40 GMT",
+    "Accept-Ranges": "bytes",
+    "Content-Length": "77",
+    "Vary": "Accept-Encoding",
+    "Connection": "close",
+    "Content-Type": "text/plain; charset=utf-8"
+  },
+  "latency_ms": 1206,
+  "body_sha256": "fa3ff4d9d8acfb72321ca3010713d0235b81b4bcc60661e1e2af4132ccc1bab2",
+  "body_trimmed": "2026/12/07 12:00\nSBGR 071200Z 28007KT 9999 BKN023 BKN100 22/18 Q1012 WS R28L\n"
+}

@@ -122,12 +122,26 @@
   }
 
   function renderRows(d, q) {
+    var cfg = window.FOTON_SETTINGS || {};
+    var maxNm = Number(cfg.trafficRadiusNm);
+    var maxAlt = Number(cfg.trafficAltMaxFt);
+    var base = d.aircraft;
+    if (Number.isFinite(maxNm) && maxNm > 0) {
+      base = base.filter(function (item) {
+        return !(typeof item.distanceNm === 'number' && isFinite(item.distanceNm)) || item.distanceNm <= maxNm;
+      });
+    }
+    if (Number.isFinite(maxAlt) && maxAlt > 0) {
+      base = base.filter(function (item) {
+        return !(typeof item.altFt === 'number' && isFinite(item.altFt)) || item.altFt <= maxAlt;
+      });
+    }
     var filtered = q
-      ? d.aircraft.filter(function (item) {
+      ? base.filter(function (item) {
         return String(item.callsign || '').toUpperCase().indexOf(q) !== -1 ||
           String(item.icao24 || '').toUpperCase().indexOf(q) !== -1;
       })
-      : d.aircraft;
+      : base;
     var show = filtered.slice(0, MAX_ROWS);
     var fields = fieldLookup(d.fields);
     var sig = q + '|' + d.count + '|' + show.map(function (item) {

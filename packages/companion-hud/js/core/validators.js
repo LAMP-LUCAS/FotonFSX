@@ -282,7 +282,7 @@
     required: ['source', 'observed_at', 'degraded', 'reason', 'stale', 'bbox', 'range_nm', 'count', 'aircraft'],
     additional: false,
     props: {
-      source: { type: 'string', enum: ['opensky', 'dump1090', 'none'] },
+      source: { type: 'string', enum: ['opensky', 'dump1090', 'adsbfi', 'airplanes-live', 'opensky-anon', 'none'] },
       observed_at: { type: 'string', format: 'date-time' },
       degraded: { type: 'boolean' },
       reason: { type: 'string', nullable: true, maxLength: 500 },
@@ -299,7 +299,7 @@
       'flight_category', 'wind_dir_deg', 'wind_kt', 'visibility_sm', 'temp_c', 'dewpoint_c', 'altim_hpa'],
     additional: false,
     props: {
-      source: { type: 'string', enum: ['aviationweather.gov', 'open-meteo', 'none'] },
+      source: { type: 'string', enum: ['aviationweather.gov', 'open-meteo', 'awc-metar', 'openmeteo-current', 'none'] },
       observed_at: { type: 'string', format: 'date-time' },
       degraded: { type: 'boolean' },
       reason: { type: 'string', nullable: true, maxLength: 500 },
@@ -338,6 +338,44 @@
     }
   };
 
+  var SOURCE_HEALTH = {
+    required: ['version', 'type', 'ts_utc', 'source_id', 'state'],
+    additional: true,
+    props: {
+      version: { type: 'string', const: 'v1' },
+      type: { type: 'string', const: 'sources.health.v1' },
+      ts_utc: { type: 'string', format: 'date-time' },
+      source_id: { type: 'string', minLength: 1 },
+      capability: { type: 'string', nullable: true },
+      chain: { type: 'array', maxItems: 20, items: { type: 'string' } },
+      active: { type: 'string', nullable: true },
+      state: { type: 'string', enum: ['ok', 'degraded', 'stale', 'exhausted', 'auth-required', 'offline', 'error'] },
+      breaker: { type: 'object', shape: { required: [], props: {}, additional: true } },
+      quota: { type: 'object', shape: { required: [], props: {}, additional: true } },
+      cache: { type: 'object', shape: { required: [], props: {}, additional: true } },
+      latency_ms: { type: 'number', nullable: true, min: 0, max: 120000 },
+      reason: { type: 'string', nullable: true, maxLength: 500 }
+    }
+  };
+
+  var QUOTA_EVENT = {
+    required: ['version', 'type', 'ts_utc', 'source_id', 'kind'],
+    additional: true,
+    props: {
+      version: { type: 'string', const: 'v1' },
+      type: { type: 'string', const: 'quota.event.v1' },
+      ts_utc: { type: 'string', format: 'date-time' },
+      source_id: { type: 'string', minLength: 1 },
+      capability: { type: 'string', nullable: true },
+      kind: { type: 'string', enum: ['warn', 'exhausted', 'recovered', 'auth-required', 'auth-ok'] },
+      remaining: { type: 'number', nullable: true },
+      limit: { type: 'number', nullable: true },
+      ratio: { type: 'number', nullable: true },
+      action: { type: 'string', nullable: true, maxLength: 120 },
+      detail: { type: 'string', nullable: true, maxLength: 500 }
+    }
+  };
+
   var TOPIC_ALIASES = {
     'sim.state': 'sim.state',
     'sim.state.v1': 'sim.state',
@@ -355,7 +393,11 @@
     'weather.state': 'weather.state',
     'weather.state.v1': 'weather.state',
     'ortho.basemap': 'ortho.basemap',
-    'ortho.basemap.v1': 'ortho.basemap'
+    'ortho.basemap.v1': 'ortho.basemap',
+    'sources.health': 'sources.health',
+    'sources.health.v1': 'sources.health',
+    'quota.event': 'quota.event',
+    'quota.event.v1': 'quota.event'
   };
 
   function canonicalTopic(topic) {
@@ -395,6 +437,8 @@
     if (topic === 'traffic.state') return TRAFFIC_STATE;
     if (topic === 'weather.state') return WEATHER_STATE;
     if (topic === 'ortho.basemap') return ORTHO_BASEMAP;
+    if (topic === 'sources.health') return SOURCE_HEALTH;
+    if (topic === 'quota.event') return QUOTA_EVENT;
     return null;
   }
 

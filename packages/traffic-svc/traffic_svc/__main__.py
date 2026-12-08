@@ -40,6 +40,37 @@ def publish(ingest_url: str, env: dict, timeout_s: float = 5.0) -> dict:
     return resposta.json()
 
 
+def fetch_sim_position(ws_url: str, timeout_s: float = 3.0) -> tuple[float, float] | None:
+    """Read-only: observa a posição própria no relay para centralizar o tráfego."""
+    try:
+        import asyncio
+        import websockets
+
+        async def _read():
+            async with websockets.connect(ws_url, open_timeout=timeout_s) as ws:
+                deadline = asyncio.get_event_loop().time() + timeout_s
+                while asyncio.get_event_loop().time() < deadline:
+                    remaining = max(0.1, deadline - asyncio.get_event_loop().time())
+                    msg = await asyncio.wait_for(ws.recv(), timeout=remaining)
+                    obj = json.loads(msg)
+                    topic = obj.get("topic")
+                    if topic not in ("sim.state", "telemetry.flight_state", "position.state"):
+                        continue
+                    p = obj.get("payload") or {}
+                    lat = p.get("latitude_deg", p.get("lat", p.get("latitude")))
+                    lon = p.get("longitude_deg", p.get("lon", p.get("longitude")))
+                    if lat is None or lon is None:
+                        continue
+                    latf, lonf = float(lat), float(lon)
+                    if abs(latf) <= 90 and abs(lonf) <= 180:
+                        return (latf, lonf)
+            return None
+
+        return asyncio.run(_read())
+    except Exception:
+        return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="traffic-svc read-only (OpenSky + dump1090)")
     parser.add_argument("--lat", type=float, default=-23.4356)
@@ -50,6 +81,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ingest", default="http://127.0.0.1:9003/publish")
     parser.add_argument("--opensky-url", default=TrafficSources.opensky_url)
     parser.add_argument("--dump1090-url", default=TrafficSources.dump1090_url)
+    parser.add_argument("--sim-ws", default="ws://127.0.0.1:9001/sim")
+    parser.add_argument("--no-follow-sim", action="store_true")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
@@ -68,7 +101,15 @@ def main(argv: list[str] | None = None) -> int:
     last: dict | None = None
     try:
         while True:
-            state = build_state(args.lat, args.lon, args.radius_nm, sources, last=last)
+            lat, lon = args.lat, args.lon
+            if not args.no_follow_sim:
+                sim_pos = fetch_sim_position(args.sim_ws, timeout_s=min(3.0, args.timeout))
+                if sim_pos:
+                    lat, lon = sim_pos
+                    LOG.info("center from sim lat=%.5f lon=%.5f", lat, lon)
+                else:
+                    LOG.info("center fallback (no sim position) lat=%.5f lon=%.5f", lat, lon)
+            state = build_state(lat, lon, args.radius_nm, sources, last=last)
             if not state["stale"]:
                 last = state
             env = envelope(seq, state)

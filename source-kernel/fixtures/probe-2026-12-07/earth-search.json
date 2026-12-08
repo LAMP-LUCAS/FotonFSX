@@ -1,0 +1,30 @@
+{
+  "name": "earth-search",
+  "url": "https://earth-search.aws.element84.com/v1/search?collections=sentinel-2-l2a&bbox=-47,-24,-46,-23&limit=1",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:29.788090+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 200,
+  "headers": {
+    "Content-Type": "application/geo+json; charset=utf-8",
+    "Content-Length": "21438",
+    "Connection": "close",
+    "Date": "Mon, 07 Dec 2026 12:05:30 GMT",
+    "X-Amzn-Trace-Id": "Root=1-6b16a10a-037cdcb408871e816d6fb8a9;Parent=3e266ed365dcca22;Sampled=0;Lineage=1:9e2884e9:0",
+    "x-amzn-RequestId": "39d709cd-0ab0-48db-9149-e979fb3faee8",
+    "access-control-allow-origin": "*",
+    "x-amzn-Remapped-content-length": "21438",
+    "x-amz-apigw-id": "IA4ZpF7WPHcEcww=",
+    "etag": "W/\"53be-O/Uo5EMIILXO8G3jkj0e3Wfcnp8\"",
+    "x-powered-by": "Express",
+    "X-Cache": "Miss from cloudfront",
+    "Via": "1.1 2d1a436fd8e6766245194f3a41ff1658.cloudfront.net (CloudFront)",
+    "X-Amz-Cf-Pop": "GRU1-P8",
+    "X-Amz-Cf-Id": "-w60MjSV_jwrtXVr64DATqG6_H4ifMX6v7XO4iV65HliqKk4X1I7Vg=="
+  },
+  "latency_ms": 414,
+  "body_sha256": "a86dd80f14c1fa66774dd75dbeb9b3826cadca4ed56e6e222d08581a6cabff1d",
+  "body_trimmed": "{\"type\":\"FeatureCollection\",\"stac_version\":\"1.0.0\",\"stac_extensions\":[],\"context\":{\"limit\":1,\"matched\":11375,\"returned\":1},\"numberMatched\":11375,\"numberReturned\":1,\"features\":[{\"type\":\"Feature\",\"stac_version\":\"1.0.0\",\"stac_extensions\":[\"https://stac-extensions.github.io/mgrs/v1.0.0/schema.json\",\"https://stac-extensions.github.io/raster/v1.1.0/schema.json\",\"https://stac-extensions.github.io/processing/v1.1.0/schema.json\",\"https://stac-extensions.github.io/view/v1.0.0/schema.json\",\"https://stac-extensions.github.io/eo/v1.1.0/schema.json\",\"https://stac-extensions.github.io/projection/v1.1.0/schema.json\",\"https://stac-extensions.github.io/sentinel-2/v1.0.0/schema.json\",\"https://stac-extensions.github.io/grid/v1.1.0/schema.json\"],\"id\":\"S2A_23KKP_20261206_1_L2A\",\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[-47.93720077159844,-23.482327810269005],[-47.95974175119548,-24.47183682211867],[-47.17206415223433,-24.485132720486956],[-46.93901939295944,-23.49795317995486],[-47.93720077159844,-23.482327810269005]]]},\"bbox\":[-47.959742,-24.485133,-46.939019,-23.482328],\"properties\":{\"created\":\"2026-12-06T20:18:33.484Z\",\"platform\":\"sentinel-2a\",\"constellation\":\"sentinel-2\",\"instruments\":[\"msi\"],\"eo:cloud_cover\":100,\"proj:epsg\":32723,\"proj:centroid\":{\"lat\":-23.96491,\"lon\":-47.49942},\"mgrs:utm_zone\":23,\"mgrs:latitude_band\":\"K\",\"mgrs:grid_square\":\"KP\",\"grid:code\":\"MGRS-23KKP\",\"view:azimuth\":285.2014391512318,\"view:incidence_angle\":8.343532180529104,\"view:sun_azimuth\":90.6696148487916,\"view:sun_elevation\":68.91386063462551,\"s2:tile_id\":\"S2A_OPER_MSI_L2A_TL_2APS_20261206T190801_A059838_T23KKP_N05.13\",\"s2:degraded_msi_data_percentage\":0.0591,\"s2:nodata_pixel_percentage\":17.110474,\"s2:saturated_defective_pixel_percentage\":0,\"s2:cloud_shadow_percentage\":0,\"s2:vegetation_percentage\":0,\"s2:not_vegetated_percentage\":0,\"s2:water_percentage\":0,\"s2:unclassified_percentage\":0,\"s2:medium_proba_clouds_percentage\":2.364845,\"s2:high_proba_clouds_percentage\":97.63515,\"s2:thin_cirrus_percentage\":0,\"s2:snow_ice_percentage\":0,\"s2:product_type\":\"S2MSI2A\",\"s2:processing_baseline\":\"05.13\",\"s2:product_uri\":\"S2A_MSIL2A_20261206T132241_N0513_R038_T23KKP_20261206T190801.SAFE\",\"s2:generation_time\":\"2026-12-06T19:08:01.000000Z\",\"s2:datatake_id\":\"GS2A_20261206T132241_059838_N05.13\",\"s2:datatake_type\":\"INS-NOBS\",\"s2:datastrip_id\":\"S2A_OPER_MSI_L2A_DS_2APS_20261206T190801_S20261206T132807_N05.13\",\"s2:reflectance_conversion_factor\":1.02909116685869,\"datetime\":\"2026-12-06T13:28:58.012000Z\",\"s2:sequence\":\"1\",\"earthsearch:s3_path\":\"s3://sentinel-cogs/sentinel-s2-l2a-cogs/23/K/KP/2026/12/S2A_23KKP_20261206_1_L2A\",\"earthsearch:payload_id\":\"roda-sentinel2/workflow-sentinel2-to-stac/04dbf7637caeb9b443529bb542793cde\",\"earthsearch:boa_offset_applied\":true,\"processing:software\":{\"sentinel2-to-stac\":\"2026.08.16\"},\"updated\":\"2026-12-06T20:18:33.484Z\"},\"links\":[{\"rel\":\"self\",\"type\":\"application/geo+json\",\"href\":\"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_23KKP_20261206_1_L2A\"},{\"rel\":\"canonical\",\"href\":\"s3://sentinel-cogs/sentinel-s2-l2a-cogs/23/K/KP/2026/12/S2A_23KKP_20261206_1_L2A/S2A_23KKP_20261206_1_L2A.json\",\"type\":\"application/json\"},{\"rel\":\"license\",\"href\":\"https://sentinel.esa.int/documents/247904/690755/Sentinel_Data_Legal_Notice\"},{\"rel\":\"derived_from\",\"href\":\"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l1c/items/S2A_23KKP_20261206_1_L1C\",\"type\":\"application/geo+json\"},{\"rel\":\"parent\",\"type\":\"application/json\",\"href\":\"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a\"},{\"rel\":\"collection\",\"type\":\"application/json\",\"href\":\"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a\"},{\"rel\":\"root\",\"type\":\"application/json\",\"href\":\"https://earth-search.aws.element84.com/v1\"},{\"rel\":\"thumbnail\",\"href\":\"https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_23KKP_20261206_1_L2A/thumbnail\"}],\"assets\":{\"aot\":{\"href\":\"https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2\n...<trimmed 17434 chars>"
+}

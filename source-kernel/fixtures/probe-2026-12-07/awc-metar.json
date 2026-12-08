@@ -1,0 +1,10 @@
+{
+  "name": "awc-metar",
+  "url": "https://aviationweather.gov/api/data/metar?ids=SBGR,SBSP&format=json&taf=false&hours=1.5",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:06:49.2133934Z",
+  "status": 400,
+  "error": "O código de status da réplica não indica êxito: 400 (Bad Request).",
+  "headers": {},
+  "body_trimmed": ""
+}

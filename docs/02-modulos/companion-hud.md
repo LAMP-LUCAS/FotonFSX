@@ -152,3 +152,46 @@ Rollback: [`docs/rollback.md`](../rollback.md).
 - 
 ode --test packages/companion-hud/tests/unit/{contrast,core,detail,projection,radio,traffic,weather}.test.mjs → PASS 114/114 (baseline e pós-mudança).
 - git status --porcelain registrado antes/depois no hub da execução.
+
+---
+
+## 9. Governança de fontes (Fase B/C+) — integração no HUD
+
+**Status:** entregue na Fase B/C+ (commit base `80707af`, 2026-12-07; documentação atualizada 2026-12-08, Lane D). Paridade Onda 0 preservada: o HUD permanece **somente leitura em relação ao simulador** (nenhum comando ao simulador; rádio com cadeado).
+
+### 9.1 Todas as fontes aparecem no HUD
+- Os **27 fontes** declarados em `source-kernel/registry/sources.yaml` (21 ativos + 6 diferidos) aparecem em "Fontes & Saúde".
+- O que não está no HUD não existe: toda `source_id` do registry tem linha, é selecionável, abre detalhe e expõe config/estado/payload/probe.
+- Fontes `deferred`/sem runtime aparecem com estado honesto (`declarado_sem_runtime`), sem erro e sem dado inventado.
+
+### 9.2 Drill-down (Contexto > Evidências > Config)
+- **Contexto:** tipo, capability, licença, proveniência, `latency_class`.
+- **Evidências:** estado (`ok | degraded | stale | exhausted | auth_required | error | circuit_open | declarado_sem_runtime | offline`), `last_ok`, `last_error`, quota, breaker, `age_s`, `latency_ms`, amostras.
+- **Configuração:** campos do `ui_schema` com label/hint/unidade; "Resetar para padrão do tipo" restaura `instance.params = deepClone(type.defaults)` mantendo `instance_id` e `secretRef`; segredo nunca exibido (apenas "configurado/não configurado").
+
+### 9.3 Config local vs aplicação runtime (Fase B/C)
+- **Config local (HUD):** edição dos params da instância via drill-down; persistida no SQLite do kernel.
+- **Aplicação runtime:** config aplicada via tópicos relay/env nos serviços Python; **overwrite por env** tem precedência sobre config local.
+- Reset por tipo não apaga runtime histórico; revalida.
+
+### 9.4 Modal de auditoria de payload
+- Raw sanitizado + tabela por campo + botão Exportar que gera `.json` com `source_id`.
+- Proveniência explícita (`source, latency_class, age_s, license, quality`).
+- Segredos via `secretRef` mascarado; nunca em claro na UI/WS/blackbox/CSV.
+
+### 9.5 Probe com estado explícito
+- Probe real read-only por instância (timeout/budget); resultado com estado explícito; **sem chamada externa real em modo `offline`**.
+- Reset por tipo disponível.
+
+### 9.6 Estados honestos (sem dado inventado)
+- `declarado_sem_runtime`: fonte sem runtime/endpoint — aparece no HUD, sem erro, sem dado fabricado.
+- `auth_required`: credencial ausente (`secretRef` não configurado).
+- `exhausted`: quota esgotada (com `reset_at`).
+- `stale`: dado antigo em cache — nunca fabricar dado.
+- `offline`: modo sem rede — probe não chama endpoint externo.
+
+### 9.7 Paridade Onda 0 preservada
+- Nenhum comando ao simulador; leitura somente.
+- `sim.state`/`vas.metrics` via WebSocket negociado (mesma porta publicada por `scripts/stack_up.py`).
+- Chip "ONDA 0 · SOMENTE LEITURA" mantido.
+- Regressão: 114/114 testes unitários HUD preservados.

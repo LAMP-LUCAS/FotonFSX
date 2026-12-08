@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "type": "quota.event.v1",
+  "ts_utc": "2026-12-07T12:00:00Z",
+  "source_id": "opensky",
+  "capability": "traffic.vectors",
+  "kind": "exhausted",
+  "remaining": 0,
+  "limit": 400,
+  "ratio": 0,
+  "action": "add-key",
+  "detail": "HTTP 429"
+}

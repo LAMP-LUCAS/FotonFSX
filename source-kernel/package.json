@@ -1,0 +1,22 @@
+{
+  "name": "@foton/source-kernel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "FotonFSX source-kernel: adapters + quota/cache/breaker/provenance (Phase A)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:contract": "node --test tests/contract.test.mjs",
+    "lint:registry": "node scripts/registry-lint.mjs",
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "kernel:once": "node src/publish.mjs --once",
+    "kernel:run": "node src/publish.mjs --interval 30"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.7.0",
+    "yaml": "^2.6.1"
+  }
+}

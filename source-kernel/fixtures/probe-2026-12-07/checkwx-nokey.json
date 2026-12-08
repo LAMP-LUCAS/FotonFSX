@@ -1,0 +1,10 @@
+{
+  "name": "checkwx-nokey",
+  "url": "https://api.checkwx.com/metar/SBGR/decoded",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:06:47.4468101Z",
+  "status": 401,
+  "error": "O código de status da réplica não indica êxito: 401 (Unauthorized).",
+  "headers": {},
+  "body_trimmed": ""
+}

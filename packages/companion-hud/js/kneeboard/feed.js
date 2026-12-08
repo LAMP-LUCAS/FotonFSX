@@ -24,7 +24,7 @@
 
   // Tópicos canônicos como o relay da Lane A publica (o sufixo `.v1` é nome
   // de contrato/arquivo). Aceitamos a variante com `.v1` por tolerância.
-  var TOPICS = ['weather.state', 'traffic.state', 'ortho.basemap', 'sdr.monitor'];
+  var TOPICS = ['weather.state', 'traffic.state', 'ortho.basemap', 'sdr.monitor', 'sources.health', 'quota.event'];
   var TOPIC_ALIASES = {
     'weather.state': 'weather.state',
     'weather.state.v1': 'weather.state',
@@ -33,7 +33,11 @@
     'sdr.monitor': 'sdr.monitor',
     'sdr.monitor.v1': 'sdr.monitor',
     'ortho.basemap': 'ortho.basemap',
-    'ortho.basemap.v1': 'ortho.basemap'
+    'ortho.basemap.v1': 'ortho.basemap',
+    'sources.health': 'sources.health',
+    'sources.health.v1': 'sources.health',
+    'quota.event': 'quota.event',
+    'quota.event.v1': 'quota.event'
   };
   var RECONNECT_MIN_MS = 1000;
   var RECONNECT_MAX_MS = 30000;
@@ -96,6 +100,7 @@
   };
 
   var entries = {};       // topic -> {payload, ts_utc, source, seq, receivedAt}
+  var byKey = {};         // topic -> { key -> entry } (multi-entity: sources.health/quota.event)
   var listeners = [];
   var socket = null;
   var stopped = false;
@@ -150,7 +155,7 @@
       return;
     }
 
-    entries[topic] = {
+        var entry = {
       topic: topic,
       wire_topic: env.topic,
       payload: payload,
@@ -159,6 +164,12 @@
       seq: typeof env.seq === 'number' ? env.seq : null,
       receivedAt: Date.now()
     };
+    entries[topic] = entry;
+    if ((topic === 'sources.health' || topic === 'quota.event') && payload && payload.source_id) {
+      byKey[topic] = byKey[topic] || {};
+      byKey[topic][String(payload.source_id)] = entry;
+    }
+    connection.lastMessageAt = entry.receivedAt;
     connection.messages++;
     notify(topic);
   }
@@ -257,6 +268,18 @@
     return entries[canonicalTopic(topic) || topic] || null;
   }
 
+  function getAll(topic) {
+    var t = canonicalTopic(topic) || topic;
+    var m = byKey[t];
+    if (!m) {
+      var one = entries[t];
+      return one ? [one] : [];
+    }
+    var out = [];
+    for (var k in m) { if (Object.prototype.hasOwnProperty.call(m, k)) out.push(m[k]); }
+    return out;
+  }
+
   function getConnection() {
     return {
       state: connection.state,
@@ -311,6 +334,7 @@
     connect: connect,
     stop: stop,
     get: get,
+    getAll: getAll,
     getConnection: getConnection,
     presence: presence,
     subscribe: function (cb) {

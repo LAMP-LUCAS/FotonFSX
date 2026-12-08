@@ -62,6 +62,8 @@ TOPIC_CONTRACTS = {
     "traffic.state": "traffic.state.v1.json",
     "sdr.monitor": "sdr.monitor.v1.json",
     "ortho.basemap": "ortho.basemap.json",
+    "sources.health": "sources.health.v1.json",
+    "quota.event": "quota.event.v1.json",
 }
 
 # Roteamento por path do WebSocket. Path desconhecido recebe todos os topicos.
@@ -71,6 +73,8 @@ PATH_TOPICS: dict[str, set[str]] = {
     "/traffic": {"traffic.state"},
     "/sdr": {"sdr.monitor"},
     "/basemap": {"ortho.basemap"},
+    "/sources": {"sources.health"},
+    "/quota": {"quota.event"},
 }
 
 

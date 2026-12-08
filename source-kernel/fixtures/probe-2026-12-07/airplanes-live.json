@@ -1,0 +1,10 @@
+{
+  "name": "airplanes-live",
+  "url": "https://api.airplanes.live/v2/point/-23.43/-46.47/25",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:06:44.6761995Z",
+  "status": 403,
+  "error": "O código de status da réplica não indica êxito: 403 (Forbidden).",
+  "headers": {},
+  "body_trimmed": ""
+}

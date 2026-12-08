@@ -1,0 +1,10 @@
+{
+  "name": "adsb-lol",
+  "url": "https://api.adsb.lol/v2/lat/-23.43/-46.47/dist/25",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:06:46.1639371Z",
+  "status": 400,
+  "error": "O código de status da réplica não indica êxito: 400 (Bad Request).",
+  "headers": {},
+  "body_trimmed": ""
+}

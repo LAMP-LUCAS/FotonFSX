@@ -52,6 +52,9 @@ STOP_FILE = LOGS / "stack.stop"
 SIM_BRIDGE_EXE = ROOT / "packages" / "sim-bridge" / "bin" / "Release" / "net8.0" / "win-x86" / "sim-bridge.exe"
 SIM_BRIDGE_PROJ = ROOT / "packages" / "sim-bridge" / "sim-bridge.csproj"
 RELAY_SCRIPT = ROOT / "packages" / "ws-relay" / "relay.py"
+# Publicador de governanca (Q2 hibrido): opcional e desligado por default para
+# nao quebrar a stack atual. Servicos continuam donos de weather/traffic/sdr.
+KERNEL_SCRIPT = ROOT / "source-kernel" / "src" / "publish.mjs"
 HUD_DIR = ROOT / "packages" / "companion-hud"
 ENDPOINT_JS = HUD_DIR / "js" / "endpoint.js"  # default versionado (não sobrescrever)
 ENDPOINT_RUNTIME_JS = HUD_DIR / "js" / "endpoint.runtime.js"  # gerado em runtime (gitignored)
@@ -102,6 +105,16 @@ def tcp_open(port: int, host: str = "127.0.0.1", timeout: float = 0.3) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(timeout)
         return sock.connect_ex((host, port)) == 0
+
+
+def kernel_available() -> tuple[bool, str]:
+    """Governanca pelo kernel so entra quando o runtime Node e o script existem."""
+    if not KERNEL_SCRIPT.is_file():
+        return False, f"{KERNEL_SCRIPT} ausente"
+    node = shutil.which("node")
+    if not node:
+        return False, "node ausente no PATH"
+    return True, node
 
 
 def http_json(url: str, timeout: float = 2.0) -> dict | None:
@@ -557,6 +570,11 @@ def main() -> int:
     parser.add_argument("--drop-existing", action="store_true", help="Não pergunta: derruba bridge/stack existente")
     parser.add_argument("--keep-existing", action="store_true", help="Não pergunta: mantém/reutiliza o existente")
     parser.add_argument("--status", action="store_true", help="Somente inspeciona a stack em execução")
+    parser.add_argument(
+        "--with-kernel",
+        action="store_true",
+        help="Sobe o source-kernel como publicador de governanca (type/instance/health/quota/config/payload/probe)",
+    )
     args = parser.parse_args()
 
     if args.status:
@@ -578,6 +596,16 @@ def main() -> int:
         os.environ[key] = f"{current},{bypass}".strip(",")
 
     py = sys.executable
+    usar_kernel = args.with_kernel or os.environ.get("FOTON_WITH_KERNEL", "").strip().lower() in {
+        "1", "true", "sim", "yes",
+    }
+    if usar_kernel:
+        disponivel, detalhe = kernel_available()
+        if not disponivel:
+            log("WARN", f"source-kernel indisponivel ({detalhe}); stack segue sem publicador de governanca.")
+            usar_kernel = False
+        else:
+            log("OK", f"governanca habilitada via source-kernel ({detalhe})")
     log("INFO", "FotonFSX stack-up | modo=" + ("replay" if args.replay else "live"))
 
     ok, reason = preflight(py)
@@ -669,6 +697,13 @@ def main() -> int:
             "--ingest-port", str(ingest_port),
             "--upstream", f"ws://localhost:{bridge_port}/sim",
         ]),
+    ])
+    # Kernel publica GOVERNANCA (source.type/instance/health/quota/config/payload/
+    # probe); os servicos publicam dominio. Um dono por capability, sem drift.
+    if usar_kernel:
+        env["FOTON_INGEST_URL"] = ingest_url
+        specs.append(("source-kernel", ["node", str(KERNEL_SCRIPT), "--interval", "30"]))
+    specs.extend([
         ("companion-hud", [
             py, "-m", "http.server", str(hud_port), "--directory", str(HUD_DIR),
         ]),
@@ -727,12 +762,20 @@ def main() -> int:
                 "bridge_ws": f"ws://127.0.0.1:{bridge_port}/sim",
                 "ingest": ingest_url,
                 "health": health_url,
-                "kneeboard_paths": ["/weather", "/traffic", "/sdr", "/basemap"],
+                "kneeboard_paths": ["/weather", "/traffic", "/sdr", "/basemap", "/sources"],
+                "governance_publisher": "source-kernel" if usar_kernel else "servicos+runtime",
                 "services": pids,
             })
             log("OK", f"HUD em http://127.0.0.1:{hud_port} | WS em ws://127.0.0.1:{relay_port}/sim")
 
             log("STEP", "5/6 SUPERVISE — fail-fast; Ctrl+C encerra tudo")
+            if usar_kernel:
+                def kernel_publicou() -> bool:
+                    data = http_json(health_url) or {}
+                    return (data.get("published") or {}).get("sources.health", 0) > 0
+
+                if not wait_until("source-kernel (governanca)", kernel_publicou, 15.0, interval=1.0):
+                    log("WARN", "source-kernel nao publicou sources.health em 15s; governanca pode estar incompleta.")
             # Serviços externos publicam mesmo degradados; esperamos o primeiro envelope
             # de cada tópico, mas não derrubamos a stack se a internet estiver offline.
             def all_published() -> bool:

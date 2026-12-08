@@ -1,0 +1,11 @@
+{
+  "name": "rainviewer",
+  "url": "https://api.rainviewer.com/public/weather-maps.json",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:06:40.2209086Z",
+  "status": 200,
+  "latency_ms": null,
+  "headers": {},
+  "body_sha256": null,
+  "body_trimmed": "{\"version\":\"2.0\",\"generated\":1796645126,\"host\":\"https://tilecache.rainviewer.com\",\"radar\":{\"past\":[{\"time\":1796637600,\"path\":\"/v2/radar/3fc6f4a07af0\"},{\"time\":1796638200,\"path\":\"/v2/radar/c9ccc5a24e26\"},{\"time\":1796638800,\"path\":\"/v2/radar/93f633bca8b8\"},{\"time\":1796639400,\"path\":\"/v2/radar/9c149d4d6e5f\"},{\"time\":1796640000,\"path\":\"/v2/radar/a8de2bd9b50b\"},{\"time\":1796640600,\"path\":\"/v2/radar/af0a5b7b67ab\"},{\"time\":1796641200,\"path\":\"/v2/radar/57da165ec7bf\"},{\"time\":1796641800,\"path\":\"/v2/radar/5f84f30fc3a5\"},{\"time\":1796642400,\"path\":\"/v2/radar/f8e8cb6756f4\"},{\"time\":1796643000,\"path\":\"/v2/radar/70a2c6b46538\"},{\"time\":1796643600,\"path\":\"/v2/radar/32a210d1bf05\"},{\"time\":1796644200,\"path\":\"/v2/radar/e36602a92158\"},{\"time\":1796644800,\"path\":\"/v2/radar/e3f417c072c5\"}],\"nowcast\":[]},\"satellite\":{\"infrared\":[]}}"
+}

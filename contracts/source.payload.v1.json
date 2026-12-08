@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.payload.v1.json",
+  "title": "SourcePayloadV1",
+  "description": "Payload integral sanitizado de uma instancia para auditoria na HUD (Q4). Nenhum segredo em claro.",
+  "type": "object",
+  "required": ["version", "type", "instance_id", "type_id", "payload", "provenance"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.payload.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "instance_id": { "type": "string", "minLength": 1 },
+    "source_id": { "type": ["string", "null"] },
+    "type_id": { "type": "string", "minLength": 1 },
+    "observed_at": { "type": ["string", "null"] },
+    "content_type": { "type": ["string", "null"] },
+    "payload": { "type": "object" },
+    "raw": { "type": ["object", "null"] },
+    "fields": { "type": "array", "items": { "type": "object" } },
+    "config_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{8,64}$" },
+    "provenance": { "type": "object" },
+    "redacted_fields": { "type": "array", "items": { "type": "string" } }
+  }
+}

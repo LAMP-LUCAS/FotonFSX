@@ -1,0 +1,26 @@
+{
+  "name": "openaq-nokey",
+  "url": "https://api.openaq.org/v3/locations?coordinates=-23.43,-46.47&radius=25000",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:35.290233+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 401,
+  "headers": {
+    "Server": "CloudFront",
+    "Date": "Mon, 07 Dec 2026 12:05:35 GMT",
+    "Content-Length": "86",
+    "Connection": "close",
+    "Content-Type": "application/json",
+    "X-Cache": "Error from cloudfront",
+    "Via": "1.1 8d8b98e41bc0d0ab00dd388bf4711d20.cloudfront.net (CloudFront)",
+    "X-Amz-Cf-Pop": "GRU3-P3",
+    "Alt-Svc": "h3=\":443\"; ma=86400",
+    "X-Amz-Cf-Id": "ictzo3LHJI8dWj_sj_m8t6Y3AzzcFzs6Gdb7fmG8uNAujXvXLgjPWg=="
+  },
+  "latency_ms": null,
+  "body_sha256": "54fce41197d7e4e5a3a8c3cbb9617976606b1cc40a32d4792144aefd6be9f72d",
+  "body_trimmed": "{\"message\": \"Unauthorized. A valid API key must be provided in the X-API-Key header.\"}",
+  "error": "HTTP Error 401: Unauthorized"
+}

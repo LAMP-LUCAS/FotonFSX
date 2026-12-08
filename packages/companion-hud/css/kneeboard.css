@@ -253,11 +253,12 @@
 
 @media (max-width: 640px) {
   #kneeboard {
+    top: 112px;
     left: 12px;
     right: auto;
     width: calc(100vw - 24px);
     bottom: 190px;
-    max-height: calc(100vh - 266px); /* 76 top + 190 bottom */
+    max-height: calc(100vh - 302px); /* 112 top + 190 bottom */
   }
 }
 

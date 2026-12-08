@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "type": "sources.health.v1",
+  "ts_utc": "2026-12-07T12:00:00Z",
+  "source_id": "adsbfi",
+  "capability": "traffic.vectors",
+  "chain": ["sdr-local", "adsbfi", "airplanes-live", "adsb-lol", "opensky", "replay-local"],
+  "active": "adsbfi",
+  "state": "ok",
+  "breaker": { "state": "closed", "failuresInWindow": 0, "openUntil": null },
+  "quota": { "sourceId": "adsbfi", "credentialId": "anon", "remaining": null, "limit": null, "ratio": null },
+  "cache": { "state": "fresh", "age_s": 0 },
+  "latency_ms": 120,
+  "reason": null
+}

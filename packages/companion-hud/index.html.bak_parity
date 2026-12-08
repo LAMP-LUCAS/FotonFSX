@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plêiades FSX — Companion HUD</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Nível 1 (Contexto): Barra superior compacta com status, aviônicos e VAS -->
+  <header id="hud-topbar" class="hud-topbar" role="banner">
+    <div id="status" class="status-badge" title="Estado da conexão e proveniência dos dados">
+      <span class="dot"></span>
+      <span class="status-text">Desconectado</span>
+      <span class="status-provenance" data-provenance="OFFLINE">OFFLINE</span>
+    </div>
+
+    <div id="telemetry" class="telemetry-strip" aria-label="Aviônicos primários">
+      <div class="telemetry-item">
+        <span class="label">ALT</span>
+        <span class="value" id="tel-alt">--</span>
+        <span class="unit">ft</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">IAS</span>
+        <span class="value" id="tel-ias">--</span>
+        <span class="unit">kts</span>
+      </div>
+      <div class="telemetry-item">
+        <span class="label">HDG</span>
+        <span class="value" id="tel-hdg">--</span>
+        <span class="unit">&#176;</span>
+      </div>
+    </div>
+
+    <div id="vas-panel" class="vas-panel vas-compact">
+      <div class="vas-header">
+        <span class="vas-label">VAS</span>
+        <span class="vas-value" id="vas-value">-- GiB</span>
+        <span class="vas-badge" id="vas-badge">--</span>
+      </div>
+      <div class="vas-bar">
+        <div class="vas-fill" id="vas-fill"></div>
+      </div>
+      <div class="vas-meta">
+        <span id="vas-pct">0%</span>/4.00 GiB · <span id="vas-ram">-- MB</span>
+      </div>
+    </div>
+
+    <button id="kb-toggle-btn" class="hud-btn" type="button" data-action="kb:toggle" title="Mostrar/ocultar Kneeboard">
+      Kneeboard
+    </button>
+    <button id="btn-settings" class="hud-btn" type="button" title="Configurações e fontes" aria-haspopup="dialog" aria-expanded="false">
+      Config
+    </button>
+  </header>
+
+  <!-- Ferramentas de interação no mapa (Follow, Pan, Presets de Zoom) -->
+  <div id="map-dock" class="map-dock">
+    <div id="map-controls" class="map-controls" role="toolbar" aria-label="Controles do mapa">
+      <button id="btn-follow" class="map-btn active" type="button" data-action="map:follow" title="Seguir aeronave">Follow</button>
+      <div class="map-sep"></div>
+      <button id="btn-zoom-app" class="map-btn" type="button" data-action="map:zoom" data-action-arg="14" title="Zoom Aproximação (14)">APP</button>
+      <button id="btn-zoom-tma" class="map-btn" type="button" data-action="map:zoom" data-action-arg="11" title="Zoom Terminal (11)">TMA</button>
+      <button id="btn-zoom-enr" class="map-btn" type="button" data-action="map:zoom" data-action-arg="8" title="Zoom Rota (8)">ENR</button>
+      <div class="map-sep"></div>
+      <button id="btn-zoom-in" class="map-btn" type="button" data-action="map:zoom-in" title="Aumentar zoom">+</button>
+      <button id="btn-zoom-out" class="map-btn" type="button" data-action="map:zoom-out" title="Diminuir zoom">−</button>
+      <div class="map-sep"></div>
+      <button id="btn-layer-sat" class="map-btn active" type="button" data-action="map:layer" data-action-arg="sat" title="Fotogrametria (ESRI Satélite)">SAT</button>
+      <button id="btn-layer-topo" class="map-btn" type="button" data-action="map:layer" data-action-arg="topo" title="Topografia e relevo (OpenTopoMap)">TOPO</button>
+      <button id="btn-layer-osm" class="map-btn" type="button" data-action="map:layer" data-action-arg="osm" title="Mapa político e vias (OSM)">OSM</button>
+      <div class="map-sep"></div>
+      <button id="btn-toggle-rings" class="map-btn active" type="button" data-action="map:rings" title="Mostrar/ocultar anéis de distância (NM)">Anéis</button>
+      <button id="btn-toggle-traffic" class="map-btn active" type="button" data-action="map:traffic" title="Mostrar/ocultar tráfego no mapa">Tráfego</button>
+    </div>
+
+    <!-- Legenda compacta: visibilidade derivada das classes .active dos
+         botões acima (CSS :has, sem JS novo). -->
+    <div id="map-legend" class="map-legend" role="note" aria-label="Legenda das camadas do mapa">
+      <span class="map-legend-item map-legend-rings" title="Anéis de distância em milhas náuticas (NM)">
+        <svg class="map-legend-glyph" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5"></circle>
+          <circle cx="8" cy="8" r="3"></circle>
+        </svg>
+        <span class="map-legend-label">Anéis</span>
+        <span class="map-legend-value">NM</span>
+      </span>
+      <span class="map-legend-item map-legend-traffic" title="Marcadores de tráfego ADS-B no entorno">
+        <svg class="map-legend-glyph" viewBox="-8 -8 16 16" aria-hidden="true">
+          <polygon points="0,-7 4.5,6 0,3 -4.5,6"></polygon>
+        </svg>
+        <span class="map-legend-label">Tráfego</span>
+        <span class="map-legend-value">ADS-B</span>
+      </span>
+    </div>
+  </div>
+
+  <!-- Vendor: projeção Web Mercator (Leaflet-like mínimo, sem CDN) -->
+  <script src="public/vendor/leaflet/leaflet.min.js"></script>
+  <!-- Porta WS: endpoint.js (default versionado, 9001) + endpoint.runtime.js
+       (gerado por scripts/stack_up.py quando a porta negociada difere; gitignored).
+       O runtime sobrescreve o default sem sujar o working tree. -->
+  <script src="js/endpoint.js"></script>
+  <script src="js/endpoint.runtime.js" onerror="/* sem runtime: usa default */"></script>
+  <!-- Runtime canônico: registro de módulos, eventos e ações declarativas -->
+  <script src="js/core.js"></script>
+  <script src="js/ws-client.js"></script>
+  <!-- Fundação M0 (o0): validadores -> store -> transporte -> loop -> projeção.
+       O store só aceita quadros que passam em js/core/validators.js. -->
+  <script src="js/core/validators.js"></script>
+  <script src="js/core/store.js"></script>
+  <script src="js/core/transport.js"></script>
+  <script src="js/core/loop.js"></script>
+  <script src="js/render/space3d.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/vas-panel.js"></script>
+  <script src="js/telemetry.js"></script>
+  <script src="js/main.js"></script>
+
+  <!-- Kneeboard (FATIA 1): Nível 2 (Evidências) + Nível 3 (Detalhes) -->
+  <!-- Configurações (expõe parâmetros antes hardcoded) -->
+  <div id="settings-modal" class="settings-modal" aria-hidden="true">
+    <div class="settings-card glass-panel" role="dialog" aria-modal="true" aria-label="Configurações">
+      <div class="settings-head">
+        <div>
+          <div class="settings-title">Configurações</div>
+          <div class="settings-sub">Parâmetros locais (persistidos no navegador). Sem segredos no HUD.</div>
+        </div>
+        <button id="btn-settings-close" class="hud-btn" type="button">Fechar</button>
+      </div>
+      <div class="settings-grid">
+        <section class="settings-section">
+          <div class="settings-section-title">Conexão / Fonte</div>
+          <label class="settings-field"><span>WebSocket (relay)</span><input id="cfg-ws-url" class="settings-input" type="text" spellcheck="false" placeholder="ws://127.0.0.1:9001/sim"></label>
+        </section>
+        <section class="settings-section">
+          <div class="settings-section-title">Tráfego</div>
+          <label class="settings-field"><span>Raio (NM)</span><input id="cfg-traffic-radius" class="settings-input" type="number" min="5" max="250" step="5"></label>
+          <label class="settings-field"><span>Filtro altitude máx (ft)</span><input id="cfg-traffic-alt-max" class="settings-input" type="number" min="0" max="60000" step="500" placeholder="(sem limite)"></label>
+          <label class="settings-field"><span>Atualização / polling (s)</span><input id="cfg-traffic-poll" class="settings-input" type="number" min="2" max="120" step="1"></label>
+          <label class="settings-field settings-check"><input id="cfg-traffic-follow-sim" type="checkbox"><span>Centralizar no avião (follow-sim)</span></label>
+        </section>
+        <section class="settings-section">
+          <div class="settings-section-title">Clima / METAR</div>
+          <label class="settings-field"><span>Estação METAR (ICAO)</span><input id="cfg-metar-station" class="settings-input" type="text" maxlength="4" placeholder="SBGR"></label>
+          <label class="settings-field"><span>GPS / posição (lat,lon)</span><input id="cfg-gps-pos" class="settings-input" type="text" placeholder="-23.43,-46.47"></label>
+          <label class="settings-field"><span>Atualização clima (s)</span><input id="cfg-weather-poll" class="settings-input" type="number" min="30" max="600" step="10"></label>
+        </section>
+        <section class="settings-section">
+          <div class="settings-section-title">Rádio / SDR</div>
+          <label class="settings-field"><span>Banda</span>
+            <select id="cfg-radio-band" class="settings-input">
+              <option value="air">AIR (COM aviação)</option>
+              <option value="vhf">VHF</option>
+              <option value="uhf">UHF</option>
+              <option value="hf">HF</option>
+            </select>
+          </label>
+          <label class="settings-field"><span>Frequência (MHz)</span><input id="cfg-radio-freq" class="settings-input" type="text" placeholder="118.000"></label>
+          <label class="settings-field"><span>Lateralidade / modo</span>
+            <select id="cfg-radio-mode" class="settings-input">
+              <option value="AM">AM</option>
+              <option value="FM">FM</option>
+              <option value="LSB">LSB</option>
+              <option value="USB">USB</option>
+            </select>
+          </label>
+        </section>
+        <section class="settings-section">
+          <div class="settings-section-title">Radar / Camadas</div>
+          <label class="settings-field"><span>Atualização radar (s)</span><input id="cfg-radar-poll" class="settings-input" type="number" min="60" max="3600" step="30"></label>
+          <label class="settings-field settings-check"><input id="cfg-radar-enabled" type="checkbox"><span>Radar de precipitação habilitado</span></label>
+        </section>
+        <section class="settings-section">
+          <div class="settings-section-title">Fontes de dados / BYOK</div>
+          <div class="settings-note">Chaves são locais (BYOK) e nunca vão ao HUD/WS/log. Configure pelo CLI do source-kernel.</div>
+          <div class="settings-kv"><span>OPENSKY</span><code>node source-kernel/src/keys.mjs set OPENSKY_CLIENT_ID &lt;valor&gt;</code></div>
+          <div class="settings-kv"><span>Status BYOK</span><span id="cfg-byok-status" class="settings-muted">ver painel Fontes no Kneeboard</span></div>
+          <div class="settings-actions">
+            <button id="btn-settings-save" class="hud-btn" type="button">Salvar</button>
+            <button id="btn-settings-reset" class="hud-btn" type="button">Restaurar padrões</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Shell analítico (mockup-aligned): drawer + alert center -->
+  <div id="drawer" class="drawer glass" aria-label="Painel analítico">
+    <div class="drawer-tabs" role="tablist" aria-label="Ferramentas analíticas">
+      <button class="drawer-tab active" data-pane="avionics" role="tab" aria-selected="true">Aviônicos</button>
+      <button class="drawer-tab" data-pane="profile" role="tab" aria-selected="false">Perfil</button>
+      <button class="drawer-tab" data-pane="space3d" role="tab" aria-selected="false">3D</button>
+      <button class="drawer-tab" data-pane="charts" role="tab" aria-selected="false">Gráficos</button>
+      <div class="drawer-spacer"></div>
+      <button id="btn-alerts" class="hud-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Central de alertas">Alertas <span id="alert-count" class="alert-badge hidden">0</span></button>
+      <button id="drawer-toggle" class="hud-btn" type="button" aria-expanded="true" title="Recolher/expandir">▾</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-pane active" data-pane="avionics" role="tabpanel">
+        <div class="avionics-strip">
+          <div class="av-card"><div class="av-k">ALT</div><div class="av-v" id="av-alt">--</div><div class="av-s">ft</div></div>
+          <div class="av-card"><div class="av-k">IAS</div><div class="av-v" id="av-ias">--</div><div class="av-s">kt</div></div>
+          <div class="av-card"><div class="av-k">HDG</div><div class="av-v" id="av-hdg">--</div><div class="av-s">°</div></div>
+          <div class="av-card"><div class="av-k">VS</div><div class="av-v" id="av-vs">--</div><div class="av-s">fpm</div></div>
+          <div class="av-card"><div class="av-k">GS</div><div class="av-v" id="av-gs">--</div><div class="av-s">kt</div></div>
+          <div class="av-card"><div class="av-k">GPS</div><div class="av-v av-v-sm" id="av-gps">--</div><div class="av-s">lat,lon</div></div>
+          <div class="av-card"><div class="av-k">FONTE</div><div class="av-v av-v-sm" id="av-source">--</div><div class="av-s" id="av-age">--</div></div>
+        </div>
+      </div>
+      <div class="drawer-pane" data-pane="profile" role="tabpanel">
+        <div class="canvas-wrap"><canvas id="profile-canvas" class="drawer-canvas" aria-label="Perfil vertical"></canvas><div class="canvas-note">Perfil vertical (altitude/tempo) — alimentado pelo store/telemetria.</div></div>
+      </div>
+      <div class="drawer-pane" data-pane="space3d" role="tabpanel">
+        <div class="canvas-wrap"><canvas id="space-canvas" class="drawer-canvas" aria-label="Espaço aéreo 3D"></canvas><div class="canvas-note">Vista 3D (projeção local) — aeronave própria + tráfego no raio configurado.</div></div>
+      </div>
+      <div class="drawer-pane" data-pane="charts" role="tabpanel">
+        <div class="charts-grid">
+          <div class="chart-card"><div class="chart-title">Altitude (ft)</div><canvas id="chart-alt" class="chart-canvas"></canvas></div>
+          <div class="chart-card"><div class="chart-title">Velocidade (kt)</div><canvas id="chart-spd" class="chart-canvas"></canvas></div>
+          <div class="chart-card"><div class="chart-title">Razão (fpm)</div><canvas id="chart-vs" class="chart-canvas"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="alert-popover" class="popover glass" role="dialog" aria-label="Central de alertas" aria-modal="false">
+    <div class="pop-head"><div class="pop-title">Alertas</div><button id="btn-alerts-close" class="hud-btn" type="button">Fechar</button></div>
+    <div class="pop-body"><div id="alert-list" class="alert-list"></div><div id="alert-empty" class="alert-empty">Nenhum alerta ativo.</div></div>
+  </div>
+  <div id="kneeboard" class="kneeboard" role="region" aria-label="Kneeboard — painéis de fontes externas"></div>
+  <script src="js/kneeboard/util.js"></script>
+  <script src="js/kneeboard/registry.js"></script>
+  <!-- Descoberta de painéis: ondas 1-4 só criam js/kneeboard/panels/<id>.js
+       e registram via HUD_KNEEBOARD.registerPanel; não editam este HTML. -->
+  <script src="js/kneeboard/loader.js"></script>
+  <script src="js/kneeboard/feed.js"></script>
+  <script src="js/kneeboard/panels/sources.js"></script>
+  <script src="js/kneeboard/panels/basemap.js"></script>
+  <script src="js/kneeboard/panels/weather.js"></script>
+  <script src="js/kneeboard/panels/traffic.js"></script>
+  <script src="js/kneeboard/panels/sdr.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/shell.js"></script>
+</body>
+</html>

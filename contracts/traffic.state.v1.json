@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://fotonfsx.local/contracts/traffic.state.v1.json",
   "title": "TrafficStateV1",
-  "description": "Estado de trafego aereo externo read-only publicado no WS 9001 (topico 'traffic.state'). Primaria: OpenSky Network; fallback: receptor ADS-B local dump1090-compativel (:8080/json, L-W4). Queda das duas fontes publica 'degraded: true' com 'stale: true' para o ultimo conjunto conhecido.",
+  "description": "Estado de trafego aereo externo read-only publicado no WS 9001 (topico 'traffic.state'). Primaria: OpenSky/adsb.fi; fallbacks: airplanes.live, OpenSky anon, receptor ADS-B local dump1090-compativel (:8080/json, L-W4). Queda das duas fontes publica 'degraded: true' com 'stale: true' para o ultimo conjunto conhecido.",
   "type": "object",
   "required": [
     "source",
@@ -19,7 +19,14 @@
   "properties": {
     "source": {
       "type": "string",
-      "enum": ["opensky", "dump1090", "none"],
+      "enum": [
+        "opensky",
+        "dump1090",
+        "adsbfi",
+        "airplanes-live",
+        "opensky-anon",
+        "none"
+      ],
       "description": "Fonte dos dados exibidos. 'none' quando nenhuma fonte respondeu e nao ha dado anterior."
     },
     "observed_at": {
@@ -32,7 +39,10 @@
       "description": "true quando a fonte primaria falhou ou quando os dados estao stale."
     },
     "reason": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "maxLength": 500,
       "description": "Motivo legivel da degradacao. null quando degraded == false."
     },
@@ -43,13 +53,34 @@
     "bbox": {
       "type": "object",
       "description": "Caixa geografica consultada (derivada de lat/lon/raio fornecidos pelo consumidor).",
-      "required": ["lat_min", "lat_max", "lon_min", "lon_max"],
+      "required": [
+        "lat_min",
+        "lat_max",
+        "lon_min",
+        "lon_max"
+      ],
       "additionalProperties": false,
       "properties": {
-        "lat_min": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
-        "lat_max": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
-        "lon_min": { "type": "number", "minimum": -180.0, "maximum": 180.0 },
-        "lon_max": { "type": "number", "minimum": -180.0, "maximum": 180.0 }
+        "lat_min": {
+          "type": "number",
+          "minimum": -90.0,
+          "maximum": 90.0
+        },
+        "lat_max": {
+          "type": "number",
+          "minimum": -90.0,
+          "maximum": 90.0
+        },
+        "lon_min": {
+          "type": "number",
+          "minimum": -180.0,
+          "maximum": 180.0
+        },
+        "lon_max": {
+          "type": "number",
+          "minimum": -180.0,
+          "maximum": 180.0
+        }
       }
     },
     "range_nm": {
@@ -88,26 +119,46 @@
             "description": "Endereco ICAO 24-bit em minusculas."
           },
           "callsign": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 8,
             "description": "Indicativo de chamada quando presente."
           },
-          "lat": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
-          "lon": { "type": "number", "minimum": -180.0, "maximum": 180.0 },
+          "lat": {
+            "type": "number",
+            "minimum": -90.0,
+            "maximum": 90.0
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180.0,
+            "maximum": 180.0
+          },
           "alt_ft": {
-            "type": ["number", "null"],
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": -2000.0,
             "maximum": 100000.0,
             "description": "Altitude barometrica em pes; null quando desconhecida."
           },
           "ground_speed_kt": {
-            "type": ["number", "null"],
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": 0.0,
             "maximum": 1200.0,
             "description": "Velocidade de solo em nos."
           },
           "heading_deg": {
-            "type": ["number", "null"],
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": 0.0,
             "exclusiveMaximum": 360.0,
             "description": "Rumo verdadeiro em graus (0 <= x < 360)."
@@ -117,7 +168,10 @@
             "description": "true quando a aeronave esta no solo."
           },
           "age_s": {
-            "type": ["number", "null"],
+            "type": [
+              "number",
+              "null"
+            ],
             "minimum": 0.0,
             "description": "Idade da posicao em segundos, quando a fonte informa 'seen'."
           }

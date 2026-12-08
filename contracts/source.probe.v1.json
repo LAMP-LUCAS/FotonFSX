@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.probe.v1.json",
+  "title": "SourceProbeV1",
+  "description": "Resultado de probe REAL read-only (Q5), com timeout/budget. Nunca inclui corpo/headers/segredos.",
+  "type": "object",
+  "required": ["version", "type", "instance_id", "ok"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.probe.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "instance_id": { "type": "string", "minLength": 1 },
+    "source_id": { "type": ["string", "null"] },
+    "type_id": { "type": ["string", "null"] },
+    "ok": { "type": "boolean" },
+    "status": { "type": ["integer", "null"] },
+    "latency_ms": { "type": ["number", "null"] },
+    "age_s": { "type": ["number", "null"] },
+    "reason": { "type": ["string", "null"] },
+    "budget_ms": { "type": ["number", "null"] },
+    "via": { "type": ["string", "null"] },
+    "provenance": { "type": "object" },
+    "redacted_fields": { "type": "array", "items": { "type": "string" } }
+  }
+}

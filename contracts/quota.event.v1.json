@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/quota.event.v1.json",
+  "title": "QuotaEventV1",
+  "type": "object",
+  "required": ["version", "type", "ts_utc", "source_id", "kind"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "quota.event.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "source_id": { "type": "string", "minLength": 1 },
+    "capability": { "type": ["string", "null"] },
+    "kind": { "enum": ["warn", "exhausted", "recovered", "auth-required", "auth-ok"] },
+    "remaining": { "type": ["number", "null"] },
+    "limit": { "type": ["number", "null"] },
+    "ratio": { "type": ["number", "null"] },
+    "action": { "type": ["string", "null"] },
+    "detail": { "type": ["string", "null"] }
+  }
+}

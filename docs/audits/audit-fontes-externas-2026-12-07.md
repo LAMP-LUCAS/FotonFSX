@@ -83,3 +83,68 @@ Eventos: enable/disable, probe/fetch ok/fail, quota 429/remaining, cache fresh/s
 - Nenhum segredo em WS/blackbox/log/UI.
 - Um tipo suporta múltiplas instâncias sem duplicar adapter.
 - Um dono único por tópico/capability (sem drift).
+
+---
+
+## 8. Fase B/C+ (concluída) — fontes conectadas ao runtime real com contrato comum
+
+**Base:** commit `80707af` (2026-12-07). **Execução:** 2026-12-08, Lane D (documentação), após K/R/H reportarem DONE.
+
+### 8.1 O que foi entregue
+
+| Item | Entrega |
+|---|---|
+| Fontes no HUD | Todos os 27 fontes declarados em `source-kernel/registry/sources.yaml` (21 ativos + 6 diferidos) aparecem em "Fontes & Saúde", são selecionáveis, abrem detalhe e expõem config/estado/payload/probe. O que não está no HUD não existe. |
+| Contrato comum v1 | `source.type.v1`, `source.instance.v1`, `sources.health.v1`, `quota.event.v1`, `source.payload.v1`, `source.probe.v1`, `source.config.v1` publicados no relay com allowlist/validação. |
+| Modelo Tipo × Instância × Estado | `SourceType` (estático, versionado, a partir de `sources.yaml`: capability, schema de params, auth_mode, quota/cache/breaker, normalização, licença, ui_schema); `SourceInstance` (mutável: `instance_id`, `type_id`, `enabled`, `label`, `params`, `secretRef`, `priority`, `overrides`); `SourceRuntimeState` (somente leitura: `state`, `reason`, `latency_ms`, `age_s`, `breaker_state`, `quota_remaining/reset_at`, `last_ok_at`, `last_error`, `active_in_chain`, `provenance`). |
+| Adapters data-driven | Adapters genéricos HTTP/JSON/CSV/texto guiados por `sources.yaml` para todas as fontes com endpoint/template. Fontes `deferred`/sem endpoint aparecem com estado honesto (`declarado_sem_runtime`), sem erro e sem dado inventado. |
+| Vault / segredos | Vault criptografado + `secretRef` mascarado. Nenhum segredo em UI/log/WS/blackbox/CSV; só referência mascarada. |
+| Probe real | Probe read-only por instância, com timeout/budget; sem chamada externa real em modo `offline`. |
+| HUD | 27 fontes listadas e auditáveis; cada fonte com estado, health/quota, payload e config; drill-down Contexto/Evidências/Config; modal de auditoria de payload (raw sanitizado + tabela de campos + export `.json`); reset por tipo. |
+| Config aplicável | Fonte única de verdade: SQLite do kernel + tópicos via relay; edição na HUD; aplicação via env/reload nos serviços Python; overwrite por env. |
+
+### 8.2 Contratos comuns v1 (publicados no relay)
+
+| Contrato | Tópico | Dono | Conteúdo |
+|---|---|---|---|
+| `source.type.v1` | `source.type` | source-kernel | Definição estática do tipo (capability, schema, auth, quota, licença, ui_schema). |
+| `source.instance.v1` | `source.instance` | source-kernel | Instância do usuário (`instance_id`, `type_id`, `enabled`, `label`, `params`, `secretRef`). |
+| `sources.health.v1` | `sources.health` | source-kernel (governança) + serviços (próprio domain health/quota) | Estado runtime por instância: `state`, `reason`, `latency_ms`, `age_s`, breaker, quota. |
+| `quota.event.v1` | `quota.event` | source-kernel + serviços | Eventos de cota (429, `exhausted`, `reset_at`). |
+| `source.payload.v1` | `source.payload` | source-kernel | Payload integral sanitizado por instância, com proveniência/contrato/timestamp. |
+| `source.probe.v1` | `source.probe` | source-kernel | Resultado real do probe read-only (latency/age/estado), sem chamada externa em `offline`. |
+| `source.config.v1` | `source.config` | source-kernel (SQLite) + relay | Aplicação de config por instância via env/reload; overwrite por env. |
+
+### 8.3 Modelo Tipo × Instância × Estado (FSM)
+
+`disabled → idle → starting → ok | degraded | stale | exhausted | auth_required | error | circuit_open`
+
+Regras de estado honesto:
+- `deferred` / sem endpoint / sem runtime: `declarado_sem_runtime` — aparece no HUD, sem erro, sem dado fabricado.
+- `auth_required`: credencial ausente (ex.: `secretRef` não configurado); ação de remediação exposta.
+- `exhausted`: 429/quota esgotada (com `reset_at`).
+- `stale`: dado antigo em cache — nunca fabricar dado.
+- `circuit_open`: falhas repetidas (breaker).
+- `offline`: modo sem rede — probe não chama endpoint externo; estado explícito.
+
+### 8.4 UX entregue (HUD)
+
+- **Fontes & Saúde (Evidências):** lista por instância (`label`, `type`, badge de estado, `age_s`, `latency/quota`, `reason` curta). Ações: Detalhar / Ativar-desativar / Reset padrão.
+- **Drill-down (Detalhes):** Contexto (tipo/capability/licença/proveniência) → Evidências (health/quota/breaker/erros/amostras) → Configuração (campos do `ui_schema` + "Resetar para padrão do tipo"). Segredo nunca exibido; apenas "configurado/não configurado".
+- **Modal de auditoria de payload:** raw sanitizado + tabela por campo + botão Exportar que gera `.json` com `source_id`. Redação aplicada (segredos mascarados).
+- **Probe:** resultado real com estado explícito; reset por tipo; estados honestos para `deferred`/`auth_required`/`offline`.
+
+### 8.5 Evidência rastreável (comandos e resultados)
+
+Todas as asserções de status abaixo citam comando e resultado, executadas sobre o commit base `80707af`:
+
+| Gate | Comando | Resultado |
+|---|---|---|
+| K1 contrato comum + testes kernel | `node --test source-kernel/tests/*.test.mjs` | `37/37` PASS |
+| K1 lint de registry | `npm --prefix source-kernel run lint:registry` | exit 0 |
+| K2 vault/redaction + secret scan | `node source-kernel/scripts/secret-scan.mjs` | exit 0 (nenhum segredo em claro) |
+| H1/H2 todas as sources + payload audit | `node --test packages/companion-hud/tests/unit/{contrast,core,detail,projection,radio,traffic,weather}.test.mjs` | `114/114` PASS (baseline preservada) |
+| R1 allowlist/contratos + serviços | `py -3 -m pytest packages/ws-relay/tests packages/weather-svc/tests packages/traffic-svc/tests packages/sdr-stub/tests -q` | `21/21` PASS |
+| Shell sintaxe | `node --check packages/companion-hud/js/shell.js` | exit 0 |
+
+**Regra de ouro aplicada:** fonte sem runtime aparece com estado honesto (`declarado_sem_runtime` / `auth_required` / `exhausted`); nenhum dado inventado; nenhum segredo exposto.

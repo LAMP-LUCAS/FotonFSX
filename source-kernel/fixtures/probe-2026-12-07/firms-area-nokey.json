@@ -1,0 +1,25 @@
+{
+  "name": "firms-area-nokey",
+  "url": "https://firms.modaps.eosdis.nasa.gov/api/area/csv/MISSING_KEY/VIIRS_SNPP_NRT/-47,-24,-46,-23/1",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:19.470237+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 400,
+  "headers": {
+    "Server": "nginx",
+    "Date": "Mon, 07 Dec 2026 12:05:20 GMT",
+    "Content-Type": "text/plain;charset=UTF-8",
+    "Transfer-Encoding": "chunked",
+    "Connection": "close",
+    "X-Frame-Options": "SAMEORIGIN",
+    "X-Content-Type-Options": "nosniff",
+    "Request-ID": "595748ca5ae54453abde5c6cccc228f8",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
+  },
+  "latency_ms": null,
+  "body_sha256": "9382ea9009e0297d5f4bfb4f71e0d826b58484630511a98052ceadd9474a9362",
+  "body_trimmed": "Invalid MAP_KEY.",
+  "error": "HTTP Error 400: Bad Request"
+}

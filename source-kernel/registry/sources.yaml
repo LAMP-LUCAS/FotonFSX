@@ -1,0 +1,962 @@
+version: 1
+generated: 2026-12-07
+policy:
+  never_fabricate: true
+  stale_while_revalidate: true
+  quota_warn_at: 0.8
+  coalesce_window_ms: 900
+  backoff:
+    base_ms: 500
+    max_ms: 60000
+    jitter: true
+    honor_retry_after: true
+  breaker:
+    failures: 5
+    window_s: 60
+    open_s: 60
+    half_open: probe
+  secrets:
+    store: keychain
+    fallback: encrypted-file
+    hud_visibility: masked
+    redact_in:
+    - logs
+    - blackbox
+    - ws
+    - fixtures
+  provenance_fields:
+  - source
+  - latency_class
+  - age_s
+  - license
+  - quality
+  latency_classes:
+  - live
+  - nrt
+  - propagated
+  - model
+  - static
+  - cached
+  - replay
+  - sim
+normalizers:
+  readsb: &readsb_norm
+    key: hex                      # icao24 — chave canônica de dedup
+    map:
+      callsign: { from: flight, transform: trim }
+      lat: lat
+      lon: lon
+      alt_ft: { from: alt_baro, on_ground_value: "ground", fallback: alt_geom }
+      gs_kt: gs
+      track_deg: { from: track, note: "true track, não magnética" }
+      vs_fpm: baro_rate
+      type: t
+      reg: r
+      squawk: squawk
+      age_s: seen_pos
+      qnh: nav_qnh
+    quality_flags: [alt_ref_baro, nic, rc, rssi]
+  opensky_states: &opensky_norm
+    key: "idx0"                   # array posicional!
+    map:
+      icao24: idx0
+      callsign: { from: idx1, transform: trim }
+      lon: idx5
+      lat: idx6
+      alt_ft: { from: idx7, transform: m_to_ft, ref: baro }
+      on_ground: idx8
+      gs_kt: { from: idx9, transform: ms_to_kt }
+      track_deg: idx10
+      vs_fpm: { from: idx11, transform: ms_to_fpm }
+      geo_alt_ft: { from: idx13, transform: m_to_ft }
+      squawk: idx14
+    null_policy: skip_field_not_frame
+capabilities:
+  traffic.vectors:
+    contract: traffic.state.v1
+    chain:
+    - sdr-local
+    - adsbfi
+    - airplanes-live
+    - adsb-lol
+    - opensky
+    - replay-local
+    request:
+      mode: bbox_around_own
+      radius_nm: 60
+      poll_s: 2
+    dedup_key: icao24
+  wx.observation:
+    contract: weather.state.v1
+    chain:
+    - awc-metar
+    - noaa-tgftp
+    - checkwx
+    - openmeteo-current
+    - cache
+    note: openmeteo-current entra com latency_class=model e aviso 'modelo, não observação'
+  wx.winds_aloft:
+    contract: weather.state.v1
+    chain:
+    - openmeteo-pressure
+    - cache
+    fl_map:
+      850hPa: FL050
+      700hPa: FL100
+      500hPa: FL180
+      300hPa: FL300
+      250hPa: FL340
+      200hPa: FL390
+  radar.precip:
+    contract: imagery.layer.v1
+    chain:
+    - rainviewer
+    - cache
+    - off-notice
+  fires.hotspots:
+    contract: fires.state.v1
+    chain:
+    - firms-area
+    - firms-wms
+    - cache
+    - off-notice
+  imagery.truecolor:
+    contract: imagery.layer.v1
+    chain:
+    - gibs
+    - cache
+    - static-basemap
+  terrain.elevation:
+    contract: terrain.tile.v1
+    chain:
+    - aws-terrain
+    - srtm-local
+    - opentopography
+    - flat-ref
+  space.tle:
+    contract: space.state.v1
+    chain:
+    - celestrak
+    - tle-cache-sgp4
+    - space-track
+  airquality:
+    contract: airquality.state.v1
+    chain:
+    - openmeteo-aq
+    - openaq
+    - cache
+    - off-notice
+  satellite.catalog:
+    contract: catalog.scene.v1
+    chain:
+    - earth-search
+    - cdse
+    v1_scope: catalog-only
+sources:
+- id: sdr-local
+  capability:
+  - traffic.vectors
+  tier: 0
+  status: stub-if-no-hardware
+  endpoint: http://localhost:8080/data/aircraft.json
+  response:
+    format: json
+    fingerprint: '{ac:[...],now}'
+  normalize: *readsb_norm
+  auth:
+    mode: none
+  quota:
+    model: none
+    source: docs
+  cache:
+    ttl_s: 1
+    coalesce: true
+  confidence:
+    latency_class: live
+    cadence_s: 1
+    note: offline-capable, cota zero
+  license:
+    attribution: estação local
+    commercial: ok
+  probe:
+    cheap: GET /data/aircraft.json
+    expect: 200
+- id: adsbfi
+  capability:
+  - traffic.vectors
+  tier: 1
+  endpoint: https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{nm}
+  response:
+    format: json
+    fingerprint: '{ac:[{hex,flight,alt_baro,gs,track,baro_rate,lat,lon}],now,total,ctime}'
+  normalize: *readsb_norm
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    limit: ~1 req/s por IP
+    source: docs-2025
+  cache:
+    ttl_s: 2
+    coalesce: true
+  confidence:
+    latency_class: live
+    cadence_s: 1
+    probe_source: probed-2026-12-07
+  license:
+    attribution: adsb.fi
+    commercial: verify
+  probe:
+    cheap: dist=1 em LAT/LON fixos
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: airplanes-live
+  capability:
+  - traffic.vectors
+  tier: 1
+  endpoint: https://api.airplanes.live/v2/point/{lat}/{lon}/{nm}
+  params:
+    radius_max_nm: 250
+  response:
+    format: json
+    fingerprint: readsb family
+  normalize: *readsb_norm
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    limit: ~1 req/s
+    source: docs-2025
+  cache:
+    ttl_s: 2
+    coalesce: true
+  confidence:
+    latency_class: live
+    cadence_s: 1
+    probe_source: probe-inconclusive-2026-12-07
+  license:
+    attribution: airplanes.live
+    commercial: restricted-verify
+  probe:
+    cheap: point/50nm
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: inconclusive
+    result: 403 forbidden (WAF/env)
+- id: adsb-lol
+  capability:
+  - traffic.vectors
+  tier: 1
+  endpoint: https://api.adsb.lol/v2/lat/{lat}/lon/{lon}/dist/{nm}
+  response:
+    format: json
+    fingerprint: readsb family
+  normalize: *readsb_norm
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    limit: ~1 req/s
+    source: docs-2025
+  cache:
+    ttl_s: 2
+    coalesce: true
+  confidence:
+    latency_class: live
+    cadence_s: 1
+    probe_source: probe-inconclusive-2026-12-07
+  license:
+    attribution: ADSB.lol
+    commercial: verify
+  probe:
+    cheap: dist=1
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: inconclusive
+    result: 400 bad request (path/param drift?)
+- id: opensky
+  capability:
+  - traffic.vectors
+  tier: 2
+  endpoint: https://opensky-network.org/api/states/all?lamin={s}&lomin={w}&lamax={n}&lomax={e}
+  response:
+    format: json
+    fingerprint: '{time,states:[[17 slots posicionais]]}'
+    pitfalls:
+    - nulls
+    - array-não-objeto
+  normalize: *opensky_norm
+  byok_env:
+    - OPENSKY_CLIENT_ID
+    - OPENSKY_CLIENT_SECRET
+  auth:
+    mode: oauth2-client-credentials
+    token_url: https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token
+    token_ttl_s: 1800
+    anon:
+      credits_day: 400
+      resolution_s: 10
+      source: docs-2025
+    credentialed:
+      credits_day: 4000
+      resolution_s: 5
+      source: docs-2025
+    feeder:
+      credits_day: 8000
+      source: docs-2025
+    credit_cost: bbox ≤25 deg² ≈ 1 credit; global ≈ 4 (verify)
+    registration:
+      url: https://opensky-network.org/
+      steps_pt: Conta grátis → My OpenSky → API Client → gerar client_id/secret.
+  quota:
+    model: credits
+    headers:
+    - X-Rate-Limit-Remaining
+    - X-Rate-Limit-Retry-After-Seconds
+    source: verify
+  cache:
+    ttl_s: 5
+    coalesce: true
+  confidence:
+    latency_class: live
+    cadence_s: 5
+    probe_source: probe-inconclusive-2026-12-07
+  license:
+    attribution: The OpenSky Network
+    commercial: restricted-verify
+  remediation_pt: Cota anônima esgotada. Crie conta grátis e gere um API Client (OAuth) para 10× mais créditos.
+  probe:
+    cheap: bbox 1deg² sem token
+    expect: 200 ou 401 (documentar ambos)
+  probe_status:
+    date: '2026-12-07'
+    status: inconclusive
+    result: 429 anon rate-limit (quota headers not captured)
+- id: awc-metar
+  capability:
+  - wx.observation
+  tier: 1
+  endpoint: https://aviationweather.gov/api/data/metar?ids={icaos}&format=json&taf=false&hours=1.5
+  taf_endpoint: https://aviationweather.gov/api/data/taf?ids={icaos}&format=json
+  response:
+    format: json
+    fingerprint: '[{icaoId,obsTime,rawOb,temp,dewp,wdir,wspd,visib,altim,clouds[],fltCat,lat,lon,elev}]'
+    pitfalls:
+    - wdir pode ser 'VRB'
+    - visib string '10+' em SM
+    - altim em hPa
+    - TAF é endpoint separado com fcsts[]
+  normalize:
+    map:
+      icao: icaoId
+      obs_time: obsTime
+      raw: rawOb
+      temp_c: temp
+      dew_c: dewp
+      wind_dir: wdir
+      wind_kt: wspd
+      vis_sm: visib
+      qnh_hpa: altim
+      cat: fltCat
+      clouds: clouds
+    units:
+      vis: SM→m (×1609.34)
+      altim: já hPa
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    source: verify
+  cache:
+    ttl_s: 300
+    conditional: true
+  confidence:
+    latency_class: live
+    cadence: horário + SPECI
+    quality: oficial
+    probe_source: probe-inconclusive-2026-12-07
+  license:
+    attribution: NOAA Aviation Weather Center
+    commercial: ok
+  probe:
+    cheap: ids=SBRJ
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: inconclusive
+    result: 400/502 inconclusive (param shape)
+- id: noaa-tgftp
+  capability:
+  - wx.observation
+  tier: 1
+  endpoint: https://tgftp.nws.noaa.gov/data/observations/metar/stations/{icao}.TXT
+  response:
+    format: text
+    fingerprint: '2 linhas: timestamp + METAR raw'
+  normalize:
+    parser: metar-taf-parser
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    source: verify
+  cache:
+    ttl_s: 300
+  confidence:
+    latency_class: live
+    probe_source: probed-2026-12-07
+  license:
+    attribution: NOAA
+    commercial: ok
+  probe:
+    cheap: SBRJ.TXT
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: checkwx
+  capability:
+  - wx.observation
+  tier: 2
+  status: optional
+  endpoint: https://api.checkwx.com/metar/{icao}/decoded
+  auth:
+    mode: api-key-header
+    header: X-API-Key
+    registration:
+      url: https://www.checkwx.com/
+      steps_pt: Conta grátis → API → gerar chave.
+  quota:
+    model: requests
+    limit: free ~50/dia
+    source: verify
+  cache:
+    ttl_s: 300
+  confidence:
+    latency_class: live
+    probe_source: probed-2026-12-07
+  license:
+    attribution: CheckWX
+    commercial: verify
+  remediation_pt: Chave CheckWX gratuita (50 consultas/dia). Cadastro em checkwx.com.
+  probe:
+    cheap: sem chave → documentar 401
+    expect: 401
+  probe_status:
+    date: '2026-12-07'
+    status: 401
+    result: 401 no-key contract
+- id: openmeteo-current
+  capability:
+  - wx.observation
+  tier: 3
+  latency_override: model
+  endpoint: https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,pressure_msl&wind_speed_unit=kn&timezone=UTC
+  response:
+    format: json
+    fingerprint: '{current:{time,interval,...},current_units,generationtime_ms,elevation}'
+  normalize:
+    map:
+      temp_c: current.temperature_2m
+      wind_kt: current.wind_speed_10m
+      wind_dir: current.wind_direction_10m
+      qnh_hpa: current.pressure_msl
+  auth:
+    mode: none
+  quota:
+    model: requests
+    limit: ≤10k/dia non-commercial
+    source: docs-2025
+  cache:
+    ttl_s: 900
+  confidence:
+    latency_class: model
+    quality: modelo GFS/ICON blend — não obs
+    probe_source: probed-2026-12-07
+  license:
+    attribution: Open-Meteo (CC-BY 4.0)
+    commercial: byok
+  probe:
+    cheap: current=temperature_2m
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: openmeteo-pressure
+  capability:
+  - wx.winds_aloft
+  tier: 1
+  endpoint: https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&hourly=temperature_{p}hPa,wind_speed_{p}hPa,wind_direction_{p}hPa,geopotential_height_{p}hPa&wind_speed_unit=kn&forecast_days=1
+  levels_hpa:
+  - 850
+  - 700
+  - 500
+  - 300
+  - 250
+  - 200
+  response:
+    format: json
+    fingerprint: '{hourly:{time:[],var:[...]},hourly_units}'
+  auth:
+    mode: none-or-apikey
+    commercial_key:
+      param: apikey
+      registration:
+        url: https://open-meteo.com/en/pricing
+        steps_pt: Plano comercial → chave API.
+  quota:
+    model: requests
+    limit: ≤10k/dia non-commercial
+    source: docs-2025
+  cache:
+    ttl_s: 3600
+  confidence:
+    latency_class: model
+    cadence: 6h (GFS)
+    probe_source: probed-2026-12-07
+  license:
+    attribution: Open-Meteo (CC-BY 4.0)
+    commercial: byok
+  remediation_pt: Uso comercial do Open-Meteo exige chave de plano. Para uso pessoal, o free basta.
+  probe:
+    cheap: 1 nível, 1 dia
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: openmeteo-aq
+  capability:
+  - airquality
+  tier: 1
+  endpoint: https://air-quality-api.open-meteo.com/v1/air-quality?latitude={lat}&longitude={lon}&current=pm2_5,pm10,us_aqi,ozone
+  response:
+    format: json
+    fingerprint: '{current:{pm2_5,pm10,us_aqi,...}}'
+  auth:
+    mode: none
+  quota:
+    model: requests
+    limit: ≤10k/dia non-commercial
+    source: docs-2025
+  cache:
+    ttl_s: 3600
+  confidence:
+    latency_class: model
+    quality: CAMS model
+    probe_source: probed-2026-12-07
+  license:
+    attribution: Open-Meteo / CAMS
+    commercial: byok
+  probe:
+    cheap: current=us_aqi
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: rainviewer
+  capability:
+  - radar.precip
+  tier: 1
+  catalog_endpoint: https://api.rainviewer.com/public/weather-maps.json
+  tile_template: '{host}{path}/{size}/{z}/{x}/{y}/{color}/{smooth}_{snow}.png'
+  response:
+    format: json
+    fingerprint: '{generated,host,radar:{past:[{time,path}],nowcast:[]},satellite:{infrared:[]}}'
+  params:
+    size:
+    - 256
+    - 512
+    color: 0-8 (2=universal blue)
+    nowcast_flag: model
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    source: verify
+  cache:
+    ttl_s: 600
+    tiles: por path temporal, quota-aware
+  confidence:
+    latency_class: nrt
+    cadence: 10 min
+    coverage: regional variável
+    probe_source: probed-2026-12-07
+  license:
+    attribution: RainViewer
+    commercial: verify
+  probe:
+    cheap: weather-maps.json
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: firms-area
+  capability:
+  - fires.hotspots
+  tier: 1
+  endpoint: https://firms.modaps.eosdis.nasa.gov/api/area/csv/{MAP_KEY}/{source}/{w},{s},{e},{n}/{days}
+  sources_available:
+  - VIIRS_SNPP_NRT
+  - VIIRS_NOAA20_NRT
+  - VIIRS_NOAA21_NRT
+  - MODIS_NRT
+  - GOES_NRT
+  response:
+    format: csv
+    fingerprint: latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight
+    pitfalls:
+    - confidence l/n/h (MODIS) vs % (VIIRS)
+    - GOES ~10min mas mais falsos positivos
+  auth:
+    mode: map-key
+    registration:
+      url: https://firms.modaps.eosdis.nasa.gov/api/map_key/
+      steps_pt: MAP_KEY grátis por e-mail (2 min).
+  quota:
+    model: transactions
+    limit: por janela de 10 min
+    source: verify
+  cache:
+    ttl_s: 600
+  confidence:
+    latency_class: nrt
+    delay: ~3h VIIRS / ~10min GOES
+    quality: confidence_por_foco
+    probe_source: probed-2026-12-07
+  license:
+    attribution: NASA FIRMS
+    commercial: ok
+  remediation_pt: Crie um MAP_KEY gratuito (só e-mail) em firms.modaps.eosdis.nasa.gov/api/map_key para restaurar os focos
+    individuais.
+  probe:
+    cheap: sem key → documentar erro 'Invalid MAP_KEY'
+    expect: 400
+  probe_status:
+    date: '2026-12-07'
+    status: 400
+    result: 400 invalid-key contract
+- id: firms-wms
+  capability:
+  - fires.hotspots
+  tier: 2
+  endpoint: https://firms.modaps.eosdis.nasa.gov/wms/ (layers fires_viirs_snpp_24h etc.)
+  note: visual-only, sem focos individuais; fallback sem chave
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    source: verify
+  cache:
+    ttl_s: 600
+  confidence:
+    latency_class: nrt
+    probe_source: probed-2026-12-07
+  license:
+    attribution: NASA FIRMS
+    commercial: ok
+  probe:
+    cheap: GetCapabilities
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: gibs
+  capability:
+  - imagery.truecolor
+  tier: 1
+  tile_template: https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/{layer}/default/{time}/{tms}/{z}/{y}/{x}.{ext}
+  layers:
+  - id: MODIS_Terra_CorrectedReflectance_TrueColor
+    tms: GoogleMapsCompatible_Level9
+    ext: jpg
+    cadence: daily
+  - id: VIIRS_SNPP_CorrectedReflectance_TrueColor
+    tms: GoogleMapsCompatible_Level9
+    ext: jpg
+    cadence: daily
+  - id: GOES-East_ABI_GeoColor
+    projection: epsg4326
+    cadence: 10min
+    time_format: ISO8601
+    verify: true
+  - id: BlueMarble_ShadedRelief_Bathymetry
+    cadence: static
+  pitfalls:
+  - ordem z/y/x (NÃO x/y)
+  - TIME obrigatório em camadas temporais
+  - ext por camada
+  - duas projeções
+  capabilities: /wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    note: cachear tiles obrigatório
+    source: verify
+  cache:
+    ttl_s: 86400
+    tiles: por dimensão temporal, quota-aware
+  confidence:
+    latency_class: nrt
+    delay: diário ~3-5h / GOES ~10min
+    probe_source: probed-2026-12-07
+  license:
+    attribution: NASA GIBS/Worldview
+    commercial: ok
+  probe:
+    cheap: 1 tile z=3 de data D-2
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: aws-terrain
+  capability:
+  - terrain.elevation
+  tier: 1
+  tile_template: https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png
+  hgt_template: https://s3.amazonaws.com/elevation-tiles-prod/skadi/{ns}{lat}/{ns}{lat}{ew}{lon}.hgt.gz
+  decode: elev_m = (R*256 + G + B/256) - 32768
+  auth:
+    mode: none
+  quota:
+    model: none
+    note: bucket público
+    source: docs
+  cache:
+    ttl_s: 2592000
+    offline_capable: true
+  confidence:
+    latency_class: static
+    res: ~30m, fontes mistas SRTM/ETOPO/GEBCO
+    probe_source: probed-2026-12-07
+  license:
+    attribution: AWS Open Data terrain (SRTM/NED/ETOPO/GEBCO)
+    commercial: ok
+  probe:
+    cheap: 1 tile z=8
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: srtm-local
+  capability:
+  - terrain.elevation
+  tier: 0
+  endpoint: file://cache/srtm/*.hgt
+  note: preenchido pelo adapter aws-terrain (skadi); offline
+  auth:
+    mode: none
+  quota:
+    model: none
+    source: docs
+  cache:
+    ttl_s: infinite
+  confidence:
+    latency_class: static
+  license:
+    attribution: NASA SRTM
+    commercial: ok
+- id: opentopography
+  capability:
+  - terrain.elevation
+  tier: 2
+  endpoint: https://portal.opentopography.org/API/globaldem?demtype={dem}&south={s}&north={n}&west={w}&east={e}&outputFormat=GTiff&API_Key={key}
+  demtypes:
+  - COP30
+  - COP90
+  - SRTMGL1
+  - NASADEM
+  - AW3D30
+  - GEBCO
+  response:
+    format: geotiff
+    note: decoder geotiff.js no bridge (fase D)
+  auth:
+    mode: api-key-param
+    registration:
+      url: https://portal.opentopography.org/
+      steps_pt: myOpenTopo → Request API Key (grátis, imediato).
+  quota:
+    model: requests
+    limit: por demtype
+    source: verify
+  cache:
+    ttl_s: 2592000
+  confidence:
+    latency_class: static
+    res: 30m COP30
+    probe_source: probed-2026-12-07
+  license:
+    attribution: OpenTopography / Copernicus DEM
+    commercial: verify
+  remediation_pt: Chave OpenTopography gratuita (myOpenTopo). Necessária para DEM de precisão sob demanda.
+  probe:
+    cheap: sem key → documentar 401
+    expect: 401
+  probe_status:
+    date: '2026-12-07'
+    status: 401
+    result: 401 no-key contract
+- id: celestrak
+  capability:
+  - space.tle
+  tier: 1
+  endpoint: https://celestrak.org/NORAD/elements/gp.php?GROUP={group}&FORMAT=json
+  groups:
+  - stations
+  - weather
+  - noaa
+  - goes
+  - resource
+  - active
+  response:
+    format: json
+    fingerprint: '[{OBJECT_NAME,NORAD_CAT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,BSTAR,MEAN_MOTION_DOT}]'
+  normalize:
+    propagator: satellite.js/sgp4
+    output: posição lat/lon/alt por tick
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    limit: ≤1 consulta/2h por grupo
+    source: docs-2025
+  cache:
+    ttl_s: 21600
+    offline_capable: true
+    note: TLE válido por dias → propagação offline
+  confidence:
+    latency_class: propagated
+    quality: erro cresce com idade do epoch
+    probe_source: probed-2026-12-07
+  license:
+    attribution: CelesTrak
+    commercial: ok
+  probe:
+    cheap: GROUP=stations
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: earth-search
+  capability:
+  - satellite.catalog
+  tier: 1
+  endpoint: https://earth-search.aws.element84.com/v1/search
+  method: POST-ou-GET
+  body:
+    collections:
+    - sentinel-2-l2a
+    bbox: '{w,s,e,n}'
+    datetime: '{from}/{to}'
+    query:
+      eo:cloud_cover:
+        lt: 20
+    limit: 20
+  response:
+    format: geojson
+    fingerprint: FeatureCollection; features[].{id,properties:{datetime,eo:cloud_cover,platform},assets:{visual,red,nir,scl}}=COG
+      s3
+  v1_scope: catalog-only
+  auth:
+    mode: none
+  quota:
+    model: fair-use
+    source: verify
+  cache:
+    ttl_s: 3600
+    conditional: true
+  confidence:
+    latency_class: nrt
+    delay: horas-dias
+    res: 10m
+    quality: eo:cloud_cover
+    probe_source: probed-2026-12-07
+  license:
+    attribution: Copernicus Sentinel via Element84/AWS
+    commercial: ok
+  probe:
+    cheap: bbox pequeno, limit=1
+    expect: 200
+  probe_status:
+    date: '2026-12-07'
+    status: 200
+    result: shape-confirmed
+- id: openaq
+  capability:
+  - airquality
+  tier: 2
+  status: optional
+  endpoint: https://api.openaq.org/v3/locations?coordinates={lat},{lon}&radius=25000
+  auth:
+    mode: api-key-header
+    header: X-API-Key
+    registration:
+      url: https://explore.openaq.org/
+      steps_pt: Conta grátis → API Key.
+  quota:
+    model: requests
+    limit: ~60/min
+    source: verify
+  cache:
+    ttl_s: 3600
+  confidence:
+    latency_class: nrt
+    delay: ~1h
+    quality: estações_terrestres
+    probe_source: probed-2026-12-07
+  license:
+    attribution: OpenAQ (CC-BY)
+    commercial: ok
+  remediation_pt: Chave OpenAQ gratuita em explore.openaq.org para dados de estações terrestres.
+  probe:
+    cheap: sem key → documentar 401
+    expect: 401
+  probe_status:
+    date: '2026-12-07'
+    status: 401
+    result: 401 no-key contract
+deferred:
+- id: space-track
+  capability:
+  - space.tle
+  auth: login POST /ajaxauth/login (identity/password); conta grátis
+  quota: ~30 req/min, 300/h (docs, verify)
+  note: alternativa autenticada ao CelesTrak
+- id: cdse
+  capability:
+  - satellite.catalog
+  auth: busca OData sem auth; download OAuth password-grant (identity.dataspace.copernicus.eu); conta grátis
+  quota: downloads concorrentes limitados (verify)
+- id: nomads-gfs
+  capability:
+  - wx.winds_aloft
+  note: GRIB2 — decoder pesado; diferido (L4)
+- id: umbra-sar
+  capability:
+  - satellite.catalog
+  note: STAC aberto s3://umbra-open-data-catalog; sem chave; verificar endpoint atual
+- id: hyperspectral
+  note: EnMAP/EMIT/PRISMA via STAC/CDSE; fase futura
+- id: satdump-r2cloud
+  capability:
+  - imagery.layer.v1
+  note: APT/LRPT via SDR; hook documentado, não implementar (E)
+probe_round: '2026-12-07'
+probe_note: 'Gate 0 parcial: 11 shape/endpoint confirmados, 4 contratos de erro sem chave confirmados, 4 inconclusivos (ver
+  drift-report). Quotas não observáveis permanecem verify.'
+

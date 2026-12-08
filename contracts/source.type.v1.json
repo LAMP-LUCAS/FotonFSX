@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.type.v1.json",
+  "title": "SourceTypeV1",
+  "description": "Definicao estatica de um tipo de fonte (dono: source-kernel). Compativel com o catalogo do registry.",
+  "type": "object",
+  "required": ["version", "type", "type_id"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.type.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "type_id": { "type": "string", "minLength": 1 },
+    "label": { "type": ["string", "null"] },
+    "capability": { "type": ["string", "array", "null"] },
+    "auth_mode": { "type": ["string", "null"] },
+    "defaults": { "type": "object" },
+    "ui_schema": { "type": "array", "items": { "type": "object" } },
+    "license": { "type": ["string", "null"] },
+    "provenance": { "type": "object" },
+    "redacted_fields": { "type": "array", "items": { "type": "string" } },
+    "instance_id": { "type": ["string", "null"] },
+    "source_id": { "type": ["string", "null"] }
+  }
+}

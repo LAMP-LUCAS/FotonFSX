@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.config.v1.json",
+  "title": "SourceConfigV1",
+  "description": "Config efetiva aplicada por instancia (Q3). Publicada pelo kernel, consumida por relay e servicos via GET /config/{instance_id}.",
+  "type": "object",
+  "required": ["version", "type", "instance_id", "type_id", "params", "config_hash", "provenance"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.config.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "instance_id": { "type": "string", "minLength": 1 },
+    "source_id": { "type": ["string", "null"] },
+    "type_id": { "type": "string", "minLength": 1 },
+    "label": { "type": ["string", "null"] },
+    "enabled": { "type": "boolean" },
+    "params": { "type": "object", "description": "Somente chaves nao sensiveis; segredos ficam em secretRef mascarado." },
+    "config_hash": { "type": "string", "pattern": "^[0-9a-f]{8,64}$" },
+    "effective_from": { "type": ["string", "null"] },
+    "secretRef": { "type": ["string", "null"] },
+    "provenance": { "type": "object", "description": "Origem da edicao (HUD/kernel/seed), sem segredos." },
+    "redacted_fields": { "type": "array", "items": { "type": "string" } }
+  }
+}

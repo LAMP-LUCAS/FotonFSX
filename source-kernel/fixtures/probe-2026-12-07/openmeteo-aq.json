@@ -1,0 +1,24 @@
+{
+  "name": "openmeteo-aq",
+  "url": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=-23.43&longitude=-46.47&current=pm2_5,pm10,us_aqi,ozone",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:15.998455+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 200,
+  "headers": {
+    "Date": "Mon, 07 Dec 2026 12:05:16 GMT",
+    "Content-Type": "application/json; charset=utf-8",
+    "Transfer-Encoding": "chunked",
+    "Connection": "close",
+    "X-RateLimit-Cost": "1.0",
+    "X-RateLimit-Limit": "600.0",
+    "X-RateLimit-Remaining": "599.0",
+    "X-RateLimit-Reset": "1796645176",
+    "X-RateLimit-Window": "60"
+  },
+  "latency_ms": 940,
+  "body_sha256": "df6e43735ce89091598c3793798a89c05457aec5891ec23038bc16925d8a9823",
+  "body_trimmed": "{\"latitude\":-23.400002,\"longitude\":-46.5,\"generationtime_ms\":0.28312206268310547,\"utc_offset_seconds\":0,\"timezone\":\"GMT\",\"timezone_abbreviation\":\"GMT\",\"elevation\":741.0,\"current_units\":{\"time\":\"iso8601\",\"interval\":\"seconds\",\"pm2_5\":\"μg/m³\",\"pm10\":\"μg/m³\",\"us_aqi\":\"USAQI\",\"ozone\":\"μg/m³\"},\"current\":{\"time\":\"2026-12-07T12:00\",\"interval\":3600,\"pm2_5\":8.8,\"pm10\":9.0,\"us_aqi\":54,\"ozone\":64.0}}"
+}

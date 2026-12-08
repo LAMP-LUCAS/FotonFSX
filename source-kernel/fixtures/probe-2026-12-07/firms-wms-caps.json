@@ -1,0 +1,30 @@
+{
+  "name": "firms-wms-caps",
+  "url": "https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/VIIRS_SNPP_NRT/?SERVICE=WMS&REQUEST=GetCapabilities",
+  "method": "GET",
+  "ts_utc": "2026-12-07T12:05:21.888242+00:00",
+  "request_headers": {
+    "User-Agent": "FotonFSX-source-kernel-probe/0.1"
+  },
+  "status": 200,
+  "headers": {
+    "Server": "nginx",
+    "Date": "Mon, 07 Dec 2026 12:05:22 GMT",
+    "Content-Type": "text/xml;charset=UTF-8",
+    "Transfer-Encoding": "chunked",
+    "Connection": "close",
+    "Pragma": "public",
+    "Vary": "User-Agent",
+    "Cache-Control": "no-cache",
+    "Content-Transfer-Encoding": "ascii",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Access-Control-Allow-Origin": "*",
+    "X-Content-Type-Options": "nosniff",
+    "Cross-Origin-Opener-Policy": "noopener-allow-popups",
+    "Request-ID": "bae0696c2e296f72cc7fb846d436deb1",
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains"
+  },
+  "latency_ms": 1295,
+  "body_sha256": "0a314548ea9f31804c45a1d978ba7becd86e5f22f1e7adbbe48cbbc74c32f477",
+  "body_trimmed": "<?xml version='1.0' encoding=\"UTF-8\" standalone=\"no\" ?>\n<!DOCTYPE WMT_MS_Capabilities SYSTEM \"http://schemas.opengis.net/wms/1.1.1/WMS_MS_Capabilities.dtd\"\n [\n <!ELEMENT VendorSpecificCapabilities EMPTY>\n ]>  <!-- end of DOCTYPE declaration -->\n\n<WMT_MS_Capabilities version=\"1.1.1\">\n\n\n\n<Service>\n  <Name>OGC:WMS</Name>\n  <Title>NASA FIRMS WMS Fires/Hotspots</Title>\n  <Abstract>Provides MODIS, LANDSAT and VIIRS Fires/Hotspots for defined time range. Please visit https://earthdata.nasa.gov/firms for more information</Abstract>\n  <KeywordList>\n      <Keyword>fires</Keyword>\n      <Keyword>MODIS</Keyword>\n      <Keyword>VIIRS</Keyword>\n      <Keyword>LANDSAT</Keyword>\n      <Keyword>NASA</Keyword>\n      <Keyword>LANCE</Keyword>\n      <Keyword>FIRMS</Keyword>\n      <Keyword>thermal anomalies</Keyword>\n      <Keyword>wildfire</Keyword>\n  </KeywordList>\n  <OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/>\n  <ContactInformation>\n    <ContactPersonPrimary>\n      <ContactPerson></ContactPerson>\n      <ContactOrganization>NASA Goddard Space Flight Center (GSFC)</ContactOrganization>\n    </ContactPersonPrimary>\n      <ContactPosition></ContactPosition>\n    <ContactAddress>\n        <AddressType></AddressType>\n        <Address></Address>\n        <City>Greenbelt</City>\n        <StateOrProvince>MD (Maryland)</StateOrProvince>\n        <PostCode></PostCode>\n        <Country>USA</Country>\n    </ContactAddress>\n      <ContactVoiceTelephone>N/A</ContactVoiceTelephone>\n      <ContactFacsimileTelephone>N/A</ContactFacsimileTelephone>\n  <ContactElectronicMailAddress>earthdata-support@nasa.gov</ContactElectronicMailAddress>\n  </ContactInformation>\n  <Fees>none</Fees>\n  <AccessConstraints>Requires free MAP_KEY subscription</AccessConstraints>\n</Service>\n\n<Capability>\n  <Request>\n    <GetCapabilities>\n      <Format>application/vnd.ogc.wms_xml</Format>\n      <DCPType>\n        <HTTP>\n          <Get><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Get>\n          <Post><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Post>\n        </HTTP>\n      </DCPType>\n    </GetCapabilities>\n    <GetMap>\n      <Format>image/png</Format>\n      <Format>application/x-pdf</Format>\n      <Format>image/tiff</Format>\n      <Format>image/jpeg</Format>\n      \n      \n      \n      \n      \n      \n      \n      \n      <DCPType>\n        <HTTP>\n          <Get><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Get>\n          <Post><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Post>\n        </HTTP>\n      </DCPType>\n    </GetMap>\n    <GetFeatureInfo>\n      <Format>text/plain</Format>\n      <Format>application/vnd.ogc.gml</Format>\n      <DCPType>\n        <HTTP>\n          <Get><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Get>\n          <Post><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Post>\n        </HTTP>\n      </DCPType>\n    </GetFeatureInfo>\n    <GetLegendGraphic>\n      <Format>image/png</Format>\n      <Format>image/jpeg</Format>\n      \n      \n      \n      <DCPType>\n        <HTTP>\n          <Get><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Get>\n          <Post><OnlineResource xmlns:xlink=\"http://www.w3.org/1999/xlink\" xlink:href=\"https://firms.modaps.eosdis.nasa.gov/mapserver/wms/fires/?\"/></Post>\n        </HTTP>\n      </DCPType>\n    </GetLegendGraphic>\n  </Request>\n  <Exception>\n    <Format>application/vnd.ogc.\n...<trimmed 51092 chars>"
+}

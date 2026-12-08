@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.instance.v1.json",
+  "title": "SourceInstanceV1",
+  "description": "Instancia mutavel de um tipo de fonte (dono: source-kernel). Params, secretRef mascarado e hash de config.",
+  "type": "object",
+  "required": ["version", "type", "instance_id", "type_id"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.instance.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "instance_id": { "type": "string", "minLength": 1 },
+    "source_id": { "type": ["string", "null"] },
+    "type_id": { "type": "string", "minLength": 1 },
+    "label": { "type": ["string", "null"] },
+    "enabled": { "type": "boolean" },
+    "params": { "type": "object" },
+    "secretRef": { "type": ["string", "null"], "description": "Referencia mascarada; nunca o segredo em claro." },
+    "priority": { "type": ["number", "null"] },
+    "overrides": { "type": ["object", "null"] },
+    "config_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{8,64}$" },
+    "state": { "type": ["string", "null"] },
+    "capability": { "type": ["string", "null"] },
+    "provenance": { "type": "object" },
+    "redacted_fields": { "type": "array", "items": { "type": "string" } }
+  }
+}

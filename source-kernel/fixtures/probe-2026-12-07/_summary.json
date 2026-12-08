@@ -1,0 +1,123 @@
+{
+  "ts_utc": "2026-12-07T12:05:36.508824+00:00",
+  "count": 19,
+  "ok": 8,
+  "auth_errors": 4,
+  "other": 7,
+  "results": [
+    {
+      "name": "adsbfi",
+      "status": 200,
+      "latency_ms": 375,
+      "error": null
+    },
+    {
+      "name": "airplanes-live",
+      "status": 403,
+      "latency_ms": null,
+      "error": "HTTP Error 403: Forbidden"
+    },
+    {
+      "name": "adsb-lol",
+      "status": null,
+      "latency_ms": null,
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1000)>"
+    },
+    {
+      "name": "opensky-anon",
+      "status": 429,
+      "latency_ms": null,
+      "error": "HTTP Error 429: "
+    },
+    {
+      "name": "awc-metar",
+      "status": 502,
+      "latency_ms": null,
+      "error": "HTTP Error 502: Bad Gateway"
+    },
+    {
+      "name": "noaa-tgftp",
+      "status": 200,
+      "latency_ms": 1206,
+      "error": null
+    },
+    {
+      "name": "openmeteo-current",
+      "status": null,
+      "latency_ms": null,
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1000)>"
+    },
+    {
+      "name": "openmeteo-pressure",
+      "status": null,
+      "latency_ms": null,
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1000)>"
+    },
+    {
+      "name": "openmeteo-aq",
+      "status": 200,
+      "latency_ms": 940,
+      "error": null
+    },
+    {
+      "name": "rainviewer",
+      "status": null,
+      "latency_ms": null,
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1000)>"
+    },
+    {
+      "name": "firms-area-nokey",
+      "status": 400,
+      "latency_ms": null,
+      "error": "HTTP Error 400: Bad Request"
+    },
+    {
+      "name": "firms-wms-caps",
+      "status": 200,
+      "latency_ms": 1295,
+      "error": null
+    },
+    {
+      "name": "gibs-tile",
+      "status": 200,
+      "latency_ms": 506,
+      "error": null
+    },
+    {
+      "name": "aws-terrain",
+      "status": 200,
+      "latency_ms": 712,
+      "error": null
+    },
+    {
+      "name": "celestrak-stations",
+      "status": 200,
+      "latency_ms": 941,
+      "error": null
+    },
+    {
+      "name": "earth-search",
+      "status": 200,
+      "latency_ms": 414,
+      "error": null
+    },
+    {
+      "name": "opentopography-nokey",
+      "status": 401,
+      "latency_ms": null,
+      "error": "HTTP Error 401: 401"
+    },
+    {
+      "name": "checkwx-nokey",
+      "status": null,
+      "latency_ms": null,
+      "error": "<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate has expired (_ssl.c:1000)>"
+    },
+    {
+      "name": "openaq-nokey",
+      "status": 401,
+      "latency_ms": null,
+      "error": "HTTP Error 401: Unauthorized"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/sources.health.v1.json",
+  "title": "SourcesHealthV1",
+  "type": "object",
+  "required": ["version", "type", "ts_utc", "source_id", "state"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "sources.health.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "source_id": { "type": "string", "minLength": 1 },
+    "capability": { "type": ["string", "null"] },
+    "chain": { "type": "array", "items": { "type": "string" } },
+    "active": { "type": ["string", "null"] },
+    "state": { "enum": ["ok", "degraded", "stale", "exhausted", "auth-required", "offline", "error"] },
+    "breaker": { "type": ["object", "null"] },
+    "quota": { "type": ["object", "null"] },
+    "cache": { "type": ["object", "null"] },
+    "latency_ms": { "type": ["number", "null"] },
+    "reason": { "type": ["string", "null"] }
+  }
+}
