@@ -1,0 +1,55 @@
+/* source-audit.css - HUD de governanca de fontes (catalogo completo,
+ * drill-down por ui_schema e auditoria integral de payload).
+ * Carregado depois de detail.css; nao altera layout do mapa/topbar. */
+
+.source-row .layer-sub{line-height:1.35;font-size:10px}
+.source-tag{display:inline-block;margin-right:4px;padding:1px 5px;border:1px solid var(--inner-border);border-radius:5px;font-family:var(--mono);font-size:9px;color:var(--txt-2);white-space:nowrap}
+.source-tag.declared{color:var(--txt-3)}
+.source-tag.runtime{color:var(--cyan)}
+.source-tag.auth{color:var(--amber)}
+.source-tag.deferred{color:var(--txt-3);border-style:dashed}
+.source-state{font-family:var(--mono);font-size:9px;letter-spacing:.02em}
+.source-state.declared_sem_runtime,.source-state.deferred{color:var(--txt-3)}
+.source-state.auth_required,.source-state.exhausted{color:var(--red)}
+.source-state.ok{color:var(--green)}
+.source-state.degraded,.source-state.stale{color:var(--amber)}
+
+.src-section{margin:12px 0 0}
+.src-section:first-child{margin-top:0}
+.src-section-title{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--txt-2);margin:0 0 6px}
+.src-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.src-field{display:flex;flex-direction:column;gap:3px;padding:7px 8px;border:1px solid var(--inner-border);border-radius:8px;background:rgba(0,0,0,.14)}
+.src-field > label{font-size:11px;color:var(--txt-1);font-weight:600}
+.src-field .src-unit{font-family:var(--mono);font-size:9px;color:var(--cyan);margin-left:5px;font-weight:400}
+.src-field .src-hint{font-size:9.5px;color:var(--txt-3);line-height:1.3;min-height:12px}
+.src-field .field{font-size:10.5px;padding:6px 8px}
+.src-field input[type=checkbox]{width:16px;height:16px;accent-color:var(--cyan)}
+.src-provenance{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-family:var(--mono);font-size:9px;color:var(--txt-3)}
+.src-provenance span{padding:2px 6px;border:1px solid var(--inner-border);border-radius:5px}
+.src-note{font-size:9.5px;color:var(--txt-3);line-height:1.4;margin:6px 0 0}
+.src-empty{font-size:10px;color:var(--txt-3);font-style:italic;padding:8px 0}
+
+.audit-modal{max-width:920px}
+.audit-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.audit-tabs button{font-size:10px;padding:5px 9px;border-radius:6px;border:1px solid var(--inner-border);background:rgba(0,0,0,.2);color:var(--txt-2);cursor:pointer}
+.audit-tabs button.active{color:var(--cyan);border-color:var(--cyan)}
+.audit-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.audit-pane{min-width:0}
+.audit-pre{margin:0;padding:10px;background:rgba(0,0,0,.34);border:1px solid var(--inner-border);border-radius:8px;font-family:var(--mono);font-size:10px;line-height:1.45;color:var(--txt-1);white-space:pre-wrap;overflow:auto;max-height:340px}
+.audit-table{width:100%;border-collapse:collapse;font-size:10px;font-family:var(--mono)}
+.audit-table th,.audit-table td{padding:5px 6px;border-bottom:1px solid var(--inner-border);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.audit-table th{position:sticky;top:0;background:rgba(8,12,22,.96);color:var(--txt-3);font-weight:600;font-size:9px;letter-spacing:.04em}
+.audit-table td.type{color:var(--cyan);white-space:nowrap}
+.audit-table td.unit{color:var(--txt-3);white-space:nowrap}
+.audit-table tr.secret td.value{color:var(--red)}
+.audit-table tr.truncated td.value{color:var(--amber)}
+.audit-wrap{max-height:340px;overflow:auto;border:1px solid var(--inner-border);border-radius:8px}
+.audit-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:5px;margin-bottom:10px}
+.audit-meta > div{padding:5px 7px;border:1px solid var(--inner-border);border-radius:6px;font-size:9.5px;color:var(--txt-3);font-family:var(--mono);overflow-wrap:anywhere}
+.audit-meta b{color:var(--txt-1);font-weight:600}
+.audit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+
+@media (max-width:860px){
+  .audit-grid{grid-template-columns:1fr}
+  .audit-pre,.audit-wrap{max-height:240px}
+}
