@@ -354,14 +354,31 @@
       '<div class="layer-info"><div class="layer-name">' + esc(r.inst?r.inst.label:r.t.label) + ' <span style="color:var(--txt-3);font-weight:400">. ' + esc(r.inst?r.inst.type_id:r.t.type_id) + '</span></div><div class="layer-sub">' + esc(r.meta) + '</div>' +
       (r.inst?('<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-src-act="toggle" data-src-id="'+esc(id)+'" type="button">'+(r.inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" data-src-act="reset" data-src-id="'+esc(id)+'" type="button">Reset</button><button class="btn" data-src-act="detail" data-src-id="'+esc(id)+'" type="button">Detalhar</button></div>'):'') +
       '</div><div class="layer-count" style="white-space:nowrap">' + esc(b.label) + '</div></div>'; }).join('') + (!all.length ? '<div class="empty-state">Aguardando sources.health/quota.event (source-kernel)</div>' : '');
-    box.querySelectorAll('[data-source-inst]').forEach(function(el){
-      const open = function(ev){ if(ev && ev.target && ev.target.closest && ev.target.closest('[data-src-act]')) return; openSourceDetail(el.getAttribute('data-source-inst')); };
-      el.addEventListener('click', open);
-      el.addEventListener('keydown', function(ev){ if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); open(); } });
+    box.addEventListener('click', function(ev){
+      var actBtn = ev.target && ev.target.closest ? ev.target.closest('[data-src-act]') : null;
+      if(actBtn){ ev.stopPropagation(); var id=actBtn.getAttribute('data-src-id'); var act=actBtn.getAttribute('data-src-act'); if(act==='detail') return openSourceDetail(id); if(act==='toggle'){ const cur=getSourceInstances().find(function(i){return i.instance_id===id;}); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); toast('ok','Fonte atualizada',(cur.label)+' '+(!cur.enabled?'ativada':'desativada')); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } if(act==='reset'){ resetSourceInstance(id); toast('info','Padrao restaurado','Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } return; }
+      var row = ev.target && ev.target.closest ? ev.target.closest('[data-source-inst]') : null;
+      if(row){ openSourceDetail(row.getAttribute('data-source-inst')); }
     });
-    box.querySelectorAll('[data-src-act]').forEach(function(btn){
-      btn.addEventListener('click', function(ev){ ev.stopPropagation(); const id=btn.getAttribute('data-src-id'); const act=btn.getAttribute('data-src-act'); if(act==='detail') return openSourceDetail(id); if(act==='toggle'){ const cur=getSourceInstances().find(function(i){return i.instance_id===id;}); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); toast('ok','Fonte atualizada',(cur.label)+' '+(!cur.enabled?'ativada':'desativada')); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } if(act==='reset'){ resetSourceInstance(id); toast('info','Padrao restaurado','Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } });
-    });
+    box.addEventListener('keydown', function(ev){ if(ev.key==='Enter'||ev.key===' '){ var row=ev.target&&ev.target.closest?ev.target.closest('[data-source-inst]'):null; if(row){ ev.preventDefault(); openSourceDetail(row.getAttribute('data-source-inst')); }} });
+    // listagem de fontes declaradas no registry sem instancia configurada (transparencia total: o que nao esta na HUD nao existe)
+    try {
+      var cat = window.FOTON_SOURCES_CATALOG || null;
+      if(cat && cat.allSources){
+        var configuredIds = new Set(getSourceInstances().map(function(i){ return i.type_id; }));
+        var declared = cat.allSources().filter(function(s){ return !configuredIds.has(s.type_id || s.id); });
+        if(declared.length){
+          var declHtml = declared.map(function(s){
+            var state = s.state || 'declarado_sem_runtime';
+            var badge = stateBadgeInfo(state);
+            return '<div class="layer-item on source-row" data-source-inst="declared:'+esc(s.type_id||s.id)+'" role="button" tabindex="0" style="cursor:pointer;align-items:flex-start;opacity:0.75">' +
+              '<div class="layer-check" style="background:'+badge.color+';border-color:transparent;min-width:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div>' +
+              '<div class="layer-info"><div class="layer-name">'+esc(s.label||s.id)+' <span style="color:var(--txt-3);font-weight:400">. '+esc(s.type_id||s.id)+'</span></div><div class="layer-sub">'+esc(s.capability||'-')+' . declarada no registry, sem instancia configurada . '+(s.declared_sem_runtime?'sem runtime implementado':'')+'</div><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-src-act="detail" data-src-id="declared:'+esc(s.type_id||s.id)+'" type="button">Detalhar</button></div></div><div class="layer-count" style="white-space:nowrap">'+esc(badge.label)+'</div></div>';
+          }).join('');
+          box.innerHTML += '<div class="panel-meta" style="margin:12px 0 4px;text-align:left">Fontes declaradas no registry (sem instancia configurada)</div>' + declHtml;
+        }
+      }
+    } catch(e){}
     const summary = hasRealHealth || hasRealQuota ? ('real (' + Object.keys(S.sourceHealthById||{}).length + ' health / ' + Object.keys(S.quotaById||{}).length + ' quota)') : 'aguardando sources.health/quota.event';
     // append runtime core rows (store/loop) for context
     const core = runtimeRows.filter(function(r){ return r.type_id==='store' || r.type_id==='loop'; });
@@ -383,12 +400,35 @@
   function closeSourceDetail(){ $('sourceDetailModal')?.classList.remove('open'); }
   function renderSourceDetail(){
     ensureSourceDetailModal();
-    const id = S.selectedSourceId; const inst = getSourceInstances().find(function(i){ return i.instance_id===id; }); const body = $('sourceDetailBody');
+    const id = S.selectedSourceId; const body = $('sourceDetailBody');
     if(!body) return;
+    var inst = getSourceInstances().find(function(i){ return i.instance_id===id; });
+    var isDeclaredCatalog = false;
+    if(!inst && String(id||'').indexOf('declared:')===0){
+      isDeclaredCatalog = true;
+      var cat = window.FOTON_SOURCES_CATALOG || null;
+      var tid = String(id).slice('declared:'.length);
+      var catSrc = cat && cat.allSources ? cat.allSources().find(function(s){ return (s.type_id||s.id)===tid; }) : null;
+      if(catSrc){
+        inst = { instance_id: id, type_id: catSrc.type_id||tid, label: catSrc.label||tid, enabled: false, params: {}, secretRef: '', _declaredCatalog: true };
+      }
+    }
     if(!inst){ body.innerHTML = '<div class="empty-state">Instancia nao encontrada ('+esc(id||'-')+'). Pode ser runtime sem instancia configurada.</div>'; setTxt('sourceDetailTitle','Fonte'); return; }
     const t = SOURCE_TYPE_BY_ID[inst.type_id] || {label:inst.type_id,capability:'-',defaults:{},ui_schema:[]};
     const rt = sourceRuntimeForInstance(inst); const b = stateBadgeInfo(rt.state);
     setTxt('sourceDetailTitle', 'Fonte . ' + inst.label);
+    if(isDeclaredCatalog){
+      const badge = stateBadgeInfo('declarado_sem_runtime');
+      body.innerHTML = ''+
+        '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Contexto</div><span class="pill '+badge.cls+'" style="height:24px;padding:0 8px">'+esc(badge.label)+'</span></div>' +
+        '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">contrato</span><span class="diag-v">'+esc(t.contract||'-')+'</span><span class="diag-k">estado</span><span class="diag-v">'+esc(badge.label)+' . declarada no registry, sem instancia configurada</span><span class="diag-k">secretRef</span><span class="diag-v">nao configurado (nenhuma instancia)</span><span class="diag-k">aplicacao</span><span class="diag-v">somente leitura da declaracao; criar instancia depende da Fase B/C (SQLite kernel + relay).</span></div></div>' +
+        '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Evidencias (runtime)</div></div>' +
+        '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">estado</span><span class="diag-v">declarado_sem_runtime . fonte declarada no sources.yaml, sem runtime implementado</span><span class="diag-k">idade/latencia</span><span class="diag-v">- / -</span><span class="diag-k">quota</span><span class="diag-v">-</span><span class="diag-k">breaker/cache</span><span class="diag-v">- / -</span><span class="diag-k">last_ok</span><span class="diag-v">-</span><span class="diag-k">last_error</span><span class="diag-v">-</span><span class="diag-k">probe local</span><span class="diag-v">-</span></div></div>' +
+        '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="srcAudit">Auditar payload</button></div>' +
+        '<div class="panel-meta" style="margin-top:8px;text-align:left">Fonte declarada no registry sem instancia configurada. Nenhum dado e fabricado; estado eh declarado_sem_runtime. Para criar uma instancia configuravel e aplicar no runtime, depende da Fase B/C.</div>';
+      $('srcAudit')?.addEventListener('click', function(){ openSourceAudit(id); });
+      return;
+    }
     const quotaTxt = rt.quota ? ((rt.quota.remaining!=null?('remaining '+rt.quota.remaining):'') + (rt.quota.limit!=null?(' / '+rt.quota.limit):'') + (rt.quota.reset_at?(' . reset '+rt.quota.reset_at):'') + (rt.quota.kind?(' . '+rt.quota.kind):'')) : '-';
     const secretTxt = inst.secretRef ? 'configurado' : 'nao configurado';
     const groups = {};
@@ -413,7 +453,7 @@
       '<div class="pop-row" style="gap:8px"><span class="lbl">Habilitada</span><button class="switch" id="srcEnabled" role="switch" aria-checked="'+(inst.enabled?'true':'false')+'"></button></div>' +
       configHtml +
       '<div style="margin-top:10px"><div class="panel-meta" style="text-align:left;margin-bottom:4px">AMOSTRA/PAYLOAD (observado)</div><pre style="white-space:pre-wrap;font-size:10px;color:var(--txt-2);margin:0;max-height:140px;overflow:auto">'+payloadPreview+'</pre></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="srcSave">Salvar</button><button class="btn" id="srcReset">Resetar para padrao do tipo</button><button class="btn" id="srcProbe">Testar/Probe</button><button class="btn" id="srcToggle">'+(inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" id="srcExport">Exportar config</button></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="srcSave">Salvar</button><button class="btn" id="srcReset">Resetar para padrao do tipo</button><button class="btn" id="srcProbe">Testar/Probe</button><button class="btn" id="srcAudit">Auditar payload</button><button class="btn" id="srcToggle">'+(inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" id="srcExport">Exportar config</button></div>' +
       '<div class="panel-meta" style="margin-top:8px;text-align:left">Reset restaura defaults do tipo e mantem instance_id/secretRef. Probe e local (sem chamada externa). Filtros/campos/budget sao persistidos localmente e usados para governanca/UI; aplicacao no runtime externo depende da Fase B/C.</div></div>';
     bindSwitch('srcEnabled', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); return !!(cur&&cur.enabled); }, function(v){ updateSourceInstance(id,{enabled:v}); renderSources(); renderSourceDetail(); });
     $('srcSave')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; const params=Object.assign({}, cur.params); body.querySelectorAll('[data-sf]').forEach(function(el){ const k=el.getAttribute('data-sf'); const schema=(t.ui_schema||[]).find(function(f){ return f.key===k; })||{}; if(schema.type==='boolean') params[k]=!!el.checked; else if(schema.type==='number'){ const n=Number(el.value); params[k]=Number.isFinite(n)?n:params[k]; } else params[k]=el.value; }); const label=$('srcLabel')?.value?.trim()||cur.label; const enabled=$('srcEnabled')?.getAttribute('aria-checked')==='true'; updateSourceInstance(id,{params:params,label:label,enabled:enabled}); const updated=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(updated) applyInstanceConfigToRuntime(updated); toast('ok','Fonte salva', label + ' atualizada (config local).'); renderSources(); renderSourceDetail(); });
@@ -421,6 +461,58 @@
     $('srcProbe')?.addEventListener('click', function(){ S.sourceTests=S.sourceTests||{}; S.sourceTests[id]={ at: Date.now(), note:'probe local solicitado; sem chamada externa' }; persistObs(); const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); toast('info','Probe solicitado', (cur?cur.label:id) + ': estado local marcado para verificacao.'); renderSources(); renderSourceDetail(); });
     $('srcToggle')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); renderSources(); renderSourceDetail(); });
     $('srcExport')?.addEventListener('click', exportSourceConfig);
+    $('srcAudit')?.addEventListener('click', function(){ openSourceAudit(id); });
+  }
+
+  // ===== Modal de auditoria de payload (transparencia total sobre o dado) =====
+  function ensureSourceAuditModal(){
+    if($('sourceAuditModal')) return;
+    const wrap = document.createElement('div'); wrap.className='modal-backdrop'; wrap.id='sourceAuditModal';
+    wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sourceAuditTitle" style="max-width:900px">' +
+      '<div class="modal-head"><div class="modal-title" id="sourceAuditTitle">Auditoria de payload</div><button class="icon-btn" id="sourceAuditClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+      '<div class="modal-body" id="sourceAuditBody"></div></div>';
+    document.body.appendChild(wrap);
+    $('sourceAuditClose').addEventListener('click', closeSourceAudit);
+    wrap.addEventListener('click', function(ev){ if(ev.target===wrap) closeSourceAudit(); });
+  }
+  function openSourceAudit(id){ S.selectedSourceId = id; ensureSourceAuditModal(); renderSourceAudit(id); $('sourceAuditModal')?.classList.add('open'); }
+  function closeSourceAudit(){ $('sourceAuditModal')?.classList.remove('open'); }
+  function renderSourceAudit(id){
+    ensureSourceAuditModal();
+    const inst = getSourceInstances().find(function(i){ return i.instance_id===id; }); const body = $('sourceAuditBody');
+    if(!body) return;
+    if(!inst){ body.innerHTML = '<div class="empty-state">Instancia nao encontrada.</div>'; return; }
+    const t = SOURCE_TYPE_BY_ID[inst.type_id] || {label:inst.type_id,capability:'-',defaults:{},ui_schema:[]};
+    const rt = sourceRuntimeForInstance(inst);
+    const audit = window.FOTON_SOURCE_AUDIT || null;
+    const rawPayload = (rt.health && rt.health.payload) || null;
+    const hasReal = !!rawPayload;
+    let clean, fields, exportObj;
+    if(audit && rawPayload){
+      clean = audit.sanitize(rawPayload);
+      fields = audit.auditFields(clean);
+      exportObj = audit.buildExport({source_id:inst.instance_id, instance_id:inst.instance_id, contract:t.contract, timestamp:rt.health.ts_utc||null, provenance:{source:inst.type_id,capability:t.capability}}, rawPayload);
+    } else {
+      clean = { mensagem: hasReal?'payload nao serializavel':'sem payload publicado pelo runtime (source-kernel/relay)' };
+      fields = [{ path:'$', type:'string', value:clean.mensagem, unit:'', truncated:false, secret:false }];
+      exportObj = null;
+    }
+    const secretTxt = inst.secretRef ? (audit?audit.maskSecretRef(inst.secretRef):'configurado') : 'nao configurado';
+    const fieldsHtml = fields.map(function(f){
+      var secretMark = f.secret?' <span style="color:var(--red);font-size:9px">[SECRETO]</span>':''; var truncMark = f.truncated?' <span style="color:var(--txt-3);font-size:9px">[truncado]</span>':''; var unit = f.unit?' <span style="color:var(--txt-3);font-size:9px">('+f.unit+')</span>':''; return '<tr><td style="padding:4px 8px;border-bottom:1px solid var(--border)"><code style="color:var(--txt-2)">'+esc(f.path)+'</code></td><td style="padding:4px 8px;border-bottom:1px solid var(--border);color:var(--txt-2)">'+esc(f.type)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);word-break:break-all">'+esc(f.value)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);text-align:right;color:var(--txt-3);font-size:11px">'+esc(unit)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);text-align:center">'+(f.secret?'sim':'nao')+secretMark+(f.truncated?truncMark:'')+'</td></tr>';
+    }).join('');
+    var jsonPreview = audit?audit.sanitizeJson(clean):JSON.stringify(clean,null,2);
+    body.innerHTML = ''+
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Proveniencia</div></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">contrato</span><span class="diag-v">'+esc(t.contract||'-')+'</span><span class="diag-k">secretRef</span><span class="diag-v">'+esc(secretTxt)+' (mascarado)</span><span class="diag-k">payload real</span><span class="diag-v">'+(hasReal?'sim (publicado via sources.health/quota.event)':'nao - amostra local')+'</span><span class="diag-k">timestamp</span><span class="diag-v">'+esc(rt.health&&rt.health.ts_utc?rt.health.ts_utc:'-')+'</span></div></div>' +
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Payload completo (sanitizado)</div></div>' +
+      '<pre style="white-space:pre-wrap;font-size:10px;color:var(--txt-2);margin:0;max-height:220px;overflow:auto;background:var(--panel-bg);padding:8px;border:1px solid var(--border);border-radius:6px">'+esc(jsonPreview)+'</pre></div>' +
+      '<div class="panel"><div class="panel-head"><div class="panel-title">Tabela por campo (auditavel)</div></div>' +
+      '<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:var(--muted-bg)"><th style="text-align:left;padding:4px 8px">Campo</th><th style="text-align:left;padding:4px 8px">Tipo</th><th style="text-align:left;padding:4px 8px">Valor</th><th style="text-align:right;padding:4px 8px">Unidade</th><th style="text-align:center;padding:4px 8px">Secreto?</th></tr></thead><tbody>'+fieldsHtml+'</tbody></table>' +
+      '<div class="panel-meta" style="margin-top:6px;text-align:left;font-size:10px;color:var(--txt-2)">Total de campos auditaveis: '+fields.length+'. Valores secretos e chaves sensiveis sao substituidos por [REDACTED]. Nunca e exposto valor de segredo em claro.</div></div>' +
+      '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="auditExportJson">Exportar payload JSON</button><button class="btn" id="auditClose">Fechar</button></div>';
+    $('auditExportJson')?.addEventListener('click', function(){ var meta={source_id:inst.instance_id,instance_id:inst.instance_id,contract:t.contract,timestamp:rt.health&&rt.health.ts_utc?rt.health.ts_utc:null,provenance:{source:inst.type_id,capability:t.capability}}; var obj = audit?audit.buildExport(meta, rawPayload||clean):{schema:'fotonfsx.source.payload.audit.v1',version:1,exportedAt:new Date().toISOString(),source_id:inst.instance_id,instance_id:inst.instance_id,contract:t.contract,timestamp:null,provenance:{source:inst.type_id},redaction:{policy:'placeholder',rawComplete:true},fieldCount:fields.length,fields:fields,payload:clean}; download('fotonfsx_payload_'+inst.instance_id+'.json', JSON.stringify(obj,null,2), 'application/json'); toast('ok','Payload exportado','Auditoria de payload baixada (JSON sanitizado).'); });
+    $('auditClose')?.addEventListener('click', closeSourceAudit);
   }
   function ensureSourceDefaultsSection(){
     const pop = $('settingsPop'); if(!pop) return; if($('sourceTypeDefaultsSec')) { renderSourceTypeDefaults(); return; }
