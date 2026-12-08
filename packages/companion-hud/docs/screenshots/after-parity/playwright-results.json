@@ -1,0 +1,81 @@
+{
+  "startedAt": "2026-12-08T15:16:16.435Z",
+  "steps": [
+    {
+      "name": "b. secao Fontes & Saude existe (painel fixo da sidebar esquerda)",
+      "ok": true,
+      "evidence": "section=true list=true",
+      "at": "2026-12-08T15:16:44.362Z"
+    },
+    {
+      "name": "c. listagem em #sourcesList (instancias configuradas + linhas runtime)",
+      "ok": true,
+      "evidence": "source-rows=32 layer-itens=34 labels=[\"Sim/WS local . sim.ws\",\"METAR SBGR . weather.metar_noaa\",\"Traffic OpenSky . traffic.opensky\",\"SDR local . sdr.catalog\",\"Mapa base . map.tiles\",\"SDR local (dump1090) . sdr-local\",\"adsb.fi . adsbfi\",\"airplanes.live . airplanes-live\",\"ADS-B.lol . adsb-lol\",\"OpenSky Network . opensky\",\"NOAA AWC METAR . awc-metar\",\"NOAA TGFTP (METAR texto) . noaa-tgftp\",\"CheckWX . checkwx\",\"Open-Meteo current (modelo) . openmeteo-current\",\"Open-Meteo ventos em altitude . openmeteo-pressure\",\"Open-Meteo air quality . openmeteo-aq\",\"RainViewer . rainviewer\",\"NASA FIRMS (area/csv) . firms-area\",\"NASA FIRMS WMS (visual) . firms-wms\",\"NASA GIBS (true color) . gibs\",\"AWS terrain (terrarium) . aws-terrain\",\"SRTM local (cache) . srtm-local\",\"OpenTopography . opentopography\",\"CelesTrak (TLE) . celestrak\",\"Earth Search (STAC) . earth-search\",\"OpenAQ . openaq\",\"Space-Track . space-track\",\"Copernicus Data Space . cdse\",\"NOMADS GFS (GRIB2) . nomads-gfs\",\"Umbra SAR (STAC) . umbra-sar\",\"Hiperspectral (EnMAP/EMIT/PRISMA) . hyperspectral\",\"SatDump R2Cloud (APT/LRPT) . satdump-r2cloud\"]",
+      "at": "2026-12-08T15:16:44.385Z"
+    },
+    {
+      "name": "c. registry declara 27 fontes (21 ativas + 6 diferidas) no catalogo",
+      "ok": true,
+      "evidence": "{\"all\":27,\"sources\":21,\"deferred\":6}",
+      "at": "2026-12-08T15:16:44.391Z"
+    },
+    {
+      "name": "d. estados honestos (offline/awaiting/degraded; sem latencia fabricada)",
+      "ok": false,
+      "evidence": "estados=[\"OK\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\"]",
+      "at": "2026-12-08T15:16:44.405Z"
+    },
+    {
+      "name": "f. modal detalhe: contexto/evidencias/config/ui_schema + segredo mascarado (configurado/nao configurado)",
+      "ok": true,
+      "evidence": "contexto=true evidencias=true config=true segredoMascarado=true",
+      "at": "2026-12-08T15:16:45.291Z"
+    },
+    {
+      "name": "g. auditoria payload: area de preview presente; [REDACTED] implementado na lib (sem modal sanitizado dedicado wireado); nenhum segredo em claro na tela",
+      "ok": true,
+      "evidence": "preview=true redacaoLib=true semSegredoEmClaro=true",
+      "at": "2026-12-08T15:16:45.299Z"
+    },
+    {
+      "name": "h. probe real (estado explicito, sem chamada externa, sem latencia inventada)",
+      "ok": true,
+      "evidence": "probeBody~=\"probe local ... sem chamada externa\"=true semLatFabricada=true toast=Probe solicitadoSim/WS local: estado local marcado para verificacao.",
+      "at": "2026-12-08T15:16:47.240Z"
+    },
+    {
+      "name": "i. quick actions: Ativar/Desativar (toggle), Reset, Detalhar na listagem",
+      "ok": true,
+      "evidence": "toggle=Fonte atualizadaSim/WS local ativada reset=Padrao restauradoDefaults do tipo aplicados (instance_id/secretRef preservados).",
+      "at": "2026-12-08T15:16:56.441Z"
+    },
+    {
+      "name": "j. export JSON (exportSourceConfig -> download fotonfsx_sources_config.json)",
+      "ok": false,
+      "evidence": "toast=Config exportadaInstancias/tipos de fonte (JSON). download=nenhum (download não capturado)",
+      "at": "2026-12-08T15:16:58.918Z"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "01-fontes-lista.png",
+      "path": "L:\\LABORATORIO\\FotonFSX\\packages\\companion-hud\\docs\\screenshots\\after-parity\\01-fontes-lista.png"
+    },
+    {
+      "name": "02-detalhe-fonte.png",
+      "path": "L:\\LABORATORIO\\FotonFSX\\packages\\companion-hud\\docs\\screenshots\\after-parity\\02-detalhe-fonte.png"
+    },
+    {
+      "name": "03-auditoria-payload.png",
+      "path": "L:\\LABORATORIO\\FotonFSX\\packages\\companion-hud\\docs\\screenshots\\after-parity\\03-auditoria-payload.png"
+    },
+    {
+      "name": "04-export-json.png",
+      "path": "L:\\LABORATORIO\\FotonFSX\\packages\\companion-hud\\docs\\screenshots\\after-parity\\04-export-json.png"
+    }
+  ],
+  "consoleErrors": [],
+  "pass": 7,
+  "fail": 2,
+  "finishedAt": "2026-12-08T15:16:58.999Z"
+}
