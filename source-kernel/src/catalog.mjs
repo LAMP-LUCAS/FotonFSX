@@ -85,21 +85,40 @@ function defaultParams(typeDef, registry, { probe = false } = {}) {
   return out;
 }
 
+function uiField(key, label, { input = 'text', hint = null, unit = null, default: def = null, include = true, secretRef = null } = {}) {
+  return { key, label, hint, unit, input, default: def, include, secretRef };
+}
+
+/** ui_schema em grupos: `filtro` (filtros de dados aplicáveis ao stream) e `payload` (campos do payload, CSV). */
 function uiSchema(type) {
-  const keys = Object.keys(type.defaults || {});
-  const hintFromRegistry = type.note || type.remediation_pt || null;
-  return keys.map((key) => {
-    const meta = UI_META[key] || { label: key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), hint: null, unit: null, type: 'text' };
-    return {
-      key,
-      label: meta.label,
-      hint: key === 'secretRef' ? meta.hint : (hintFromRegistry || meta.hint),
-      unit: meta.unit,
-      input: meta.type,
-      default: type.defaults[key],
-      secretRef: key === 'secretRef' ? type.secretRefs?.[0] || null : null,
-    };
-  });
+  const normalize = type.normalize || {};
+  const mapKeys = normalize.map ? Object.keys(normalize.map) : [];
+  const keyField = normalize.key ? [normalize.key] : [];
+
+  // Filtros de dados (aplicam sobre o stream quando o adapter suporta).
+  const filtroFields = [
+    uiField('callsign_contains', 'Callsign contém', { input: 'text', hint: 'Filtrar itens cujo callsign contenha este texto', default: '' }),
+    uiField('alt_min', 'Altitude mínima (ft)', { input: 'number', hint: 'Altitude mínima em pés', unit: 'ft', default: null }),
+    uiField('alt_max', 'Altitude máxima (ft)', { input: 'number', hint: 'Altitude máxima em pés', unit: 'ft', default: null }),
+    uiField('on_ground', 'Somente em solo', { input: 'select', hint: 'Filtrar aeronaves em solo (true/false)', default: null }),
+  ];
+
+  // Campos do payload: derivados do mapa do normalizador + chave canônica, comDefaults de tráfego.
+  const seen = new Set();
+  const payloadFields = [];
+  const add = (key) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    payloadFields.push(uiField(key, key.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), { input: 'text', default: true, include: true }));
+  };
+  for (const k of [...keyField, ...mapKeys]) add(k);
+  // Campos de tráfego sempre disponíveis quando o normalizador for de tráfego.
+  for (const k of ['icao24', 'callsign', 'lat', 'lon', 'alt_ft', 'on_ground', 'gs_kt', 'heading_deg', 'age_s', 'squawk']) add(k);
+
+  return [
+    { group: 'filtro', label: 'Filtros de dados', hint: 'Aplicados ao payload devolvido pelo adapter', fields: filtroFields },
+    { group: 'payload', label: 'Campos do payload', hint: 'Lista CSV de campos a devolver; ausentes ficam null', fields: payloadFields },
+  ];
 }
 
 function normalizerName(typeDef) {
@@ -236,11 +255,13 @@ export function assertKnownTypeIds(types, ids) {
 
 /** Instâncias persistidas em SQLite (fallback em memória se better-sqlite3 ausente). */
 export class InstanceStore {
-  constructor({ dbPath = null, types = new Map(), seedDefaults = true } = {}) {
+  constructor({ dbPath = null, types = new Map(), seedDefaults = true, maxSeries = 1000 } = {}) {
     this.dbPath = dbPath;
     this.types = types;
     this._mem = new Map();
+    this._series = new Map();
     this._db = null;
+    this.maxSeries = Number.isFinite(maxSeries) && maxSeries > 0 ? Number(maxSeries) : 1000;
     this._initDb();
     if (seedDefaults) this.seedDefaults();
   }
@@ -264,6 +285,17 @@ export class InstanceStore {
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );`);
+    this._db.exec(`CREATE TABLE IF NOT EXISTS source_series (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      instance_id TEXT NOT NULL,
+      type_id TEXT NOT NULL,
+      ts_utc TEXT NOT NULL,
+      payload_sanitizado TEXT,
+      provenance TEXT,
+      latency_ms INTEGER,
+      created_at TEXT NOT NULL
+    );`);
+    this._db.exec(`CREATE INDEX IF NOT EXISTS idx_source_series_instance ON source_series(instance_id, id DESC);`);
   }
 
   _row(instance) {
@@ -373,16 +405,100 @@ export class InstanceStore {
     const cur = this.get(instanceId);
     return cur ? this.upsert({ ...cur, enabled: !!enabled }) : null;
   }
+
+  _seriesFromRow(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      instance_id: row.instance_id,
+      type_id: row.type_id,
+      ts_utc: row.ts_utc,
+      payload_sanitizado: row.payload_sanitizado ? JSON.parse(row.payload_sanitizado) : null,
+      provenance: row.provenance ? JSON.parse(row.provenance) : null,
+      latency_ms: row.latency_ms,
+      created_at: row.created_at,
+    };
+  }
+
+  /** Registra uma coleta bem-sucedida no histórico de séries (janela configurável). */
+  appendSeries(instanceId, { type_id, ts_utc, payload, provenance = null, latency_ms = null, vault = null } = {}) {
+    const current = this.get(instanceId);
+    if (!current) throw new Error(`instância inexistente: ${instanceId}`);
+    const resolvedTypeId = type_id || current.type_id;
+    const sanitized = sanitizeForPublish(payload, { vault }).value;
+    const row = {
+      instance_id: instanceId,
+      type_id: resolvedTypeId,
+      ts_utc: ts_utc || new Date().toISOString(),
+      payload_sanitizado: JSON.stringify(sanitized),
+      provenance: provenance ? JSON.stringify(provenance) : null,
+      latency_ms: latency_ms == null ? null : Number(latency_ms),
+      created_at: new Date().toISOString(),
+    };
+    const keepLast = this.maxSeries;
+    if (this._db) {
+      this._db.prepare(`INSERT INTO source_series(instance_id,type_id,ts_utc,payload_sanitizado,provenance,latency_ms,created_at)
+        VALUES(@instance_id,@type_id,@ts_utc,@payload_sanitizado,@provenance,@latency_ms,@created_at)`).run(row);
+      this.pruneSeries(instanceId, keepLast);
+    } else {
+      const series = (this._series.get(instanceId) || []).slice();
+      series.unshift(row);
+      this._series.set(instanceId, series.slice(0, keepLast));
+    }
+    return { ok: true, instance_id: instanceId, type_id: resolvedTypeId, ts_utc: row.ts_utc };
+  }
+
+  listSeries(instanceId, { limit = 50, offset = 0 } = {}) {
+    const lim = Number.isFinite(limit) ? Number(limit) : 50;
+    const off = Number.isFinite(offset) ? Number(offset) : 0;
+    if (this._db) {
+      const rows = this._db.prepare('SELECT * FROM source_series WHERE instance_id=? ORDER BY id DESC LIMIT ? OFFSET ?')
+        .all(instanceId, lim, off);
+      return rows.map((r) => this._seriesFromRow(r));
+    }
+    const series = (this._series.get(instanceId) || []).slice();
+    return series.slice(off, off + lim).map((r) => this._seriesFromRow({
+      id: r.id, instance_id: r.instance_id, type_id: r.type_id, ts_utc: r.ts_utc,
+      payload_sanitizado: typeof r.payload_sanitizado === 'string' ? JSON.parse(r.payload_sanitizado) : r.payload_sanitizado,
+      provenance: r.provenance ? JSON.parse(r.provenance) : null,
+      latency_ms: r.latency_ms, created_at: r.created_at,
+    }));
+  }
+
+  /** Mantém apenas as `keepLast` entradas mais recentes por instância. Retorna qtd removida. */
+  pruneSeries(instanceId, keepLast = this.maxSeries) {
+    const k = Number.isFinite(keepLast) && keepLast > 0 ? Number(keepLast) : this.maxSeries;
+    if (this._db) {
+      const res = this._db.prepare(`DELETE FROM source_series WHERE instance_id=? AND id NOT IN (
+        SELECT id FROM source_series WHERE instance_id=? ORDER BY id DESC LIMIT ?
+      )`).run(instanceId, instanceId, k);
+      return res.changes || 0;
+    }
+    const series = this._series.get(instanceId) || [];
+    if (series.length <= k) return 0;
+    const removed = series.length - k;
+    this._series.set(instanceId, series.slice(0, k));
+    return removed;
+  }
 }
 
-export function buildCatalog(registry, { dbPath = null, seedDefaults = true } = {}) {
+export function buildCatalog(registry, { dbPath = null, seedDefaults = true, maxSeries = 1000 } = {}) {
   const types = buildTypes(registry);
-  const store = new InstanceStore({ dbPath, types, seedDefaults });
+  const store = new InstanceStore({ dbPath, types, seedDefaults, maxSeries });
   return { types, typeList: [...types.values()], store };
 }
 
 /** Aplica config vinda da HUD/relay; emite contratos via callback opcional. */
 export function applyInstanceConfig({ store, types, instanceId, patch = {}, emit = null }) {
+  return applyConfigPatch(instanceId, patch, { store, types, emit });
+}
+
+/**
+ * Aplica um patch de config em uma instância (grava em source_instances no SQLite)
+ * e emite source.config.v1. Assinatura: applyConfigPatch(instanceId, patch, {store, types, emit}).
+ */
+export function applyConfigPatch(instanceId, patch = {}, { store, types, emit = null } = {}) {
+  if (!store || !types) throw new Error('applyConfigPatch requer store e types');
   const current = store.get(instanceId);
   if (!current) throw new Error(`instância inexistente: ${instanceId}`);
   const next = store.upsert({

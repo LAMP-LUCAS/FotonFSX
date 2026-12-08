@@ -17,7 +17,7 @@ import { Breaker, Backoff } from './breaker.mjs';
  * - valida contrato antes de emitir
  */
 export class SourceKernel {
-  constructor({ registry, quota, cache, coalescer, emit = null, log = console, vault = null, types = null } = {}) {
+  constructor({ registry, quota, cache, coalescer, emit = null, log = console, vault = null, types = null, store = null } = {}) {
     this.registry = registry;
     this.quota = quota;
     this.cache = cache;
@@ -26,6 +26,7 @@ export class SourceKernel {
     this.log = log;
     this.vault = vault;
     this.types = types;
+    this.store = store; // InstanceStore (catálogo de instâncias) para gravar source_series
     this.breakers = new Map();
     this.backoffs = new Map();
     this.adapters = new Map(); // sourceId -> adapter
@@ -169,6 +170,21 @@ export class SourceKernel {
         this.cache?.set(cacheKey, result.data, { ttlMs, swrMs: ttlMs, sourceId: sourceDef.id, meta: { provenance: prov } });
         this._emitHealth(buildHealthContract({ sourceId: sourceDef.id, capability: capabilityId, chain: [sourceDef.id], active: sourceDef.id, state: 'ok', breaker: breaker.snapshot(), quota: this._quotaSnapshot(sourceDef), cache: { state: 'fresh', age_s: 0 }, latencyMs }), this._ctx(instance, sourceDef));
         this._emitPayload({ sourceDef, req, instance, result, provenance: prov, state: 'ok' });
+        // Histórico de séries: grava a coleta bem-sucedida por instância (janela configurável).
+        try {
+          if (instance && instance.instance_id) {
+            this.store?.appendSeries(instance.instance_id, {
+              type_id: sourceDef.id,
+              ts_utc: new Date().toISOString(),
+              payload: result.data,
+              provenance: prov,
+              latencyMs,
+              vault: this.vault,
+            });
+          }
+        } catch (e) {
+          this.log.warn?.('[kernel] appendSeries falhou', String(e?.message || e));
+        }
         return { ok: true, sourceId: sourceDef.id, data: result.data, provenance: prov, cache: { state: 'fresh' }, latencyMs };
       } catch (err) {
         breaker.onFailure();

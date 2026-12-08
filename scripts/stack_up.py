@@ -52,8 +52,10 @@ STOP_FILE = LOGS / "stack.stop"
 SIM_BRIDGE_EXE = ROOT / "packages" / "sim-bridge" / "bin" / "Release" / "net8.0" / "win-x86" / "sim-bridge.exe"
 SIM_BRIDGE_PROJ = ROOT / "packages" / "sim-bridge" / "sim-bridge.csproj"
 RELAY_SCRIPT = ROOT / "packages" / "ws-relay" / "relay.py"
-# Publicador de governanca (Q2 hibrido): opcional e desligado por default para
-# nao quebrar a stack atual. Servicos continuam donos de weather/traffic/sdr.
+# Publicador de governanca (Q2 hibrido): LIGADO por default (Q5). Use
+# --no-kernel ou FOTON_WITH_KERNEL=0 para desligar; a stack segue sem o
+# publicador se o Node/kernel nao estiver disponivel (gate suave).
+# Servicos continuam donos de weather/traffic/sdr.
 KERNEL_SCRIPT = ROOT / "source-kernel" / "src" / "publish.mjs"
 HUD_DIR = ROOT / "packages" / "companion-hud"
 ENDPOINT_JS = HUD_DIR / "js" / "endpoint.js"  # default versionado (não sobrescrever)
@@ -89,6 +91,24 @@ def utc_now() -> str:
 
 def log(level: str, message: str) -> None:
     print(f"[up {datetime.now():%H:%M:%S}] {level:<7} {message}", flush=True)
+
+
+def resolver_uso_kernel(args: argparse.Namespace, env: dict[str, str] = os.environ) -> bool:
+    """Q5: --with-kernel ligado por default.
+
+    --no-kernel desliga; FOTON_WITH_KERNEL=0|false|nao|no desliga via env.
+    Quando ligado e o kernel nao estiver disponível (sem node ou script),
+    a stack segue sem o publicador de governanca (gate suave, não falha).
+    """
+    usar_kernel = True  # default on (Q5)
+    if args.no_kernel:
+        usar_kernel = False
+    elif args.with_kernel is not None:
+        usar_kernel = bool(args.with_kernel)
+    env_kernel = env.get("FOTON_WITH_KERNEL")
+    if env_kernel is not None:
+        usar_kernel = usar_kernel and env_kernel.strip().lower() in {"1", "true", "sim", "yes"}
+    return usar_kernel
 
 
 def pid_alive(pid: int) -> bool:
@@ -555,8 +575,7 @@ def _on_signal(_signum: int, _frame: object) -> None:
 # --------------------------------------------------------------------------- #
 # main                                                                        #
 # --------------------------------------------------------------------------- #
-def main() -> int:
-    global _STOP_REQUESTED
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Sobe a stack FotonFSX de forma ordenada e segura.")
     parser.add_argument("--replay", type=str, default=None, help="Arquivo .jsonl para operar sem FSX")
     parser.add_argument("--bridge-port", type=int, default=9002, help="WS do sim-bridge (upstream do relay)")
@@ -573,8 +592,21 @@ def main() -> int:
     parser.add_argument(
         "--with-kernel",
         action="store_true",
-        help="Sobe o source-kernel como publicador de governanca (type/instance/health/quota/config/payload/probe)",
+        default=None,
+        help="Sobe o source-kernel como publicador de governanca (type/instance/health/quota/config/payload/probe). Padrao: ligado (Q5).",
     )
+    parser.add_argument(
+        "--no-kernel",
+        action="store_true",
+        default=False,
+        help="Desliga o source-kernel (sobrescreve --with-kernel e FOTON_WITH_KERNEL).",
+    )
+    return parser
+
+
+def main() -> int:
+    global _STOP_REQUESTED
+    parser = build_parser()
     args = parser.parse_args()
 
     if args.status:
@@ -596,9 +628,7 @@ def main() -> int:
         os.environ[key] = f"{current},{bypass}".strip(",")
 
     py = sys.executable
-    usar_kernel = args.with_kernel or os.environ.get("FOTON_WITH_KERNEL", "").strip().lower() in {
-        "1", "true", "sim", "yes",
-    }
+    usar_kernel = resolver_uso_kernel(args)
     if usar_kernel:
         disponivel, detalhe = kernel_available()
         if not disponivel:

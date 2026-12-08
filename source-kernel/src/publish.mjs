@@ -18,7 +18,7 @@ import { airplanesLiveAdapter } from './adapters/airplanes-live.mjs';
 import { rainviewerAdapter } from './adapters/rainviewer.mjs';
 import { sdrOnlineAdapter } from './adapters/sdr-online.mjs';
 import { KeyVault } from './vault.mjs';
-import { buildCatalog, applyInstanceConfig } from './catalog.mjs';
+import { buildCatalog, applyInstanceConfig, applyConfigPatch } from './catalog.mjs';
 import { buildAdapters } from './adapters/generic.mjs';
 import { probeAll } from './probe.mjs';
 import {
@@ -291,6 +291,7 @@ async function main() {
     log: console,
     vault,
     types: catalog.types,
+    store: catalog.store,
   });
   // Adapter genérico data-driven para TODAS as sources declaradas no registry.
   for (const [typeId, adapter] of adapters) kernel.registerAdapter(adapter);
@@ -302,7 +303,7 @@ async function main() {
     try {
       const patches = JSON.parse(process.env.FOTON_INSTANCE_CONFIG);
       for (const [instanceId, patch] of Object.entries(patches || {})) {
-        try { applyInstanceConfig({ store: catalog.store, types: catalog.types, instanceId, patch, emit: (c) => publishContract(c) }); }
+        try { applyConfigPatch(instanceId, patch, { store: catalog.store, types: catalog.types, emit: (c) => publishContract(c) }); }
         catch (e) { console.warn('[publish] config ignorada', instanceId, String(e?.message || e)); }
       }
     } catch { console.warn('[publish] FOTON_INSTANCE_CONFIG inválido (ignorado)'); }

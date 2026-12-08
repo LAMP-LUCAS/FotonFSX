@@ -17,7 +17,7 @@ export {
   validateContract, validateCommonOrLegacy, configHashFor,
 } from './contracts.mjs';
 export {
-  buildTypes, assertKnownTypeIds, InstanceStore, buildCatalog, applyInstanceConfig,
+  buildTypes, assertKnownTypeIds, InstanceStore, buildCatalog, applyInstanceConfig, applyConfigPatch,
   normalizeCapability,
 } from './catalog.mjs';
 export { KeyVault, SECRET_PATTERNS, sanitizeForPublish, REDACTED_MARK } from './vault.mjs';

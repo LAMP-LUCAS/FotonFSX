@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/source.series.v1.json",
+  "title": "SourceSeriesV1",
+  "description": "Historico de series de uma fonte (tabela source_series no SQLite do kernel, Q3). Publicado pelo kernel; payload integral sanitizado, sem dados fabricados.",
+  "type": "object",
+  "required": ["version", "type", "instance_id", "type_id", "ts_utc", "payload_sanitizado", "provenance", "redacted_fields"],
+  "additionalProperties": true,
+  "properties": {
+    "version": { "const": "v1" },
+    "type": { "const": "source.series.v1" },
+    "ts_utc": { "type": "string", "format": "date-time" },
+    "instance_id": { "type": "string", "minLength": 1 },
+    "type_id": { "type": "string", "minLength": 1 },
+    "payload_sanitizado": { "type": "object", "description": "Payload integral da coleta, já sanitizado (sem segredos em claro)." },
+    "provenance": { "type": "object", "description": "Origem da coleta (kernel/adaptador), sem segredos." },
+    "latency_ms": { "type": ["number", "null"], "description": "Latência da coleta em milissegundos." },
+    "redacted_fields": { "type": "array", "items": { "type": "string" }, "description": "Campos ocultados/mascarados (ex.: secretRef)." }
+  }
+}

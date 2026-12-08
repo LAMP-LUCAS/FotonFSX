@@ -172,6 +172,72 @@ function normalizeResult(type, body, kind, params, sourceId) {
   }
 }
 
+/**
+ * Aplica o ui_schema do tipo (grupos `filtro` e `payload`) sobre o payload devolvido.
+ * Nunca fabrica dado: campos ausentes na projeção ficam null. Filtros só aplicam
+ * quando o respectivo parâmetro estiver ativo; sem config, o payload volta cru.
+ */
+function applyUiSchema(uiSchema, data, params) {
+  const groups = Array.isArray(uiSchema) ? uiSchema : [];
+  const filtroGroup = groups.find((g) => g && g.group === 'filtro');
+  const payloadGroup = groups.find((g) => g && g.group === 'payload');
+
+  const callsignContains = params?.callsign_contains;
+  const altMin = params?.alt_min == null ? null : Number(params.alt_min);
+  const altMax = params?.alt_max == null ? null : Number(params.alt_max);
+  const onGroundRaw = params?.on_ground;
+  const onGround =
+    onGroundRaw === null || onGroundRaw === undefined || onGroundRaw === ''
+      ? null
+      : String(onGroundRaw) === 'true' || onGroundRaw === true;
+  const hasFilter =
+    filtroGroup && (callsignContains || altMin != null || altMax != null || onGround !== null);
+
+  let fields = null;
+  if (payloadGroup && Array.isArray(payloadGroup.fields) && params?.payload_fields) {
+    fields = String(params.payload_fields).split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  const hasProjection = fields && fields.length > 0;
+
+  if (!hasFilter && !hasProjection) return data;
+
+  let items = data && Array.isArray(data.items) ? [...data.items] : data != null ? [data] : [];
+
+  if (hasFilter) {
+    items = items.filter((item) => {
+      if (callsignContains) {
+        const cs = String(item?.callsign || '');
+        if (!cs.includes(String(callsignContains))) return false;
+      }
+      // Filtros de altitude exigem altitude conhecida (não se fabrica dado ausente).
+      if (altMin != null || altMax != null) {
+        const altRaw = item?.alt_ft;
+        const a = altRaw == null ? NaN : Number(altRaw);
+        if (!Number.isFinite(a)) return false;
+        if (altMin != null && a < altMin) return false;
+        if (altMax != null && a > altMax) return false;
+      }
+      if (onGround !== null) {
+        if (!!item?.on_ground !== onGround) return false;
+      }
+      return true;
+    });
+  }
+
+  if (hasProjection) {
+    items = items.map((item) => {
+      const out = {};
+      for (const k of fields) out[k] = k in item ? item[k] : null;
+      return out;
+    });
+  }
+
+  if (Array.isArray(data?.items)) {
+    return { ...data, items, count: items.length, fields: hasProjection ? fields : null, filtered: true };
+  }
+  return data;
+}
+
 /** Cria adapter genérico para um SourceType. */
 export function createGenericAdapter(type, { vault = null, fetchImpl = null, offline = false } = {}) {
   const doFetch = fetchImpl || ((u, o) => globalThis.fetch(u, o));
@@ -232,11 +298,12 @@ export function createGenericAdapter(type, { vault = null, fetchImpl = null, off
         if (!res.ok) return { ok: false, status: res.status, state: stateFromStatus(res.status), reason: `http ${res.status}`, data: null };
         const { body, kind } = await readBody(res, type.response_format);
         const data = normalizeResult(type, body, kind, prep.params, type.type_id);
+        const dataOut = applyUiSchema(type.ui_schema, data, prep.params);
         return {
-          ok: true, status: res.status, state: 'ok', data,
+          ok: true, status: res.status, state: 'ok', data: dataOut,
           raw: kind === 'binary' ? { byte_length: body?.byte_length ?? null, content_type: body?.content_type ?? null } : body,
-          quality: data?.quality || null,
-          note: data?.note || null,
+          quality: dataOut?.quality ?? data?.quality ?? null,
+          note: dataOut?.note ?? data?.note ?? null,
         };
       } catch (err) {
         const aborted = err?.name === 'AbortError';
