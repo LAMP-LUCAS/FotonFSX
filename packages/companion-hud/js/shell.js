@@ -166,25 +166,274 @@
     }).join('');
     setTxt('wxMeta', wx.meta ? (wx.meta.source || 'weather.state') : 'aguardando');
   }
-  function renderSources(){
-    const box=$('sourcesList'); if(!box) return;
+  // ===== Source governance (Fase A+) - Tipo x Instancia x Estado runtime =====
+  const SOURCE_INST_KEY = 'fotonfsx.hud.sourceInstances.v1';
+  const SOURCE_OBS_KEY = 'fotonfsx.hud.sourceObs.v1';
+  const SOURCE_TYPES = [
+    { type_id:'sim.ws', capability:'sim.state', label:'Sim/WS (bridge)', license:'local', auth_mode:'none',
+      defaults:{ ws_url:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.wsUrl)||'ws://127.0.0.1:9001/sim', reconnect_s:5, topics:'sim.state,vas.metrics,radio.state', max_msgs_s:30, stale_after_s:5 },
+      ui_schema:[
+        {key:'ws_url',label:'URL WS',type:'string',group:'request'},
+        {key:'reconnect_s',label:'Reconectar (s)',type:'number',min:1,max:120,group:'budget'},
+        {key:'max_msgs_s',label:'Max msgs/s (UI)',type:'number',min:1,max:200,group:'budget'},
+        {key:'topics',label:'Topicos payload (csv)',type:'string',group:'payload'},
+        {key:'stale_after_s',label:'Stale apos (s)',type:'number',min:1,max:60,group:'qualidade'}
+      ]},
+    { type_id:'weather.metar_noaa', capability:'weather.state', label:'METAR NOAA (AWC)', license:'NOAA AWC', auth_mode:'none',
+      defaults:{ station:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.metarStation)||'SBGR', poll_s:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.weatherPollSec)||60, timeout_s:10, max_requests_h:120, fields:'metar,flight_category,wind_dir_deg,wind_kt,visibility_sm,temp_c,dewpoint_c,altim_hpa', filter_raw_contains:'', stale_after_s:300 },
+      ui_schema:[
+        {key:'station',label:'Estacao ICAO',type:'string',max:4,group:'request'},
+        {key:'poll_s',label:'Poll (s)',type:'number',min:30,max:600,group:'budget'},
+        {key:'timeout_s',label:'Timeout (s)',type:'number',min:2,max:60,group:'budget'},
+        {key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:2000,group:'budget'},
+        {key:'fields',label:'Campos payload (csv)',type:'string',group:'payload'},
+        {key:'filter_raw_contains',label:'Filtro METAR contem',type:'string',group:'filtro'},
+        {key:'stale_after_s',label:'Stale apos (s)',type:'number',min:30,max:3600,group:'qualidade'}
+      ]},
+    { type_id:'weather.openmeteo', capability:'weather.state', label:'Open-Meteo', license:'Open-Meteo', auth_mode:'none',
+      defaults:{ lat:'', lon:'', poll_s:120, timeout_s:10, max_requests_h:60, fields:'temp_c,wind_kt,wind_dir_deg,qnh_hpa', stale_after_s:900 },
+      ui_schema:[
+        {key:'lat',label:'Latitude',type:'string',group:'request'},{key:'lon',label:'Longitude',type:'string',group:'request'},
+        {key:'poll_s',label:'Poll (s)',type:'number',min:30,max:3600,group:'budget'},{key:'timeout_s',label:'Timeout (s)',type:'number',min:2,max:60,group:'budget'},
+        {key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:2000,group:'budget'},{key:'fields',label:'Campos payload (csv)',type:'string',group:'payload'},
+        {key:'stale_after_s',label:'Stale apos (s)',type:'number',min:30,max:7200,group:'qualidade'}
+      ]},
+    { type_id:'traffic.opensky', capability:'traffic.state', label:'OpenSky', license:'OpenSky (BYOK opcional)', auth_mode:'optional',
+      defaults:{ radius_nm:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.trafficRadiusNm)||60, poll_s:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.trafficPollSec)||15, timeout_s:10, max_requests_h:240, max_aircraft:200, min_alt_ft:'', max_alt_ft:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.trafficAltMaxFt)||'', callsign_filter:'', on_ground:'all', fields:'callsign,lat,lon,alt_ft,ground_speed_kt,heading_deg,vs_fpm,on_ground,age_s', stale_after_s:60 },
+      ui_schema:[
+        {key:'radius_nm',label:'Raio (NM)',type:'number',min:5,max:250,group:'request'},
+        {key:'poll_s',label:'Poll (s)',type:'number',min:2,max:120,group:'budget'},{key:'timeout_s',label:'Timeout (s)',type:'number',min:2,max:60,group:'budget'},
+        {key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:5000,group:'budget'},{key:'max_aircraft',label:'Max aeronaves',type:'number',min:1,max:1000,group:'payload'},
+        {key:'min_alt_ft',label:'Alt min (ft)',type:'string',group:'filtro'},{key:'max_alt_ft',label:'Alt max (ft)',type:'string',group:'filtro'},
+        {key:'callsign_filter',label:'Filtro callsign contem',type:'string',group:'filtro'},{key:'on_ground',label:'No solo (all/only/exclude)',type:'string',group:'filtro'},
+        {key:'fields',label:'Campos payload (csv)',type:'string',group:'payload'},{key:'stale_after_s',label:'Stale apos (s)',type:'number',min:10,max:600,group:'qualidade'}
+      ]},
+    { type_id:'traffic.dump1090', capability:'traffic.state', label:'dump1090 local', license:'local', auth_mode:'none',
+      defaults:{ base_url:'http://127.0.0.1:8080', poll_s:5, timeout_s:5, max_requests_h:1200, max_aircraft:200, fields:'hex,flight,lat,lon,alt_baro,gs,track,seen_pos', stale_after_s:30 },
+      ui_schema:[
+        {key:'base_url',label:'Base URL',type:'string',group:'request'},{key:'poll_s',label:'Poll (s)',type:'number',min:1,max:60,group:'budget'},
+        {key:'timeout_s',label:'Timeout (s)',type:'number',min:1,max:30,group:'budget'},{key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:10000,group:'budget'},
+        {key:'max_aircraft',label:'Max aeronaves',type:'number',min:1,max:1000,group:'payload'},{key:'fields',label:'Campos payload (csv)',type:'string',group:'payload'},
+        {key:'stale_after_s',label:'Stale apos (s)',type:'number',min:5,max:300,group:'qualidade'}
+      ]},
+    { type_id:'sdr.catalog', capability:'radio/sdr', label:'SDR Catalogo', license:'local/SDR', auth_mode:'none',
+      defaults:{ server:'', poll_s:10, timeout_s:5, max_requests_h:360, fields:'name,frequency_mhz,mode,bandwidth,source', filter_mode:'', stale_after_s:60 },
+      ui_schema:[
+        {key:'server',label:'Servidor SDR++',type:'string',group:'request'},{key:'poll_s',label:'Poll (s)',type:'number',min:2,max:120,group:'budget'},
+        {key:'timeout_s',label:'Timeout (s)',type:'number',min:1,max:60,group:'budget'},{key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:5000,group:'budget'},
+        {key:'fields',label:'Campos payload (csv)',type:'string',group:'payload'},{key:'filter_mode',label:'Filtro modo (AM/FM/...)',type:'string',group:'filtro'},
+        {key:'stale_after_s',label:'Stale apos (s)',type:'number',min:5,max:600,group:'qualidade'}
+      ]},
+    { type_id:'map.tiles', capability:'ortho.basemap', label:'Map Tiles / Basemap', license:'conforme provedor', auth_mode:'none',
+      defaults:{ map_layer:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.mapLayer)||'sat', max_zoom:18, tile_timeout_s:8, cache_tiles:true, attribution:true },
+      ui_schema:[
+        {key:'map_layer',label:'Camada (sat/topo/osm)',type:'string',group:'request'},{key:'max_zoom',label:'Zoom max',type:'number',min:2,max:22,group:'request'},
+        {key:'tile_timeout_s',label:'Timeout tile (s)',type:'number',min:1,max:30,group:'budget'},{key:'cache_tiles',label:'Cache local',type:'boolean',group:'payload'},
+        {key:'attribution',label:'Mostrar atribuicao',type:'boolean',group:'payload'}
+      ]},
+    { type_id:'relay.ingest', capability:'relay.ingest', label:'Relay Ingest', license:'local', auth_mode:'token',
+      defaults:{ endpoint:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.relayIngestUrl)||'http://127.0.0.1:9003/publish', enabled:false, timeout_s:5, max_requests_h:600 },
+      ui_schema:[
+        {key:'endpoint',label:'Endpoint',type:'string',group:'request'},{key:'enabled',label:'Habilitado',type:'boolean',group:'request'},
+        {key:'timeout_s',label:'Timeout (s)',type:'number',min:1,max:60,group:'budget'},{key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:10000,group:'budget'}
+      ]}
+  ];
+  const SOURCE_TYPE_BY_ID = Object.fromEntries(SOURCE_TYPES.map(function(t){ return [t.type_id,t]; }));
+  function sourceTypeDefault(typeId){ const t=SOURCE_TYPE_BY_ID[typeId]; return t ? JSON.parse(JSON.stringify(t.defaults||{})) : {}; }
+  function sourceInstanceId(){ return 'src_' + Math.random().toString(36).slice(2,10); }
+  function defaultSourceInstances(){
+    const s = window.FOTON_SETTINGS || {};
+    return [
+      { instance_id:'sim-ws-local', type_id:'sim.ws', label:'Sim/WS local', enabled:true, params:{ ws_url:s.wsUrl||'ws://127.0.0.1:9001/sim', reconnect_s:5, topics:'sim.state,vas.metrics,radio.state', max_msgs_s:30, stale_after_s:5 }, secretRef:'' },
+      { instance_id:'wx-metar-primary', type_id:'weather.metar_noaa', label:'METAR '+(s.metarStation||'SBGR'), enabled:true, params:Object.assign(sourceTypeDefault('weather.metar_noaa'), { station:s.metarStation||'SBGR', poll_s:s.weatherPollSec||60 }), secretRef:'' },
+      { instance_id:'traffic-primary', type_id:'traffic.opensky', label:'Traffic OpenSky', enabled:true, params:Object.assign(sourceTypeDefault('traffic.opensky'), { radius_nm:s.trafficRadiusNm||60, poll_s:s.trafficPollSec||15, max_alt_ft:s.trafficAltMaxFt||'' }), secretRef:'' },
+      { instance_id:'sdr-local', type_id:'sdr.catalog', label:'SDR local', enabled:true, params:sourceTypeDefault('sdr.catalog'), secretRef:'' },
+      { instance_id:'map-basemap', type_id:'map.tiles', label:'Mapa base', enabled:true, params:Object.assign(sourceTypeDefault('map.tiles'), { map_layer:s.mapLayer||'sat' }), secretRef:'' }
+    ];
+  }
+  function normalizeSourceInstance(raw){
+    const t = SOURCE_TYPE_BY_ID[raw && raw.type_id]; if(!t) return null;
+    const def = sourceTypeDefault(t.type_id);
+    const params = Object.assign({}, def, (raw && raw.params && typeof raw.params==='object') ? raw.params : {});
+    const clean={}; (t.ui_schema||[]).forEach(function(f){ if(params[f.key]!==undefined) clean[f.key]=params[f.key]; else clean[f.key]=def[f.key]; });
+    for(const k in params){ if(clean[k]===undefined) clean[k]=params[k]; }
+    return { instance_id: (raw && raw.instance_id) || sourceInstanceId(), type_id: t.type_id, label: (raw && raw.label) || t.label, enabled: raw && raw.enabled === false ? false : true, params: clean, secretRef: (raw && typeof raw.secretRef==='string') ? raw.secretRef : '' };
+  }
+  function loadSourceInstances(){ try { const raw = JSON.parse(localStorage.getItem(SOURCE_INST_KEY)||'null'); if(Array.isArray(raw) && raw.length){ const list = raw.map(normalizeSourceInstance).filter(Boolean); if(list.length) return list; } } catch(e){} return defaultSourceInstances().map(normalizeSourceInstance).filter(Boolean); }
+  function saveSourceInstances(list){ try{ localStorage.setItem(SOURCE_INST_KEY, JSON.stringify(list)); }catch(e){} }
+  function getSourceInstances(){ if(!S.sourceInstances) S.sourceInstances = loadSourceInstances(); return S.sourceInstances; }
+  function setSourceInstances(list){ S.sourceInstances = list.map(normalizeSourceInstance).filter(Boolean); saveSourceInstances(S.sourceInstances); }
+  function resetSourceInstance(id){ setSourceInstances(getSourceInstances().map(function(inst){ if(inst.instance_id!==id) return inst; return Object.assign({}, inst, { params: sourceTypeDefault(inst.type_id) }); })); }
+  function resetSourceType(typeId){ setSourceInstances(getSourceInstances().map(function(inst){ if(inst.type_id!==typeId) return inst; return Object.assign({}, inst, { params: sourceTypeDefault(typeId) }); })); }
+  function updateSourceInstance(id, patch){ setSourceInstances(getSourceInstances().map(function(inst){ if(inst.instance_id!==id) return inst; const next = Object.assign({}, inst, patch||{}); if(patch && patch.params) next.params = Object.assign({}, inst.params, patch.params); return next; })); }
+  function loadObs(){ try { return JSON.parse(localStorage.getItem(SOURCE_OBS_KEY)||'{}') || {}; } catch(e){ return {}; } }
+  function saveObs(obs){ try{ localStorage.setItem(SOURCE_OBS_KEY, JSON.stringify(obs)); }catch(e){} }
+  S.sourceHealthById = S.sourceHealthById || loadObs().health || Object.create(null);
+  S.quotaById = S.quotaById || loadObs().quota || Object.create(null);
+  S.sourceTests = S.sourceTests || loadObs().tests || Object.create(null);
+  function persistObs(){ saveObs({ health:S.sourceHealthById, quota:S.quotaById, tests:S.sourceTests }); }
+  function observeSourceRuntime(){
+    try {
+      const h = getStorePayload('sources.health');
+      if(h && typeof h==='object'){ const items = Array.isArray(h) ? h : (Array.isArray(h.sources) ? h.sources : [h]); items.forEach(function(it){ if(!it || typeof it!=='object') return; const id = it.source_id || it.instance_id || it.id; if(!id) return; S.sourceHealthById[id] = Object.assign({ _observedAt: Date.now() }, S.sourceHealthById[id]||{}, it); }); }
+      const q = getStorePayload('quota.event');
+      if(q && typeof q==='object'){ const items = Array.isArray(q) ? q : (Array.isArray(q.events) ? q.events : [q]); items.forEach(function(it){ if(!it || typeof it!=='object') return; const id = it.source_id || it.instance_id || it.id; if(!id) return; S.quotaById[id] = Object.assign({ _observedAt: Date.now() }, S.quotaById[id]||{}, it); }); }
+      persistObs();
+    } catch(e){}
+  }
+  function ageSecFromTs(ts){ if(!ts) return null; const ms=Date.parse(ts); if(!isFinite(ms)) return null; return Math.max(0,(Date.now()-ms)/1000); }
+  function fmtAge(s){ if(s==null||!isFinite(s)) return '-'; if(s<60) return Math.round(s)+'s'; if(s<3600) return Math.round(s/60)+'m'; return Math.round(s/3600)+'h'; }
+  function stateBadgeInfo(state){ const s = String(state||'awaiting').toLowerCase(); if(s==='ok'||s==='healthy') return {label:'OK',cls:'ok',color:'var(--green)'}; if(s==='degraded') return {label:'DEGRADADO',cls:'warn',color:'var(--amber)'}; if(s==='stale') return {label:'STALE',cls:'warn',color:'var(--amber)'}; if(s==='exhausted') return {label:'EXAUSTO',cls:'crit',color:'var(--red)'}; if(s==='auth-required'||s==='auth_required') return {label:'AUTH',cls:'crit',color:'var(--red)'}; if(s==='circuit_open'||s==='circuit-open') return {label:'CIRCUITO',cls:'crit',color:'var(--red)'}; if(s==='offline'||s==='error'||s==='unavailable') return {label:'OFFLINE',cls:'crit',color:'var(--red)'}; if(s==='disabled') return {label:'DESLIG.',cls:'idle',color:'var(--txt-3)'}; return {label:'AGUARDANDO',cls:'idle',color:'var(--txt-3)'}; }
+  function runtimeKnownRows(){
     const t=getTransport(); const m=getTransportMetrics(); const ss=getStoreStats();
     const w = window.HUD_WEATHER && window.HUD_WEATHER.getState ? window.HUD_WEATHER.getState() : null;
     const tr = window.HUD_TRAFFIC && window.HUD_TRAFFIC.getState ? window.HUD_TRAFFIC.getState() : null;
     const rd = window.HUD_RADIO && window.HUD_RADIO.getState ? window.HUD_RADIO.getState() : null;
     const feed = window.FOTON && FOTON.get && FOTON.get('feed') ? FOTON.get('feed') : null;
-    let feedMeta = '—';
-    try { if(feed && feed.getPresence){ const p = feed.getPresence(); feedMeta = p?`feed ${p.mode||'—'} · ${p.age_s!=null?Math.round(p.age_s)+'s':''}`:'feed —'; } } catch(e) {}
-    const rows = [
-      {name:'Sim/WS', state: t?.connected ? (t.replay?'SIM (replay)':'LIVE') : (t?.fallback?'SIM (fallback)':'OFFLINE'), meta:`${t?.transport||'—'} · lat ${m?.latencyP95Ms!=null?Math.round(m.latencyP95Ms)+'ms':'—'} · frames ${m?.frames??'—'}`},
-      {name:'Store/Validators', state: ss ? 'OK' : '—', meta:`aceitos ${ss?.accepted??0} · rejeitados ${ss?.rejected??0}`},
-      {name:'Weather', state: w?.data ? (w.data.degraded?'DEGRADED':(w.data.stale?'STALE':'OK')) : 'AUSENTE', meta:`${w?.data?.source||'—'}${w?.data?.reason? ' · '+w.data.reason:''}`},
-      {name:'Traffic', state: tr ? (tr.degraded?'DEGRADED':(tr.stale?'STALE':'OK')) : 'AUSENTE', meta:`${tr?.source||'—'} · ${tr?.count??(tr?.aircraft||[]).length} ac`},
-      {name:'Radio/SDR', state: rd ? ((rd.degraded||rd.status==='degraded')?'DEGRADED':'OK') : (S.radio?'OK':'AUSENTE'), meta:`${(rd?.adapters||S.radio?.adapters||[]).length} adaptadores · ${feedMeta}`},
-      {name:'Loop', state: (getLoopMetrics()?.perfLite)?'LITE':'OK', meta: (()=>{const lm=getLoopMetrics(); return lm?`${Math.round(lm.fps||0)} fps · drop ${lm.droppedPct||0}%`:'—';})()}
+    let feedMeta = '-'; try { if(feed && feed.getPresence){ const p = feed.getPresence(); feedMeta = p ? ('feed ' + (p.mode||'-') + (p.age_s!=null?' . '+Math.round(p.age_s)+'s':'')) : 'feed -'; } } catch(e) {}
+    return [
+      { name:'Sim/WS', type_id:'sim.ws', instance_id:'runtime:sim.ws', state: t?.connected ? 'ok' : (t?.fallback?'degraded':'offline'), reason: t?.connected ? (t.replay?'replay/fallback':'ao vivo') : (t?.fallback?'fallback sim':'desconectado'), meta:(t?.transport||'-') + ' . lat ' + (m?.latencyP95Ms!=null?Math.round(m.latencyP95Ms)+'ms':'-') + ' . frames ' + (m?.frames??'-') , age_s:null, latency_ms:m?.latencyP95Ms??null, quota:null, source:'runtime' },
+      { name:'Store/Validators', type_id:'store', instance_id:'runtime:store', state: ss ? 'ok':'awaiting', reason:'pipeline local', meta:'aceitos ' + (ss?.accepted??0) + ' . rejeitados ' + (ss?.rejected??0), age_s:null, latency_ms:null, quota:null, source:'runtime' },
+      { name:'Weather', type_id:'weather.metar_noaa', instance_id:'runtime:weather', state: w?.data ? (w.data.degraded?'degraded':(w.data.stale?'stale':'ok')) : 'awaiting', reason:w?.data?.reason|| (w?.data?'':'aguardando weather.state'), meta:(w?.data?.source||'-') + (w?.data?.station? ' . '+w.data.station:''), age_s: ageSecFromTs(w?.data?.observed_at)||null, latency_ms:null, quota:null, source:'runtime' },
+      { name:'Traffic', type_id:'traffic.opensky', instance_id:'runtime:traffic', state: tr ? (tr.degraded?'degraded':(tr.stale?'stale':'ok')) : 'awaiting', reason: tr?.reason|| (tr?'':'aguardando traffic.state'), meta:(tr?.source||'-') + ' . ' + (tr?.count??(tr?.aircraft||[]).length) + ' ac', age_s: (tr&&tr.lastUpdateAt)?Math.max(0,(Date.now()-tr.lastUpdateAt)/1000):null, latency_ms:null, quota:null, source:'runtime' },
+      { name:'Radio/SDR', type_id:'sdr.catalog', instance_id:'runtime:radio', state: rd ? ((rd.degraded||rd.status==='degraded')?'degraded':'ok') : (S.radio?'ok':'awaiting'), reason: rd?.reason||'', meta:((rd?.adapters||S.radio?.adapters||[]).length) + ' adaptadores . ' + feedMeta, age_s:null, latency_ms:null, quota:null, source:'runtime' },
+      { name:'Loop', type_id:'loop', instance_id:'runtime:loop', state: (getLoopMetrics()?.perfLite)?'degraded':'ok', reason: (getLoopMetrics()?.perfLite)?'perf-lite ativo':'', meta:(function(){const lm=getLoopMetrics(); return lm?(Math.round(lm.fps||0) + ' fps . drop ' + (lm.droppedPct||0) + '%'):'-';})(), age_s:null, latency_ms:null, quota:null, source:'runtime' }
     ];
-    box.innerHTML = rows.map(r=>`<div class="layer-item on" style="cursor:default"><div class="layer-check" style="background:${/OFFLINE|AUSENTE|DEGRADED|STALE/.test(r.state)?'var(--amber)':'var(--green)'};border-color:transparent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div><div class="layer-info"><div class="layer-name">${esc(r.name)}</div><div class="layer-sub">${esc(r.meta)}</div></div><div class="layer-count">${esc(r.state)}</div></div>`).join('');
-    setTxt('sourcesMeta', 'reexposto');
+  }
+  function sourceRuntimeForInstance(inst){
+    const health = S.sourceHealthById[inst.instance_id] || S.sourceHealthById[inst.type_id] || null;
+    const quota = S.quotaById[inst.instance_id] || S.quotaById[inst.type_id] || null;
+    let h2 = health, q2 = quota;
+    if(!h2){ for(const k in S.sourceHealthById){ const v=S.sourceHealthById[k]; if(v && (v.source_id===inst.instance_id || v.instance_id===inst.instance_id || v.type_id===inst.type_id)) { h2=v; break; } } }
+    if(!q2){ for(const k in S.quotaById){ const v=S.quotaById[k]; if(v && (v.source_id===inst.instance_id || v.instance_id===inst.instance_id || v.type_id===inst.type_id)) { q2=v; break; } } }
+    const known = runtimeKnownRows().find(function(r){ return r.type_id===inst.type_id; }) || null;
+    const localTest = (S.sourceTests||{})[inst.instance_id] || null;
+    if(!inst.enabled) return { state:'disabled', reason:'instancia desativada', age_s:null, latency_ms:null, quota:q2, health:h2, known:known, localTest:localTest };
+    if(h2) return { state:h2.state||'ok', reason:h2.reason||'', age_s: ageSecFromTs(h2.ts_utc), latency_ms: h2.latency_ms ?? h2.latencyMs ?? null, quota:q2, health:h2, known:known, localTest:localTest };
+    if(known) return { state:known.state, reason:known.reason|| (known.state==='awaiting'?'aguardando sources.health/quota.event (source-kernel)':''), age_s:known.age_s, latency_ms:known.latency_ms, quota:q2, health:null, known:known, localTest:localTest };
+    return { state:'awaiting', reason:'aguardando sources.health/quota.event (source-kernel)', age_s:null, latency_ms:null, quota:q2, health:null, known:null, localTest:localTest };
+  }
+  function applyInstanceConfigToRuntime(inst){
+    const p = inst.params || {};
+    const s = window.FOTON_SETTINGS || (window.FOTON_SETTINGS={});
+    if(inst.type_id==='sim.ws' && p.ws_url){ s.wsUrl = String(p.ws_url); prefs.wsUrl = s.wsUrl; savePrefs(); const el=$('wsUrl'); if(el) el.value=s.wsUrl; }
+    if(inst.type_id==='weather.metar_noaa'){ if(p.station) s.metarStation = String(p.station).toUpperCase().slice(0,4); if(p.poll_s) s.weatherPollSec = Number(p.poll_s)||s.weatherPollSec; syncAdvancedSettingsUI(); persistAdvancedSettings(); }
+    if(inst.type_id==='traffic.opensky'){ if(p.radius_nm!=null) s.trafficRadiusNm = Number(p.radius_nm)||s.trafficRadiusNm; if(p.poll_s!=null) s.trafficPollSec = Number(p.poll_s)||s.trafficPollSec; if(p.max_alt_ft!==undefined) s.trafficAltMaxFt = p.max_alt_ft; syncAdvancedSettingsUI(); persistAdvancedSettings(); }
+    if(inst.type_id==='map.tiles' && p.map_layer){ setBaseLayer(String(p.map_layer)); }
+  }
+  function exportSourceConfig(){
+    const payload = { version:1, exportedAt:new Date().toISOString(), types: SOURCE_TYPES, instances: getSourceInstances(), obs:{health:S.sourceHealthById,quota:S.quotaById} };
+    download('fotonfsx_sources_config.json', JSON.stringify(payload,null,2), 'application/json');
+    toast('ok','Config exportada','Instancias/tipos de fonte (JSON).');
+  }
+  function renderSources(){
+    observeSourceRuntime();
+    const box=$('sourcesList'); if(!box) return;
+    const instances = getSourceInstances();
+    const runtimeRows = runtimeKnownRows();
+    const hasRealHealth = Object.keys(S.sourceHealthById||{}).length > 0 || !!getStorePayload('sources.health');
+    const hasRealQuota = Object.keys(S.quotaById||{}).length > 0 || !!getStorePayload('quota.event');
+    const rows = instances.map(function(inst){
+      const t = SOURCE_TYPE_BY_ID[inst.type_id];
+      const rt = sourceRuntimeForInstance(inst);
+      const badge = stateBadgeInfo(rt.state);
+      const quotaTxt = rt.quota ? (rt.quota.remaining!=null ? ('quota ' + rt.quota.remaining + (rt.quota.limit!=null?'/'+rt.quota.limit:'')) : (rt.quota.kind||'')) : '';
+      const metaParts = [t?t.capability:inst.type_id];
+      if(rt.latency_ms!=null) metaParts.push('lat ' + Math.round(rt.latency_ms) + 'ms');
+      if(rt.age_s!=null) metaParts.push('idade ' + fmtAge(rt.age_s));
+      if(quotaTxt) metaParts.push(quotaTxt);
+      if(rt.reason) metaParts.push(rt.reason);
+      if(rt.localTest && rt.localTest.at) metaParts.push('probe ' + fmtAge((Date.now()-rt.localTest.at)/1000) + ' atras');
+      return { inst:inst, t:t, rt:rt, badge:badge, meta: metaParts.filter(Boolean).join(' . ') };
+    });
+    const covered = new Set(instances.map(function(i){ return i.type_id; }));
+    const extra = runtimeRows.filter(function(r){ return !covered.has(r.type_id) && r.type_id!=='store' && r.type_id!=='loop'; }).map(function(r){ return { inst:null, t:{type_id:r.type_id,capability:r.type_id,label:r.name}, rt:r, badge:stateBadgeInfo(r.state), meta: r.meta + (r.reason? ' . '+r.reason : '') + ' . fallback runtime (sem instancia)' }; });
+    const all = rows.concat(extra);
+    box.innerHTML = all.map(function(r){ const id = r.inst ? r.inst.instance_id : r.rt.instance_id; const rt = r.rt; const b = r.badge; return '<div class="layer-item on source-row" data-source-inst="' + esc(id) + '" role="button" tabindex="0" style="cursor:pointer;align-items:flex-start">' +
+      '<div class="layer-check" style="background:' + b.color + ';border-color:transparent;min-width:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div>' +
+      '<div class="layer-info"><div class="layer-name">' + esc(r.inst?r.inst.label:r.t.label) + ' <span style="color:var(--txt-3);font-weight:400">. ' + esc(r.inst?r.inst.type_id:r.t.type_id) + '</span></div><div class="layer-sub">' + esc(r.meta) + '</div>' +
+      (r.inst?('<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-src-act="toggle" data-src-id="'+esc(id)+'" type="button">'+(r.inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" data-src-act="reset" data-src-id="'+esc(id)+'" type="button">Reset</button><button class="btn" data-src-act="detail" data-src-id="'+esc(id)+'" type="button">Detalhar</button></div>'):'') +
+      '</div><div class="layer-count" style="white-space:nowrap">' + esc(b.label) + '</div></div>'; }).join('') + (!all.length ? '<div class="empty-state">Aguardando sources.health/quota.event (source-kernel)</div>' : '');
+    box.querySelectorAll('[data-source-inst]').forEach(function(el){
+      const open = function(ev){ if(ev && ev.target && ev.target.closest && ev.target.closest('[data-src-act]')) return; openSourceDetail(el.getAttribute('data-source-inst')); };
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', function(ev){ if(ev.key==='Enter' || ev.key===' '){ ev.preventDefault(); open(); } });
+    });
+    box.querySelectorAll('[data-src-act]').forEach(function(btn){
+      btn.addEventListener('click', function(ev){ ev.stopPropagation(); const id=btn.getAttribute('data-src-id'); const act=btn.getAttribute('data-src-act'); if(act==='detail') return openSourceDetail(id); if(act==='toggle'){ const cur=getSourceInstances().find(function(i){return i.instance_id===id;}); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); toast('ok','Fonte atualizada',(cur.label)+' '+(!cur.enabled?'ativada':'desativada')); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } if(act==='reset'){ resetSourceInstance(id); toast('info','Padrao restaurado','Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } });
+    });
+    const summary = hasRealHealth || hasRealQuota ? ('real (' + Object.keys(S.sourceHealthById||{}).length + ' health / ' + Object.keys(S.quotaById||{}).length + ' quota)') : 'aguardando sources.health/quota.event';
+    // append runtime core rows (store/loop) for context
+    const core = runtimeRows.filter(function(r){ return r.type_id==='store' || r.type_id==='loop'; });
+    if(core.length){ box.innerHTML += '<div class="panel-meta" style="margin:8px 0 4px;text-align:left">Pipeline local</div>' + core.map(function(r){ const b=stateBadgeInfo(r.state); return '<div class="layer-item on" style="cursor:default"><div class="layer-check" style="background:'+b.color+';border-color:transparent"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div><div class="layer-info"><div class="layer-name">'+esc(r.name)+'</div><div class="layer-sub">'+esc(r.meta + (r.reason? ' . '+r.reason:''))+'</div></div><div class="layer-count">'+esc(b.label)+'</div></div>'; }).join(''); }
+    setTxt('sourcesMeta', summary);
+    if($('settingsPop')?.classList.contains('open')) renderSourceTypeDefaults();
+  }
+  function ensureSourceDetailModal(){
+    if($('sourceDetailModal')) return;
+    const wrap = document.createElement('div'); wrap.className='modal-backdrop'; wrap.id='sourceDetailModal';
+    wrap.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="sourceDetailTitle" style="max-width:760px">' +
+      '<div class="modal-head"><div class="modal-title" id="sourceDetailTitle">Fonte</div><button class="icon-btn" id="sourceDetailClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>' +
+      '<div class="modal-body" id="sourceDetailBody"></div></div>';
+    document.body.appendChild(wrap);
+    $('sourceDetailClose').addEventListener('click', closeSourceDetail);
+    wrap.addEventListener('click', function(ev){ if(ev.target===wrap) closeSourceDetail(); });
+  }
+  function openSourceDetail(id){ S.selectedSourceId = id; ensureSourceDetailModal(); renderSourceDetail(); $('sourceDetailModal')?.classList.add('open'); }
+  function closeSourceDetail(){ $('sourceDetailModal')?.classList.remove('open'); }
+  function renderSourceDetail(){
+    ensureSourceDetailModal();
+    const id = S.selectedSourceId; const inst = getSourceInstances().find(function(i){ return i.instance_id===id; }); const body = $('sourceDetailBody');
+    if(!body) return;
+    if(!inst){ body.innerHTML = '<div class="empty-state">Instancia nao encontrada ('+esc(id||'-')+'). Pode ser runtime sem instancia configurada.</div>'; setTxt('sourceDetailTitle','Fonte'); return; }
+    const t = SOURCE_TYPE_BY_ID[inst.type_id] || {label:inst.type_id,capability:'-',defaults:{},ui_schema:[]};
+    const rt = sourceRuntimeForInstance(inst); const b = stateBadgeInfo(rt.state);
+    setTxt('sourceDetailTitle', 'Fonte . ' + inst.label);
+    const quotaTxt = rt.quota ? ((rt.quota.remaining!=null?('remaining '+rt.quota.remaining):'') + (rt.quota.limit!=null?(' / '+rt.quota.limit):'') + (rt.quota.reset_at?(' . reset '+rt.quota.reset_at):'') + (rt.quota.kind?(' . '+rt.quota.kind):'')) : '-';
+    const secretTxt = inst.secretRef ? 'configurado' : 'nao configurado';
+    const groups = {};
+    (t.ui_schema||[]).forEach(function(f){ const g=f.group||'config'; (groups[g]=groups[g]||[]).push(f); });
+    const configHtml = Object.keys(groups).map(function(g){
+      return '<div style="margin-top:8px"><div class="panel-meta" style="text-align:left;margin-bottom:4px">'+esc(g.toUpperCase())+'</div>' + groups[g].map(function(f){
+        const val = inst.params && inst.params[f.key]!==undefined ? inst.params[f.key] : (t.defaults? t.defaults[f.key] : '');
+        if(f.type==='boolean') return '<label class="pop-row" style="gap:8px"><span class="lbl">'+esc(f.label)+'</span><input data-sf="'+esc(f.key)+'" type="checkbox" '+(val?'checked':'')+'></label>';
+        const attrs = f.type==='number' ? (' type="number"'+(f.min!=null?' min="'+f.min+'"':'')+(f.max!=null?' max="'+f.max+'"':'')) : ' type="text"';
+        return '<div class="pop-row" style="gap:8px"><span class="lbl">'+esc(f.label)+'<span class="hint">'+esc(f.key)+'</span></span><input class="field" data-sf="'+esc(f.key)+'" '+attrs+' value="'+esc(String(val??''))+'" style="max-width:220px"></div>';
+      }).join('') + '</div>';
+    }).join('');
+    const knownPayload = (rt.health && rt.health.payload) || (rt.known && rt.known.payload) || null;
+    const payloadPreview = knownPayload ? esc(JSON.stringify(knownPayload).slice(0,800)) : 'sem amostra de payload (use source-kernel/contratos para publicar health com payload resumido).';
+    body.innerHTML = ''+
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Contexto</div><span class="pill '+(b.cls||'sim')+'" style="height:24px;padding:0 8px">'+esc(b.label)+'</span></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">licenca/auth</span><span class="diag-v">'+esc(t.license||'-')+' / '+esc(t.auth_mode||'-')+'</span><span class="diag-k">segredo</span><span class="diag-v">'+esc(secretTxt)+' (secretRef mascarado; nunca expor)</span><span class="diag-k">aplicacao</span><span class="diag-v">config local/UI imediata; servicos externos (weather-svc/traffic-svc/source-kernel) requerem Fase B/C para aplicar runtime.</span></div></div>' +
+      '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Evidencias (runtime)</div></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">estado</span><span class="diag-v">'+esc(rt.state)+' '+(rt.reason?'. '+esc(rt.reason):'')+'</span><span class="diag-k">idade/latencia</span><span class="diag-v">'+esc(fmtAge(rt.age_s))+' / '+(rt.latency_ms!=null?esc(Math.round(rt.latency_ms))+' ms':'-')+'</span><span class="diag-k">quota</span><span class="diag-v">'+esc(quotaTxt)+'</span><span class="diag-k">breaker/cache</span><span class="diag-v">'+esc((rt.health&&rt.health.breaker_state)||'-')+' / '+esc((rt.health&&rt.health.cache)||'-')+'</span><span class="diag-k">last_ok</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_ok_at||rt.health.lastOkAt))||'-')+'</span><span class="diag-k">last_error</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_error||rt.health.lastError))||'-')+'</span><span class="diag-k">probe local</span><span class="diag-v">'+esc(rt.localTest && rt.localTest.at ? (fmtAge((Date.now()-rt.localTest.at)/1000)+' atras . '+(rt.localTest.note||'')) : '-')+'</span></div></div>' +
+      '<div class="panel"><div class="panel-head"><div class="panel-title">Configuracao da instancia (maximo por payload)</div></div>' +
+      '<div class="pop-row" style="gap:8px"><span class="lbl">Rotulo</span><input class="field" id="srcLabel" type="text" value="'+esc(inst.label)+'" style="max-width:260px"></div>' +
+      '<div class="pop-row" style="gap:8px"><span class="lbl">Habilitada</span><button class="switch" id="srcEnabled" role="switch" aria-checked="'+(inst.enabled?'true':'false')+'"></button></div>' +
+      configHtml +
+      '<div style="margin-top:10px"><div class="panel-meta" style="text-align:left;margin-bottom:4px">AMOSTRA/PAYLOAD (observado)</div><pre style="white-space:pre-wrap;font-size:10px;color:var(--txt-2);margin:0;max-height:140px;overflow:auto">'+payloadPreview+'</pre></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" id="srcSave">Salvar</button><button class="btn" id="srcReset">Resetar para padrao do tipo</button><button class="btn" id="srcProbe">Testar/Probe</button><button class="btn" id="srcToggle">'+(inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" id="srcExport">Exportar config</button></div>' +
+      '<div class="panel-meta" style="margin-top:8px;text-align:left">Reset restaura defaults do tipo e mantem instance_id/secretRef. Probe e local (sem chamada externa). Filtros/campos/budget sao persistidos localmente e usados para governanca/UI; aplicacao no runtime externo depende da Fase B/C.</div></div>';
+    bindSwitch('srcEnabled', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); return !!(cur&&cur.enabled); }, function(v){ updateSourceInstance(id,{enabled:v}); renderSources(); renderSourceDetail(); });
+    $('srcSave')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; const params=Object.assign({}, cur.params); body.querySelectorAll('[data-sf]').forEach(function(el){ const k=el.getAttribute('data-sf'); const schema=(t.ui_schema||[]).find(function(f){ return f.key===k; })||{}; if(schema.type==='boolean') params[k]=!!el.checked; else if(schema.type==='number'){ const n=Number(el.value); params[k]=Number.isFinite(n)?n:params[k]; } else params[k]=el.value; }); const label=$('srcLabel')?.value?.trim()||cur.label; const enabled=$('srcEnabled')?.getAttribute('aria-checked')==='true'; updateSourceInstance(id,{params:params,label:label,enabled:enabled}); const updated=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(updated) applyInstanceConfigToRuntime(updated); toast('ok','Fonte salva', label + ' atualizada (config local).'); renderSources(); renderSourceDetail(); });
+    $('srcReset')?.addEventListener('click', function(){ resetSourceInstance(id); const updated=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(updated) applyInstanceConfigToRuntime(updated); toast('info','Padrao restaurado', 'Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); renderSourceDetail(); });
+    $('srcProbe')?.addEventListener('click', function(){ S.sourceTests=S.sourceTests||{}; S.sourceTests[id]={ at: Date.now(), note:'probe local solicitado; sem chamada externa' }; persistObs(); const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); toast('info','Probe solicitado', (cur?cur.label:id) + ': estado local marcado para verificacao.'); renderSources(); renderSourceDetail(); });
+    $('srcToggle')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); renderSources(); renderSourceDetail(); });
+    $('srcExport')?.addEventListener('click', exportSourceConfig);
+  }
+  function ensureSourceDefaultsSection(){
+    const pop = $('settingsPop'); if(!pop) return; if($('sourceTypeDefaultsSec')) { renderSourceTypeDefaults(); return; }
+    const body = pop.querySelector('.pop-body'); if(!body) return;
+    const sec = document.createElement('div'); sec.className='pop-section'; sec.id='sourceTypeDefaultsSec';
+    sec.innerHTML = '<div class="pop-label">Padroes por tipo de fonte (read-mostly)</div>' + '<div class="panel-meta" style="text-align:left;margin-bottom:8px">Defaults locais do catalogo embarcado. Restaurar padrao reseta instancias desse tipo (mantem instance_id/secretRef). Para configuracao maxima, abra o drill-down da instancia em Fontes & Saude.</div>' + '<div id="sourceTypeDefaultsList" class="layer-list"></div>';
+    const about = Array.from(body.querySelectorAll('.pop-section')).find(function(s){ return (s.textContent||'').toLowerCase().indexOf('sobre') >= 0; });
+    if(about) body.insertBefore(sec, about); else body.appendChild(sec);
+  }
+  function renderSourceTypeDefaults(){
+    ensureSourceDefaultsSection(); const box = $('sourceTypeDefaultsList'); if(!box) return; const instances = getSourceInstances();
+    box.innerHTML = SOURCE_TYPES.map(function(t){ const count = instances.filter(function(i){ return i.type_id===t.type_id; }).length; const def = JSON.stringify(t.defaults); return '<div class="layer-item on" style="cursor:default"><div class="layer-info"><div class="layer-name">' + esc(t.label) + ' <span style="color:var(--txt-3);font-weight:400">. ' + esc(t.type_id) + '</span></div><div class="layer-sub">' + esc(t.capability) + ' . instancias: ' + count + ' . campos: ' + ((t.ui_schema||[]).length) + ' . defaults: ' + esc(def) + '</div></div><button class="btn" data-reset-type="' + esc(t.type_id) + '" type="button">Restaurar padrao</button></div>'; }).join('');
+    box.querySelectorAll('[data-reset-type]').forEach(function(btn){ btn.addEventListener('click', function(){ const typeId = btn.getAttribute('data-reset-type'); resetSourceType(typeId); toast('ok','Padrao do tipo restaurado', typeId + ': instancias resetadas para defaults.'); renderSources(); renderSourceTypeDefaults(); if(S.selectedSourceId) renderSourceDetail(); }); });
   }
   function renderTraffic(){
     const list=$('trafficList'); if(!list) return;
