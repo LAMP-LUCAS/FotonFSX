@@ -15,6 +15,8 @@
 
 Classificação: **REAL** = efeito observável no runtime/DOM/dado; **PARCIAL** = algum efeito, mas aquém do anunciado; **NO-OP** = afeição visual sem efeito.
 
+**Plano de correção:** `docs/04-desenvolvimento/wave-saneamento-frontend-2026-12-09.md` (inclui o redesign dos `view-tabs`: Mapa / Perfil XY-XZ-YZ / 3D).
+
 ---
 
 ## 2. Síntese por dimensão
