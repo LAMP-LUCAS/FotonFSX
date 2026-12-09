@@ -3,6 +3,27 @@
 **Status:** planejada, pronta para execução em 3 worktrees.  
 **Base:** `main@4bc532a` (`main...origin/main`, `git status --porcelain` vazio no snapshot).
 
+## 0. Estado da execução (2026-12-09, 08:16 local)
+
+| Lane | Estado | Commit | O que foi entregue | O que falta |
+|---|---|---|---|---|
+| **A — Dados/contratos** | `MILESTONE`, viva (pid 25384) | — | 15 arquivos em escrita: `contracts/fires.state.v1.json`, `imagery.layer.v1.json`, `thermal.index.v1.json`, `wx.aloft.v1.json` + exemplos; `relay.py`, `adapters/generic.mjs`, `publish.mjs`, ajustes em `weather.state`/`payload` | commit, gates G-A1/G-A2, `kernel:once` online com 0 rejeições |
+| **B — Compositor visual** | `DONE` | `4b55f0b` | 11 arquivos / 772 linhas: `map.js` com registry de overlays (`getOverlays`, `setOverlayAlpha`, `setOverlayContrast`), drawers `fires/winds/radar/clouds/series/enrichment`, legenda `#hudLegend`, sliders globais de alfa/contraste | **produtores de dado não ligados**: os drawers só pintam quando recebem `setData` — hoje ninguém alimenta |
+| **C — Verificação cega** | `FAIL` | `82ff7230…` | E2E, script de captura, manifesto cego e auditoria visual | 4 testes passaram (viewports sem erro de console); 10 falharam porque a lane validou na base `6f1876e`, sem ver B/A — **race de paralelismo, não defeito de código** |
+
+### 0.1 Dependência obrigatória pós-merge (antes do `G-FINAL`)
+
+A entrega da Lane B ainda é **desenho sem dado**. A integração abaixo é parte desta wave — não pode ser empurrada para o saneamento:
+
+| Ação | Produtor → overlay | Gate |
+|---|---|---|
+| Ligar contratos publicados ao `HUD_OVERLAYS.setData` | `weather.state` → `wx`/`metar`; `traffic.state` → `traffic`; `source.series.v1` → `series`; `fires.state.v1` → `fires`; `imagery.layer.v1` → `radar`/`clouds`; `wx.aloft.v1` → `winds`; `terrain.tile` → `elev` | **I-1**: com WS mock contendo payload real, cada overlay desenha; sem payload, nenhum traço e badge honesto |
+| Probe online real (2 chamadas/min) com parecer | `source.probe.v1` → `/sources/status` → HUD | **I-2**: `kernel:once` sem `FOTON_OFFLINE` → 0 rejeições e `count>0` com parecer |
+| Reexecutar os gates da Lane C **após** o merge de A+B | E2E de overlays + capturas | **I-3**: 0 erros de console; pelo menos os 10 testes que falharam por race agora verde |
+| Julgamento cego das capturas | manifesto A/B embaralhado | **I-4**: crítico visual sem código/regras, severidade ≤ "Menor" |
+
+**Lição de processo:** gates que dependem de integração entre lanes não podem rodar dentro de uma lane paralela. O watcher deve liberar o merge antes de I-1…I-4.
+
 ## 1. Objetivo
 
 Fazer o mapa do HUD entregar **camadas sobrepostas com alpha e contraste** — queimadas, nuvens, ventos, termais e plot dos dados já existentes — com **degradação graciosa e sem dado fabricado**. O foco não é criar botões: é ligar os que já existem e fechar a desconexão entre contratos, relay e renderização.

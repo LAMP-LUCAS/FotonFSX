@@ -98,6 +98,21 @@ O mesmo conjunto NO-OP se repete na lista lateral (`js/shell.js:970-973`).
 
 ---
 
+### 2.5 Fontes no frontend — população, interação e navegabilidade
+
+| Achado | Class. | Severidade | Evidência |
+|---|---|---|---|
+| 27 fontes declaradas, mas só tráfego e basemap pintam o mapa; FIRMS, terrarium, GIBS/OSM e clima não populam | PARCIAL | **Alta** | `js/sources-catalog.js:76-245`; `js/map.js:39-60`; `js/kneeboard/panels/weather.js:119-155` |
+| Overlays entregues pela Lane B desenham somente via `setData`; nenhum produtor de contrato foi ligado até o merge | PARCIAL | **Alta** | commit `4b55f0b` (`js/overlays/{fires,winds,radar,clouds,series,enrichment}.js`); `js/map.js` (`getOverlays`/`setOverlayAlpha`) |
+| `AGUARDANDO . declarada no registry, sem instancia configurada` em fontes **já instanciadas** — causa raiz: `configuredIds` contém `type_id`, o filtro compara com `s.type_id || s.id`, e o catálogo não tem `type_id` | NO-OP / enganoso | **Alta** | `js/shell.js:533-534`; `CATALOG_TYPE_MAP :251-273`; ids `src-<id> :298` |
+| Detalhe da fonte declarada não oferece saída: texto diz "criar instância depende da Fase B/C" e não há botão | NO-OP | **Alta** | `js/shell.js:590` |
+| "Auditar payload" em fonte declarada sempre abre "Instancia nao encontrada" | NO-OP | **Alta** | `js/shell.js:593-595,693-695` |
+| Nenhum link para a fonte real; `sources.yaml` só tem `url` esparso em blocos de registro/licença | NO-OP | Média | `source-kernel/registry/sources.yaml:314,433,623,790,909`; nenhum `<a>` no detalhe |
+| Sem submenu por tipo: selecionar Satélite não permite escolher GIBS / ESRI / Sentinel | NO-OP | **Alta** | `js/shell.js:985`; `SOURCE_TYPES :236-246`; `index.html:240` |
+| `ui_schema` rico do `source.type.v1` não dirige a UI; o HUD usa `SOURCE_TYPES` local reduzido | PARCIAL | Média | `contracts/source.type.v1.json` vs `js/shell.js:236-246` |
+
+**Correção alocada:** população de dados e revalidação da Lane C são etapa pós-merge da wave de camadas (`wave-camadas-visuais-2026-12-09.md`, §0.1); submenus por tipo, links, CTA de instância e fim da duplicação são o Módulo I da wave de saneamento (`wave-saneamento-frontend-2026-12-09.md`, §4.7).
+
 ## 3. O que está efetivamente bom (preservar)
 
 - **Onda 0 read-only é real:** nenhum comando ao simulador; rádio e blackbox são locais (`index.html:148,262,298`; `js/kneeboard/panels/radio.js:82-108`).

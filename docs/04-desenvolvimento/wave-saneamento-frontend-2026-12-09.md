@@ -84,6 +84,26 @@ buildAirspaceScene({ own, traffic, space3d }) -> { scene, origin, stats }
 - Remove-se a aba `3D Airspace` (`index.html:159`).
 - **Premissa P-7 (`a ratificar`):** a aba `Perfil Vertical` (`index.html:158`) também sai, porque a vista Perfil passa a ser a única fonte de perfil — evita dois conceitos com o mesmo nome. Drawer fica com **Aviônicos** e **Gráficos**.
 
+### 4.7 Módulo I — Interação por tipo de fonte, links e follow-up
+
+**Problema diagnosticado:** existem 27 fontes declaradas, mas a interface é plana (lista + detalhe genérico). Não há submenu por tipo, nem escolha de provedor dentro de uma camada, nem link para a fonte real, nem ação para resolver "sem instância".
+
+| Sintoma | Causa raiz (evidência) |
+|---|---|
+| `AGUARDANDO . declarada no registry, sem instancia configurada` aparece para fontes que **já têm instância** | `configuredIds` vem de `i.type_id` (`js/shell.js:533`), mas o filtro compara com `s.type_id || s.id` (`js/shell.js:534`); o catálogo não tem `type_id`, então usa `s.id` (ex.: `firms-area`) e nunca bate com `catalog.source`. `CATALOG_TYPE_MAP` (`:251-273`) e os ids `src-<id>` (`:298`) já dão a chave correta |
+| Nenhum follow-up no detalhe | O texto diz "criar instância depende da Fase B/C" (`js/shell.js:590`) e para aí; o único botão é "Auditar payload", que quebra para `declared:<id>` (`:593-595,693-695`) |
+| Camada Satélite não deixa escolher provedor | `buildLayerList()` (`js/shell.js:985`) tem uma entrada única `sat`; o `ui_schema` rico do kernel (`source.type.v1`) é reduzido a `SOURCE_TYPES` local (`:236-246`), e "Fontes/BYOK" é texto estático (`index.html:240`) |
+| Sem link para a fonte real | `sources.yaml` tem `url` esparso em blocos de `registration`/licença (`:314,433,623,790,909`), sem `homepage`/`docs_url` consistente; o detalhe não renderiza link |
+
+**Solução (registry-driven, sem dado inventado):**
+
+- Novo módulo `js/source-controls.js` + `css/source-controls.css`, montado no placeholder `#sourceControlsHost` que a S1 adiciona ao shell — posse disjunta preservada.
+- Para cada **tipo/capability** (`fires.hotspots`, `imagery.truecolor`, `radar.precip`, `terrain.elevation`, `wx.winds_aloft`, `wx.observation`, `traffic.vectors`), um `<details>` colapsável com: (a) seletor de instância/provedor ativo; (b) checkboxes das camadas de enriquecimento ligadas aos ids do `HUD_OVERLAYS`; (c) parâmetros gerados de `ui_schema` respeitando `min/max/pattern`; (d) badge de estado + proveniência; (e) ações `Abrir fonte` e `Criar instância`.
+- Exemplo SAT: base SAT → submenu com GIBS / ESRI / cenas Sentinel declaradas; a escolha troca o `sourceContract` efetivo da overlay. Sem runtime, badge `declarado_sem_runtime` e nenhum traço desenhado — nunca imagem inventada.
+- Correção do filtro: casar por `instance_id === 'src-' + s.id` **ou** por `type_id`; itens `deferred` recebem `DEFERIDA` (não `AGUARDANDO`); estados sem runtime recebem `SEM INSTÂNCIA` com CTA explícito.
+- Metadados: adicionar `homepage` e `docs_url` no topo de cada source em `source-kernel/registry/sources.yaml`, apenas onde haja documentação real; ausência vira `null` e a UI mostra "sem link declarado" — nunca URL inventada. Espelhar em `js/sources-catalog.js`.
+- `Criar instância` cria a instância local e envia `POST /config/{id}` pelo caminho já existente (`js/shell.js:400-415`), com toast honesto se o relay falhar.
+
 ## 5. Correções da auditoria (priorizadas)
 
 ### S1 — Alta (artefato + gate)
@@ -125,25 +145,32 @@ buildAirspaceScene({ own, traffic, space3d }) -> { scene, origin, stats }
 | **S-G6** Números honestos | E2E: `#layerCountMeta` == nº de `.layer-item`; `data-source` muda ao ir offline; auditoria de declarada abre payload | Hardcode "5 camadas": teste falha |
 | **S-G7** Reconexão | E2E: editar `wsUrl`, clicar Reconectar, conferir URL efetiva do socket e nº de sockets | URL antiga reutilizada: teste falha |
 | **S-G8** Regressão | `node tests/e2e/hud_sources_navigation.mjs` → 0 erros de console; `node tests/contrast.mjs`; `node tests/bundle-size.mjs`; HUD 133/133 + novos; crítico visual cego nos 4 viewports | `console.error` no toggle de vista: gate falha |
+| **S-G9** Submenu por tipo | E2E: selecionar SAT abre `<details>` com ≥2 provedores declarados; escolher um troca o `sourceContract` da overlay ativa | Lista fixa de um único provedor: teste falha |
+| **S-G10** Fim da duplicação | E2E: nº de linhas "sem instância" == nº de fontes `deferred`; nenhuma fonte com instância aparece duplicada | Filtro antigo por `type_id`: teste falha |
+| **S-G11** Link da fonte | E2E: todo detalhe tem `<a>` com `homepage`/`docs_url` **ou** texto explícito "sem link declarado" | Link ausente ou URL inventada: teste falha |
+| **S-G12** Follow-up | E2E: botão `Criar instância` remove a linha "sem instância" e gera `POST /config/{id}`; falha do relay aparece em toast | Botão sem efeito: teste falha |
+| **S-G13** `ui_schema` | `node --test packages/companion-hud/tests/unit/source-controls.test.mjs` — min/max/pattern rejeitam valor inválido e aceitam válido | Ignorar `min`: teste falha |
 
 ## 7. Lanes, posse e modelo
 
 | Lane | Missão | Posse exclusiva | Não pode tocar |
 |---|---|---|---|
-| **S1 — Vista e código** | §4 + S1/S2/S3 | `packages/companion-hud/index.html`, `js/shell.js`, `js/render/space3d.js`, `css/style.css`, `css/layers.css`, `js/ws-client.js` | `tests/**`, `docs/**` |
-| **S2 — Verificação cega** | Gates S-G1…S-G8, capturas, manifesto cego | `packages/companion-hud/tests/e2e/test_hud_views_e2e.py`, `tests/unit/space3d-ortho.test.mjs`, `docs/screenshots/views/**`, `docs/audits/audit-views-2026-12-09.md` | Código, commits e raciocínio da S1; recebe só A/B embaralhado e contrato de interface |
+| **S1 — Vista e shell** | §4.1–4.6 + S1/S2/S3 da auditoria; adiciona o placeholder `#sourceControlsHost` | `packages/companion-hud/index.html`, `js/shell.js`, `js/render/space3d.js`, `js/ws-client.js`, `css/style.css`, `css/layers.css` | `tests/**`, `docs/**`, `js/source-controls.js`, `js/sources-catalog.js`, `registry/sources.yaml` |
+| **S2 — Fontes e interação** | §4.7: submenus por tipo, links, correção do `AGUARDANDO`, CTA de instância | `packages/companion-hud/js/source-controls.js`, `css/source-controls.css`, `js/sources-catalog.js`, `source-kernel/registry/sources.yaml`, `tests/unit/source-controls.test.mjs` | `index.html`, `js/shell.js`, `css/style.css` (S1 monta só o placeholder); `tests/e2e/**` |
+| **S3 — Verificação cega** | Gates S-G1…S-G13, capturas, manifesto cego | `packages/companion-hud/tests/e2e/test_hud_views_e2e.py`, `tests/e2e/test_hud_sources_interaction_e2e.py`, `docs/screenshots/views/**`, `docs/audits/audit-views-2026-12-09.md` | Código, commits e raciocínio das lanes S1/S2; recebe só A/B embaralhado e contrato de interface |
 
-- **Modelo único nas duas lanes:** `openrouter/nvidia/nemotron-3.5-super-vl:free`. Sem fallback; quota esgotada = `FAIL` com motivo no `status.json`.
-- Hub: `C:\Users\Lucas\AppData\Local\Temp\opencode\fotonfsx-saneamento-hub\` (`STATE.md`, `laneS1/status.json`, `laneS2/status.json`, schema `{lane,state,milestone,ts,note,pid}`).
-- Worktrees: `L:\LABORATORIO\foton-saneamento-laneS1`, `...laneS2`, branches `feat/saneamento-frontend-S1/S2`, criados da `main` pós-merge da wave de camadas.
-- Merge: S1 → S2, com `git diff --name-only` ∩ vazio antes de cada um; `G-FINAL` só depois dos dois.
+- **Modelo único nas três lanes:** `openrouter/nvidia/nemotron-3.5-super-vl:free`. Sem fallback; quota esgotada = `FAIL` com motivo no `status.json`.
+- Hub: `C:\Users\Lucas\AppData\Local\Temp\opencode\fotonfsx-saneamento-hub\` (`STATE.md`, `laneS1/status.json`, `laneS2/status.json`, `laneS3/status.json`, schema `{lane,state,milestone,ts,note,pid}`).
+- Worktrees: `L:\LABORATORIO\foton-saneamento-laneS1`, `...laneS2`, `...laneS3`, branches `feat/saneamento-frontend-S1/S2/S3`, criados da `main` pós-merge da wave de camadas.
+- Merge: S1 → S2 → S3, com `git diff --name-only` ∩ vazio antes de cada um; `G-FINAL` só depois dos três. Gates que dependem de integração (I-1…I-4, S-G1…S-G13) rodam **após** o merge, nunca dentro de uma lane paralela — lição do `FAIL` da Lane C.
 
 ## 8. Premissas (2026-12-09, `a ratificar`)
 
 - **P-7:** aba `Perfil Vertical` do drawer sai; a vista Perfil a substitui.
 - **P-8:** Perfil usa projeção ortográfica (não perspectiva) — "câmera congelada" é a mesma cena e o mesmo motor, com escala fixa.
 - **P-9:** nenhuma dependência nova (sem three.js, sem MapLibre, sem WebGL) — `space3d.js` permanece canvas 2D.
-- **P-10:** a wave não altera contratos nem relay; é puramente frontend.
+- **P-10:** a wave não altera contratos nem relay; S2 pode acrescentar **apenas metadados declarativos** (`homepage`/`docs_url`) em `source-kernel/registry/sources.yaml`, sem mudar schemas.
+- **P-11:** o submenu de satélite troca apenas a fonte **declarada** da camada; se não houver runtime, a overlay não desenha e o badge diz `declarado_sem_runtime` — nunca imagem substituta.
 
 ## 9. Evidência consultada
 
