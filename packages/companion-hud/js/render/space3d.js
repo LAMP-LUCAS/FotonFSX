@@ -130,6 +130,46 @@
     return project(localEnu(lat, lon, altFt, origin), camera, viewport);
   }
 
+  /* ---- projeção ortográfica por eixo (XY/XZ/YZ) ----
+   * Usada pelos perfis congelados (CENA 2): a câmera é ortográfica e aponta
+   * para a cena/origem, sem horizonte nem perspectiva. Um eixo mundial é
+   * descartado; os outros dois mapeiam para tela X/Y com escala em m/px.
+   */
+  function createOrthoCamera(spec){
+    var input = spec || {};
+    var cam = createCamera(input);
+    cam.orthoAxis = String(input.orthoAxis || 'XY').toUpperCase();
+    if(cam.orthoAxis!=='XY'&&cam.orthoAxis!=='XZ'&&cam.orthoAxis!=='YZ') cam.orthoAxis='XY';
+    cam.orthoScale = (typeof input.orthoScale === 'number' && isFinite(input.orthoScale) && input.orthoScale > 0) ? input.orthoScale : null;
+    cam.orthoRangeNm = (typeof input.orthoRangeNm === 'number' && isFinite(input.orthoRangeNm) && input.orthoRangeNm > 0) ? input.orthoRangeNm : 20;
+    return cam;
+  }
+
+  function projectOrtho(point, camera, viewport, axis){
+    var width = viewport && viewport.width ? viewport.width : 800;
+    var height = viewport && viewport.height ? viewport.height : 600;
+    if(!point || typeof point.x!=='number' || typeof point.y!=='number' || typeof point.z!=='number'){
+      return { x: null, y: null, visible: false, reason: 'ponto invalido' };
+    }
+    var a = String(camera.orthoAxis || axis || 'XY').toUpperCase();
+    var vx = point.x - (camera.x || 0);
+    var vy = point.y - (camera.y || 0);
+    var vz = point.z - (camera.z || 0);
+    var sx, sy;
+    if(a === 'XY'){ sx = vx; sy = -vy; }            // planta: leste → X, norte → Y(-)
+    else if(a === 'XZ'){ sx = vx; sy = -vz; }      // leste × altitude
+    else { sx = vy; sy = -vz; }                     // YZ: norte × altitude
+    var scale = camera.orthoScale;
+    if(!scale || scale <= 0){
+      var rangeM = (camera.orthoRangeNm || 20) * 1852;
+      scale = Math.min(width, height) / Math.max(rangeM * 2, 1);
+    }
+    var x = width / 2 + sx * scale;
+    var y = height / 2 + sy * scale;
+    var visible = x >= -width && x <= width * 2 && y >= -height && y <= height * 2;
+    return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100, visible: visible, reason: null };
+  }
+
   function horizonY(camera, viewport) {
     var height = viewport && viewport.height ? viewport.height : 600;
     var focal = focalLength(camera, viewport);
@@ -238,6 +278,8 @@
     focalLength: focalLength,
     project: project,
     projectGeo: projectGeo,
+    createOrthoCamera: createOrthoCamera,
+    projectOrtho: projectOrtho,
     horizonY: horizonY,
     createScene: createScene,
     addPoint: addPoint,

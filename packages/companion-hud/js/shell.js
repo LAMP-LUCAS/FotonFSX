@@ -19,6 +19,10 @@
 
   const S = { own:null, vas:null, wx:null, traffic:{}, radio:null, plan:null, selectedId:null, selTab:'flight', alerts:[], alertMap:new Map(), vasLevel:0, recOn:false, rec:[], recCap:7200, bootAt:Date.now(), lastFrameAt:0, hist:{alt:[],ias:[],vs:[],ram:[],perAc:new Map()}, fps:0, frames:0, bad:0, stamps:[] };
   const HIST_LEN=60;
+  // CENA 3: câmera orbital da vista 3D (drag orbita, wheel/pinça zoom,
+  // setas orbitam, duplo clique reenquadra). Alvo fixo = aeronave própria.
+  let spaceCam = { dist: 26000, az: 40, el: 25, planes: false, ready: false };
+
   function pushHist(id,key,v){ if(!S.hist.perAc.has(id)) S.hist.perAc.set(id,{alt:[],ias:[],vs:[],gs:[]}); const b=S.hist.perAc.get(id)[key]; b.push(v); if(b.length>HIST_LEN) b.shift(); }
   const getHist=(id,key)=>((S.hist.perAc.get(id)||{})[key]||[]);
 
@@ -91,6 +95,30 @@
   function syncViewTabs(){ const collapsed=document.documentElement.dataset.drawer==='collapsed'; const view=collapsed?'map':(S.drawerTab==='altimetry'?'profile':S.drawerTab==='3d'?'3d':'map'); qa('.view-tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view)); }
   function setSidebar(side, open, persist=true){ const el = side==='l'?$('sidebarL'):$('sidebarR'); const btn = side==='l'?$('btnLeft'):$('btnRight'); if(side==='l') S.leftOpen=open; else S.rightOpen=open; if(el) el.classList.toggle('closed', !open); if(btn) btn.setAttribute('aria-expanded', String(open)); document.documentElement.dataset['sidebar'+(side==='l'?'L':'R')] = open ? 'open' : 'closed';
     const overlay = window.innerWidth<=1024 && (S.leftOpen||S.rightOpen); $('scrim')?.classList.toggle('show', !!overlay); if(persist && window.innerWidth>1024){ prefs.leftOpen=S.leftOpen; prefs.rightOpen=S.rightOpen; savePrefs(); } }
+
+  // CENA 4: sincroniza a visibilidade real de cada camada (overlay do mapa z
+  // 3-11 + setters do HUD_MAP) com prefs.layers. Chamado no boot e a cada clique.
+  // Não é cego: desligar remove a camada do mapa, não apenas do botão.
+  function syncLayerToMap(layer,on){
+    try{
+      const map = window.FOTON && FOTON.get && FOTON.get('map');
+      if(!map) return;
+      if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on);
+      if(layer==='traffic-enr' && map.setShowTraffic) map.setShowTraffic(on);
+      if(layer==='route' && map.setShowRoute) map.setShowRoute(on);
+      if(layer==='wx' && map.setShowWeather) map.setShowWeather(on);
+      if(layer==='clouds' && map.setShowWeather) map.setShowWeather(on);
+      if(layer==='wind' && map.setShowWind) map.setShowWind(on);
+      if(layer==='airways' && map.setShowAirways) map.setShowAirways(on);
+      if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); }
+      if(layer==='sat' && map.setLayer) map.setLayer('sat');
+      if(layer==='topo' && map.setLayer) map.setLayer('topo');
+      if(layer==='osm' && map.setLayer) map.setLayer('osm');
+      if(layer==='elev' && map.setShowTerrain) map.setShowTerrain(on);
+      if(layer==='fires' && map.setShowFires) map.setShowFires(on);
+      if(layer==='metar' && map.setShowMetar) map.setShowMetar(on);
+    }catch(e){}
+  }
 
   function pushAlert(level,text,source){ S.alerts.unshift({id:String(Math.random()).slice(2),level,text,source:source||'hud',ts:Date.now(),acked:false}); if(S.alerts.length>100) S.alerts.length=100; renderAlerts(); updateAlertBadge(); }
   function updateAlertBadge(){ const n=S.alerts.filter(a=>!a.acked).length; const badge=$('alertCount'); if(badge){ badge.textContent=String(n); badge.classList.toggle('hidden', n===0); badge.classList.toggle('warn', !S.alerts.some(a=>!a.acked && a.level==='crit')); } }
@@ -872,10 +900,17 @@
   }
 
   /* ===== View-troca de vistas inteiras ===== */
+  // CENA 1: setView alterna style.display das views inteiras (#map-view /
+  // #profile-view / #space-view) e mantém document.dataset.view em sincronia.
   function setView(v){
     if(v!=='map'&&v!=='profile'&&v!=='3d') v='map';
     prefs.view=v; savePrefs();
     document.documentElement.dataset.view=v;
+    // display das três vistas inteiras (não apenas aba do drawer)
+    var mv=$('map-view'), pv=$('profile-view'), sv=$('space-view');
+    if(mv) mv.style.display=(v==='map')?'block':'none';
+    if(pv) pv.style.display=(v==='profile')?'block':'none';
+    if(sv) sv.style.display=(v==='3d')?'block':'none';
     syncViewTabs();
     // colapsa drawer quando não é Mapa (aproveita a viewport)
     if(v!=='map') setDrawer('collapsed'); else setDrawer(prefs.drawer);
@@ -905,36 +940,125 @@
       return;
     }
     const S3=window.HUD_SPACE3D;
-    if(!S3||!S3.createCamera||!S3.createScene||!S3.project||!S3.drawScene){ return; }
+    if(!S3||!S3.createOrthoCamera||!S3.projectOrtho||!S3.localEnu){ return; }
     const origin={lat:o.lat,lon:o.lon,altFt:o.alt||0};
-    const scene=S3.createScene();
-    scene.points.push({x:0,y:0,z:0,label:'OWN',color:'#5ed1ff',size:5});
+    // Pontos e linhas da cena em ENU local: mesma proveniência nos três eixos,
+    // câmera congelada ortográfica apontando para a origem (não para o horizonte).
+    const pts=[{x:0,y:0,z:0,label:'OWN',color:'#5ed1ff',size:5}];
+    const lines=[];
     Object.values(S.traffic||{}).forEach(a=>{
       if(!isFinite(a.lat)||!isFinite(a.lon)) return;
       const p=S3.localEnu(a.lat,a.lon,a.alt||0,origin);
-      scene.points.push({x:p.x,y:p.y,z:p.z,label:a.callsign,color:'#4be3a3',size:4});
-      scene.lines.push({from:{x:p.x,y:p.y,z:0},to:{x:p.x,y:p.y,z:p.z},color:'rgba(75,227,163,0.25)'});
+      pts.push({x:p.x,y:p.y,z:p.z,label:a.callsign,color:'#4be3a3',size:4});
+      lines.push({from:{x:p.x,y:p.y,z:0},to:{x:p.x,y:p.y,z:p.z},color:'rgba(75,227,163,0.25)'});
     });
     const step=1852*5;
     for(let i=-5;i<=5;i++){
-      scene.lines.push({from:{x:i*step,y:-5*step,z:0},to:{x:i*step,y:5*step,z:0},color:'rgba(255,255,255,0.06)'});
-      scene.lines.push({from:{x:-5*step,y:i*step,z:0},to:{x:5*step,y:i*step,z:0},color:'rgba(255,255,255,0.06)'});
+      lines.push({from:{x:i*step,y:-5*step,z:0},to:{x:i*step,y:5*step,z:0},color:'rgba(255,255,255,0.06)'});
+      lines.push({from:{x:-5*step,y:i*step,z:0},to:{x:5*step,y:i*step,z:0},color:'rgba(255,255,255,0.06)'});
     }
-    // câmeras congeladas (ortográficas por eixo)
     const cams={
-      xy:S3.createCamera({x:0,y:0,z:40000,headingDeg:0,pitchDeg:0,fovDeg:40}),
-      xz:S3.createCamera({x:0,y:-40000,z:12000,headingDeg:0,pitchDeg:-90,fovDeg:40}),
-      yz:S3.createCamera({x:-40000,y:0,z:12000,headingDeg:90,pitchDeg:-90,fovDeg:40})
+      xy:S3.createOrthoCamera({x:0,y:0,z:0,orthoAxis:'XY',orthoRangeNm:20}),
+      xz:S3.createOrthoCamera({x:0,y:0,z:0,orthoAxis:'XZ',orthoRangeNm:20}),
+      yz:S3.createOrthoCamera({x:0,y:0,z:0,orthoAxis:'YZ',orthoRangeNm:20})
     };
     const axes=[{id:'profileXY',cam:cams.xy},{id:'profileXZ',cam:cams.xz},{id:'profileYZ',cam:cams.yz}];
     axes.forEach(({id,cam})=>{
-      const c=$(id); if(!c) return; const r=c.getBoundingClientRect(); const dpr=Math.min(window.devicePixelRatio||1,2); const W=Math.round(r.width),H=Math.round(r.height); if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr;} const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); ctx.fillStyle='#070c16'; ctx.fillRect(0,0,W,H); S3.drawScene(ctx,scene,cam,{width:W,height:H},{background:'#070c16',labels:prefs.labels!==false,horizon:false});
-      // label do eixo
+      const c=$(id); if(!c) return; const r=c.getBoundingClientRect(); const dpr=Math.min(window.devicePixelRatio||1,2); const W=Math.round(r.width),H=Math.round(r.height); if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr;} const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); ctx.fillStyle='#070c16'; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle='rgba(255,255,255,0.08)'; ctx.lineWidth=1;
+      lines.forEach(function(l){ var fa=S3.projectOrtho(l.from,cam,{width:W,height:H}); var fb=S3.projectOrtho(l.to,cam,{width:W,height:H}); if(!fa.visible||!fb.visible) return; ctx.beginPath(); ctx.moveTo(fa.x,fa.y); ctx.lineTo(fb.x,fb.y); ctx.stroke(); });
+      pts.forEach(function(p){ var s=S3.projectOrtho(p,cam,{width:W,height:H}); if(!s.visible) return; ctx.beginPath(); ctx.arc(s.x,s.y,Math.max(2,p.size||4),0,Math.PI*2); ctx.fillStyle=p.color; ctx.fill(); if(p.label&&prefs.labels!==false){ ctx.fillStyle='#c3d0e2'; ctx.font='10px ui-monospace,monospace'; ctx.fillText(p.label,s.x+6,s.y+3); } });
       ctx.fillStyle='#c3d0e2'; ctx.font='9px ui-monospace,monospace'; ctx.fillText(id==='profileXY'?'XY — Planta (E × N)':id==='profileXZ'?'XZ — Leste × Altitude':'YZ — Norte × Altitude',8,14);
     });
   }
+  // CENA 3: vista 3D em viewport cheia com câmera orbital interativa.
+  // Drag orbita, wheel/pinça dá zoom, setas orbitam, duplo clique reenquadra.
+  function reframeSpace(){
+    spaceCam.dist = 26000; spaceCam.az = 40; spaceCam.el = 25;
+    const btn = $('btn3dReset'); if(btn) btn.setAttribute('aria-pressed','true'); setTimeout(()=>{ if(btn) btn.removeAttribute('aria-pressed'); }, 600);
+  }
+  function spaceCamReady(c){
+    if(spaceCam.ready) return; spaceCam.ready = true;
+    var dragging = false, last = { x: 0, y: 0 };
+    c.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      dragging = true; last = { x: e.clientX, y: e.clientY }; c.style.cursor = 'grabbing';
+    });
+    window.addEventListener('mousemove', function (e) {
+      if (!dragging) return;
+      var dx = e.clientX - last.x, dy = e.clientY - last.y;
+      last = { x: e.clientX, y: e.clientY };
+      spaceCam.az = (spaceCam.az + dx * 0.4) % 360;
+      spaceCam.el = clamp(spaceCam.el - dy * 0.4, -80, 80);
+    });
+    window.addEventListener('mouseup', function () {
+      if (!dragging) return; dragging = false; c.style.cursor = '';
+    });
+    c.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      spaceCam.dist = Math.max(4000, Math.min(160000, spaceCam.dist * (e.deltaY < 0 ? 0.9 : 1.1)));
+    }, { passive: false });
+    c.addEventListener('dblclick', reframeSpace);
+    window.addEventListener('keydown', function (e) {
+      if (document.documentElement.dataset.view !== '3d') return;
+      if (e.key === 'ArrowLeft') spaceCam.az = (spaceCam.az - 5) % 360;
+      else if (e.key === 'ArrowRight') spaceCam.az = (spaceCam.az + 5) % 360;
+      else if (e.key === 'ArrowUp') spaceCam.el = clamp(spaceCam.el + 5, -80, 80);
+      else if (e.key === 'ArrowDown') spaceCam.el = clamp(spaceCam.el - 5, -80, 80);
+    });
+  }
   function renderSpaceView(){
-    renderSpace3d();
+    const c=$('spaceCanvas'); if(!c) return;
+    const r=c.getBoundingClientRect(); if(r.width<10||r.height<10) return;
+    const dpr=Math.min(window.devicePixelRatio||1,2); const w=Math.round(r.width),h=Math.round(r.height);
+    if(c.width!==w*dpr||c.height!==h*dpr){c.width=w*dpr;c.height=h*dpr;}
+    const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    ctx.fillStyle='#0a1424'; ctx.fillRect(0,0,w,h);
+    const o=S.own;
+    const S3=window.HUD_SPACE3D;
+    if(!o||!isFinite(o.lat)||!isFinite(o.lon)||!S3||!S3.createCamera||!S3.project||!S3.createScene||!S3.drawScene||!S3.localEnu||!S3.normalizeHeading){
+      ctx.fillStyle='#97a9c4'; ctx.font='11px ui-monospace,monospace'; ctx.fillText('Sem posição própria ou motor 3D — aguardando sim.state',10,h-10); return;
+    }
+    spaceCamReady(c);
+    const origin={lat:o.lat,lon:o.lon,altFt:o.alt||0};
+    const cam=S3.createCamera({x:0,y:0,z:0,fovDeg:55,near:50,far:240000});
+    // posição da câmera a partir do estado orbital em torno da aeronave própria (origem local)
+    var az = spaceCam.az * Math.PI / 180, el = spaceCam.el * Math.PI / 180;
+    var cx = spaceCam.dist * Math.cos(el) * Math.sin(az);
+    var cy = spaceCam.dist * Math.cos(el) * Math.cos(az);
+    var cz = spaceCam.dist * Math.sin(el);
+    cam.x = cx; cam.y = cy; cam.z = cz;
+    // olha para a origem (aeronave própria)
+    var d = Math.sqrt(cx*cx + cy*cy + cz*cz) || 1;
+    cam.headingDeg = S3.normalizeHeading((Math.atan2(-cx, -cy) * 180 / Math.PI + 360) % 360);
+    cam.pitchDeg = clamp(Math.asin(cz / d) * 180 / Math.PI, -89, 89);
+    const scene = S3.createScene();
+    scene.points.push({ x: 0, y: 0, z: 0, label: 'OWN', color: '#5ed1ff', size: 5 });
+    Object.values(S.traffic || {}).forEach(function (a) {
+      if (!isFinite(a.lat) || !isFinite(a.lon)) return;
+      var p = S3.localEnu(a.lat, a.lon, a.alt || 0, origin);
+      scene.points.push({ x: p.x, y: p.y, z: p.z, label: a.callsign, color: '#4be3a3', size: 4 });
+      scene.lines.push({ from: { x: p.x, y: p.y, z: 0 }, to: { x: p.x, y: p.y, z: p.z }, color: 'rgba(75,227,163,0.25)' });
+    });
+    var step = 1852 * 5;
+    for (var i = -6; i <= 6; i++) {
+      scene.lines.push({ from: { x: i * step, y: -6 * step, z: 0 }, to: { x: i * step, y: 6 * step, z: 0 }, color: 'rgba(255,255,255,0.05)' });
+      scene.lines.push({ from: { x: -6 * step, y: i * step, z: 0 }, to: { x: 6 * step, y: i * step, z: 0 }, color: 'rgba(255,255,255,0.05)' });
+    }
+    if (spaceCam.planes) {
+      for (var fl = 100; fl <= 400; fl += 100) {
+        var z = fl * 100 * 0.3048;
+        scene.lines.push({ from: { x: -6 * step, y: -6 * step, z: z }, to: { x: 6 * step, y: -6 * step, z: z }, color: 'rgba(94,209,255,0.15)' });
+        scene.lines.push({ from: { x: -6 * step, y: 6 * step, z: z }, to: { x: 6 * step, y: 6 * step, z: z }, color: 'rgba(94,209,255,0.15)' });
+      }
+    }
+    S3.drawScene(ctx, scene, cam, { width: w, height: h }, { background: '#0a1424', labels: prefs.labels !== false, horizon: false });
+    // escada de altitude + dica de interação
+    ctx.fillStyle = 'rgba(10,20,36,0.55)'; ctx.fillRect(w - 74, 8, 66, 84); ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.strokeRect(w - 74, 8, 66, 84);
+    ctx.fillStyle = '#c3d0e2'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText('ALT (ft)', w - 68, 20);
+    [0, 2000, 4000, 6000, 8000, 10000].forEach(function (a, i) { var yy = 86 - (i * 12); ctx.fillStyle = '#97a9c4'; ctx.fillText(String(a), w - 68, yy); });
+    ctx.fillStyle = '#5ed1ff'; ctx.fillText('OWN ' + Math.round(o.alt || 0), w - 68, 98);
+    ctx.fillStyle = '#97a9c4'; ctx.font = '10px ui-monospace,monospace'; ctx.fillText('3D: arraste orbita · scroll zoom · setas · duplo clique reenquadra', 10, 16);
   }
 
   function bindUi(){
@@ -945,8 +1069,10 @@
     qa('.drawer-tab').forEach(t=>t.addEventListener('click', ()=>setDrawerTab(t.dataset.pane)));
     qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>setView(t.dataset.view)));
     $('btnFollow')?.addEventListener('click', ()=>setFollow(!S.follow));
+    $('btn3dPlanes')?.addEventListener('click', ()=>{ spaceCam.planes = !spaceCam.planes; $('btn3dPlanes')?.setAttribute('aria-pressed', String(spaceCam.planes)); });
+    $('btn3dReset')?.addEventListener('click', reframeSpace);
     qa('#layerBar .layer-btn[data-layer]').forEach(btn=>btn.addEventListener('click', ()=>{ const layer=btn.dataset.layer; const on = !prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); const item=q(`#layerList .layer-item[data-layer="${layer}"]`); if(item){item.classList.toggle('on',on);item.classList.toggle('off',!on);item.setAttribute('aria-checked',String(on));} syncLayerToMap(layer,on); renderLegend(); }));
-    function syncLayerToMap(layer,on){ try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(!map) return; if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='traffic-enr' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='route' && map.setShowRoute) map.setShowRoute(on); if(layer==='wx' && map.setShowWeather) map.setShowWeather(on); if(layer==='wind' && map.setShowWind) map.setShowWind(on); if(layer==='airways' && map.setShowAirways) map.setShowAirways(on); if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); } if(layer==='sat' && map.setLayer) map.setLayer('sat'); if(layer==='osm' && map.setLayer) map.setLayer('osm'); if(layer==='elev' && map.setShowTerrain) map.setShowTerrain(on); if(layer==='fires' && map.setShowFires) map.setShowFires(on); if(layer==='metar' && map.setShowMetar) map.setShowMetar(on); }catch(e){} }
+
     $('trafficSort')?.addEventListener('change', (e)=>{ S.sort=e.target.value; prefs.sort=S.sort; savePrefs(); renderTraffic(); });
     $('backBtn')?.addEventListener('click', deselectAircraft);
     qa('[data-sel-tab]').forEach(t=>t.addEventListener('click', ()=>{ S.selTab=t.dataset.selTab; qa('[data-sel-tab]').forEach(x=>{ const on=x===t; x.classList.toggle('active',on); x.setAttribute('aria-selected',String(on)); }); $('selTabFlight').style.display=S.selTab==='flight'?'':'none'; $('selTabWx').style.display=S.selTab==='wx'?'':'none'; $('selTabRadio').style.display=S.selTab==='radio'?'':'none'; if(S.selTab==='wx') renderSelWx(); if(S.selTab==='radio') renderRadioTab((selectedAc()||{}).isOwn); }));
@@ -1117,7 +1243,11 @@
     if($('trafficSort')) $('trafficSort').value=prefs.sort; if($('selSource')) $('selSource').value=prefs.source; if($('wsUrl')) $('wsUrl').value=prefs.wsUrl;
     buildLayerList(); bindUi(); setDrawerTab(prefs.drawerTab); setDrawer(prefs.drawer); if(window.innerWidth<=1024){ setSidebar('l',false,false); setSidebar('r',false,false);} else { setSidebar('l',prefs.leftOpen,false); setSidebar('r',prefs.rightOpen,false);} setFollow(prefs.follow); syncViewTabs();
     // sync initial map state
-    try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(map){ if(map.setFollow) map.setFollow(S.follow); if(map.setShowTraffic) map.setShowTraffic(!!prefs.layers.traffic); if(map.setShowRings) map.setShowRings((window.FOTON_SETTINGS?window.FOTON_SETTINGS.showRings!==false:true)); if(map.setShowTrails) map.setShowTrails(prefs.trails!==false); if(map.setLayer && window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) map.setLayer(window.FOTON_SETTINGS.mapLayer); if(map.setShowRoute) map.setShowRoute(!!prefs.layers.route); if(map.setShowWeather) map.setShowWeather(!!prefs.layers.wx); if(map.setShowWind) map.setShowWind(!!prefs.layers.wind); if(map.setShowAirways) map.setShowAirways(!!prefs.layers.airways); if(map.setShowTerrain) map.setShowTerrain(!!prefs.layers.elev); if(map.setShowFires) map.setShowFires(!!prefs.layers.fires); if(map.setShowMetar) map.setShowMetar(!!prefs.layers.metar); } }catch(e){}
+    try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(map){ if(map.setFollow) map.setFollow(S.follow); if(map.setShowTrails) map.setShowTrails(prefs.trails!==false); if(map.setLayer && window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) map.setLayer(window.FOTON_SETTINGS.mapLayer); } }catch(e){}
+    // CENA 4: sincroniza visibilidade real de cada camada com prefs.layers no boot (não é cego)
+    try{
+      Object.keys(prefs.layers||{}).forEach(function(layer){ syncLayerToMap(layer, !!prefs.layers[layer]); });
+    }catch(e){}
     qa('#layerBar .layer-btn[data-layer]').forEach(btn=>{ const layer=btn.dataset.layer; const on=!!prefs.layers[layer]; btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); });
     syncAdvancedSettingsUI();
     const base = (window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) || 'sat';

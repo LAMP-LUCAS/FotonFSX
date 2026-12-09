@@ -17,6 +17,8 @@ button{font-family:inherit;color:inherit}
 /* ===== View-tabs: vistas inteiras (Mapa / Perfil / 3D) ===== */
 .view{position:absolute;inset:0;z-index:10;display:none;overflow:hidden;background:#0a1424}
 .view[data-view="map"]{display:block}
+.view[data-view="profile"]{display:block}
+.view[data-view="3d"]{display:block}
 #map-view{z-index:1}
 #profile-view{z-index:10}
 #space-view{z-index:10}
