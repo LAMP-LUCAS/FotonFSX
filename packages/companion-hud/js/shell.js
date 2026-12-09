@@ -1023,7 +1023,9 @@
       const html = visible.map(o=>{
         const s = swatch[o.kind]||'';
         const basis = (o.sourceContract||'').indexOf('fires')>=0?'fires.state.v1':(o.sourceContract||'');
-        return `<div class="row"><span class="swatch ${s}"></span><span class="label">${esc(o.title||o.id)}</span><span class="basis">${esc(basis)}</span></div>`;
+        const derived = typeof o.basis==='string' && o.basis.indexOf('derived:')===0
+          ? `<span class="prov-derivado" data-basis="${esc(o.basis)}" style="color:var(--amber);font-size:9px">derivado</span>` : '';
+        return `<div class="row"><span class="swatch ${s}"></span><span class="label">${esc(o.title||o.id)}</span><span class="basis">${esc(basis)}</span>${derived}</div>`;
       }).join('');
       box.innerHTML = html;
     }catch(e){ box.innerHTML=''; }
@@ -1050,7 +1052,7 @@
     if($('trafficSort')) $('trafficSort').value=prefs.sort; if($('selSource')) $('selSource').value=prefs.source; if($('wsUrl')) $('wsUrl').value=prefs.wsUrl;
     buildLayerList(); bindUi(); setDrawerTab(prefs.drawerTab); setDrawer(prefs.drawer); if(window.innerWidth<=1024){ setSidebar('l',false,false); setSidebar('r',false,false);} else { setSidebar('l',prefs.leftOpen,false); setSidebar('r',prefs.rightOpen,false);} setFollow(prefs.follow); syncViewTabs();
     // sync initial map state
-    try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(map){ if(map.setFollow) map.setFollow(S.follow); if(map.setShowTraffic) map.setShowTraffic(!!prefs.layers.traffic); if(map.setShowRings) map.setShowRings((window.FOTON_SETTINGS?window.FOTON_SETTINGS.showRings!==false:true)); if(map.setShowTrails) map.setShowTrails(prefs.trails!==false); if(map.setLayer && window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) map.setLayer(window.FOTON_SETTINGS.mapLayer); } }catch(e){}
+    try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(map){ if(map.setFollow) map.setFollow(S.follow); if(map.setShowTraffic) map.setShowTraffic(!!prefs.layers.traffic); if(map.setShowRings) map.setShowRings((window.FOTON_SETTINGS?window.FOTON_SETTINGS.showRings!==false:true)); if(map.setShowTrails) map.setShowTrails(prefs.trails!==false); if(map.setLayer && window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) map.setLayer(window.FOTON_SETTINGS.mapLayer); if(map.setShowRoute) map.setShowRoute(!!prefs.layers.route); if(map.setShowWeather) map.setShowWeather(!!prefs.layers.wx); if(map.setShowWind) map.setShowWind(!!prefs.layers.wind); if(map.setShowAirways) map.setShowAirways(!!prefs.layers.airways); if(map.setShowTerrain) map.setShowTerrain(!!prefs.layers.elev); if(map.setShowFires) map.setShowFires(!!prefs.layers.fires); if(map.setShowMetar) map.setShowMetar(!!prefs.layers.metar); } }catch(e){}
     qa('#layerBar .layer-btn[data-layer]').forEach(btn=>{ const layer=btn.dataset.layer; const on=!!prefs.layers[layer]; btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); });
     syncAdvancedSettingsUI();
     const base = (window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) || 'sat';
@@ -1072,6 +1074,10 @@
     setTxt('utc', hhmmssZ(new Date())); setInterval(()=>setTxt('utc', hhmmssZ(new Date())), 1000);
     // Liga a ponte de overlays (dados reais) uma unica vez no boot, ANTES do refresh.
     // Nunca religar dentro de refresh(): guard S.overlayBridgeStarted.
+    if(!S.overlayLegendBound && window.FOTON && typeof window.FOTON.on==='function'){
+      S.overlayLegendBound = true;
+      window.FOTON.on('overlay:data', function(){ renderLegend(); });
+    }
     if(!S.overlayBridgeStarted){
       S.overlayBridgeStarted = true;
       (function(){

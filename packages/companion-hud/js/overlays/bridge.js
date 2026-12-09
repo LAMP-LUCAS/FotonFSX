@@ -235,6 +235,9 @@
 
     bridgeStats.discarded += totalDiscarded;
     if (appliedAny) bridgeStats.lastApplied = Date.now();
+    // Notifica a casca para atualizar legenda/proveniência (sem novo fetch/socket).
+    var f = getFoton();
+    if (f && typeof f.emit === 'function') { try { f.emit('overlay:data', { applied: appliedAny }); } catch (e) {} }
   }
 
   var started = false;

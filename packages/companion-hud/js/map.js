@@ -617,6 +617,7 @@
     var visible = spec.visible !== false;
     var el = document.createElement('div');
     el.id = 'hud-overlay-' + id;
+    el.setAttribute('data-overlay-layer', id);
     el.className = 'hud-overlay';
     el.style.zIndex = String(zIndex);
     el.style.opacity = String(alpha);
@@ -658,7 +659,8 @@
       getState: function () {
         return { id: id, kind: state.kind, zIndex: zIndex, alpha: alpha, contrast: contrast,
           visible: visible, sourceContract: state.sourceContract, presenceTopic: state.presenceTopic,
-          title: state.title, legend: state.legend };
+          title: state.title, legend: state.legend,
+          basis: (state.data && typeof state.data.basis === 'string') ? state.data.basis : null };
       },
       setData: state.setData
     };
