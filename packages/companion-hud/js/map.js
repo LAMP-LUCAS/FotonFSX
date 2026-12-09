@@ -760,7 +760,11 @@
     { id: 'fires', kind: 'fires', zIndex: 8, alpha: 0.85, contrast: 1,
       sourceContract: 'fires.state.v1', presenceTopic: 'fires.state', title: 'Queimadas (FIRMS)', legend: 'heatmap por FRP' },
     { id: 'metar', kind: 'metar', zIndex: 9, alpha: 0.9, contrast: 1,
-      sourceContract: 'weather.state.v1', presenceTopic: 'weather.state', title: 'METAR (superfície)', legend: 'observacoes de aerodromos' }
+      sourceContract: 'weather.state.v1', presenceTopic: 'weather.state', title: 'METAR (superfície)', legend: 'observacoes de aerodromos' },
+    { id: 'radar', kind: 'radar', zIndex: 10, alpha: 0.75, contrast: 1,
+      sourceContract: 'imagery.layer.v1', presenceTopic: 'imagery.layer', title: 'Radar de precipitacao', legend: 'tiles via imagery.layer.v1' },
+    { id: 'series', kind: 'series', zIndex: 11, alpha: 0.85, contrast: 1,
+      sourceContract: 'source.series.v1', presenceTopic: 'source.series', title: 'Serie temporal', legend: 'amostras via source.series.v1' }
   ];
   overlaySpecs.forEach(function (s) { registerOverlay(s); });
 
