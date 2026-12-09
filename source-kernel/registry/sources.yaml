@@ -534,6 +534,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://open-meteo.com/
+  docs_url: https://open-meteo.com/en/docs
 - id: openmeteo-aq
   capability:
   - airquality
@@ -564,6 +566,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://open-meteo.com/
+  docs_url: https://open-meteo.com/en/docs
 - id: rainviewer
   capability:
   - radar.precip
