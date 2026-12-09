@@ -21,6 +21,7 @@ import { KeyVault } from './vault.mjs';
 import { buildCatalog, applyInstanceConfig, applyConfigPatch } from './catalog.mjs';
 import { buildAdapters } from './adapters/generic.mjs';
 import { probeAll } from './probe.mjs';
+import { SourceValidator } from './source-validator.mjs';
 import {
   buildTypeContract, buildInstanceContract, buildConfigContract,
   buildHealthV2, buildPayloadContract, validateContract,
@@ -282,6 +283,8 @@ async function main() {
 
   const catalog = buildCatalog(registry, { dbPath: DB, seedDefaults: true });
   const adapters = buildAdapters(catalog.types, { vault, offline });
+  // Validador de fontes (Fase E): publica source.probe.v1 com parecer real por fonte.
+  const validator = new SourceValidator({ registry, emit, offline, log: console });
   const kernel = new SourceKernel({
     registry,
     quota: new QuotaGovernor({ dbPath: DB }),
@@ -428,9 +431,11 @@ async function main() {
     const instances = catalog.store.list();
     if (withProbe) {
       try {
-        const results = await probeAll({ instances, types: catalog.types, adapters, emit, offline, vault, overallBudgetMs: 30000 });
-        console.log(`[publish] probes=${results.length} ok=${results.filter((p) => p.ok).length} offline=${offline}`);
-      } catch (e) { console.warn('[publish] probe falhou', String(e?.message || e)); }
+        // Validador da Fase E: probe + parecer + rate limit por fonte, publicado
+        // como source.probe.v1 (mesmo contrato consumido pelo relay e pelo HUD).
+        const report = await validator.validateAll();
+        console.log(`[publish] validacao=${report.total} ok=${report.enabled} disabled=${report.disabled} offline=${offline}`);
+      } catch (e) { console.warn('[publish] validacao falhou', String(e?.message || e)); }
     }
     for (const inst of instances) {
       if (inst.enabled === false) continue;

@@ -1,59 +1,59 @@
 {
-  "startedAt": "2026-12-09T00:56:36.832Z",
+  "startedAt": "2026-12-09T01:03:41.014Z",
   "steps": [
     {
       "name": "b. secao Fontes & Saude existe (painel fixo da sidebar esquerda)",
       "ok": true,
       "evidence": "section=true list=true",
-      "at": "2026-12-09T00:56:39.820Z"
+      "at": "2026-12-09T01:03:44.244Z"
     },
     {
       "name": "c. listagem em #sourcesList (instancias configuradas + linhas runtime)",
       "ok": true,
       "evidence": "source-rows=50 layer-itens=52 labels=[\"Sim/WS local . sim.ws\",\"Mapa base . map.tiles\",\"SDR local (dump1090) . sdr.catalog\",\"adsb.fi . traffic.opensky\",\"airplanes.live . traffic.opensky\",\"ADS-B.lol . traffic.opensky\",\"OpenSky Network . traffic.opensky\",\"NOAA AWC METAR . weather.metar_noaa\",\"NOAA TGFTP (METAR texto) . weather.metar_noaa\",\"CheckWX . weather.metar_noaa\",\"Open-Meteo current (modelo) . weather.openmeteo\",\"Open-Meteo ventos em altitude . weather.openmeteo\",\"Open-Meteo air quality . weather.openmeteo\",\"RainViewer . catalog.source\",\"NASA FIRMS (area/csv) . catalog.source\",\"NASA FIRMS WMS (visual) . catalog.source\",\"NASA GIBS (true color) . catalog.source\",\"AWS terrain (terrarium) . map.tiles\",\"SRTM local (cache) . map.tiles\",\"OpenTopography . map.tiles\",\"CelesTrak (TLE) . catalog.source\",\"Earth Search (STAC) . catalog.source\",\"OpenAQ . weather.openmeteo\",\"SDR local (dump1090) . sdr-local\",\"adsb.fi . adsbfi\",\"airplanes.live . airplanes-live\",\"ADS-B.lol . adsb-lol\",\"OpenSky Network . opensky\",\"NOAA AWC METAR . awc-metar\",\"NOAA TGFTP (METAR texto) . noaa-tgftp\",\"CheckWX . checkwx\",\"Open-Meteo current (modelo) . openmeteo-current\",\"Open-Meteo ventos em altitude . openmeteo-pressure\",\"Open-Meteo air quality . openmeteo-aq\",\"RainViewer . rainviewer\",\"NASA FIRMS (area/csv) . firms-area\",\"NASA FIRMS WMS (visual) . firms-wms\",\"NASA GIBS (true color) . gibs\",\"AWS terrain (terrarium) . aws-terrain\",\"SRTM local (cache) . srtm-local\",\"OpenTopography . opentopography\",\"CelesTrak (TLE) . celestrak\",\"Earth Search (STAC) . earth-search\",\"OpenAQ . openaq\",\"Space-Track . space-track\",\"Copernicus Data Space . cdse\",\"NOMADS GFS (GRIB2) . nomads-gfs\",\"Umbra SAR (STAC) . umbra-sar\",\"Hiperspectral (EnMAP/EMIT/PRISMA) . hyperspectral\",\"SatDump R2Cloud (APT/LRPT) . satdump-r2cloud\"]",
-      "at": "2026-12-09T00:56:39.840Z"
+      "at": "2026-12-09T01:03:44.266Z"
     },
     {
       "name": "c. registry declara 27 fontes (21 ativas + 6 diferidas) no catalogo",
       "ok": true,
       "evidence": "{\"all\":27,\"sources\":21,\"deferred\":6}",
-      "at": "2026-12-09T00:56:39.842Z"
+      "at": "2026-12-09T01:03:44.269Z"
     },
     {
       "name": "d. estados honestos (offline/awaiting/degraded; sem latencia fabricada)",
       "ok": false,
       "evidence": "estados=[\"DEGRADADO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"DESLIG.\",\"DESLIG.\",\"DESLIG.\",\"DESLIG.\",\"AGUARDANDO\",\"DESLIG.\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"DESLIG.\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"DESLIG.\",\"AGUARDANDO\",\"AGUARDANDO\",\"DESLIG.\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\",\"AGUARDANDO\"]",
-      "at": "2026-12-09T00:56:39.855Z"
+      "at": "2026-12-09T01:03:44.282Z"
     },
     {
       "name": "f. modal detalhe: contexto/evidencias/config/ui_schema + segredo mascarado (configurado/nao configurado)",
       "ok": true,
       "evidence": "contexto=true evidencias=true config=true segredoMascarado=true",
-      "at": "2026-12-09T00:56:40.694Z"
+      "at": "2026-12-09T01:03:45.182Z"
     },
     {
       "name": "g. auditoria payload: area de preview presente; [REDACTED] implementado na lib (sem modal sanitizado dedicado wireado); nenhum segredo em claro na tela",
       "ok": true,
       "evidence": "preview=true redacaoLib=true semSegredoEmClaro=true",
-      "at": "2026-12-09T00:56:40.702Z"
+      "at": "2026-12-09T01:03:45.191Z"
     },
     {
       "name": "h. probe real (estado explicito, sem chamada externa, sem latencia inventada)",
       "ok": true,
       "evidence": "probeBody~=\"probe local ... sem chamada externa\"=true semLatFabricada=true toast=Probe solicitadoSim/WS local: estado local marcado para verificacao.",
-      "at": "2026-12-09T00:56:42.299Z"
+      "at": "2026-12-09T01:03:46.715Z"
     },
     {
       "name": "i. quick actions: Ativar/Desativar (toggle), Reset, Detalhar na listagem",
       "ok": true,
       "evidence": "toggle=Fonte atualizadaSim/WS local desativada reset=Padrao restauradoDefaults do tipo aplicados (instance_id/secretRef preservados).",
-      "at": "2026-12-09T00:56:50.190Z"
+      "at": "2026-12-09T01:03:55.752Z"
     },
     {
       "name": "j. export JSON (exportSourceConfig -> download fotonfsx_sources_config.json)",
       "ok": false,
       "evidence": "toast=Config exportadaInstancias/tipos de fonte (JSON). download=nenhum (download não capturado)",
-      "at": "2026-12-09T00:56:51.947Z"
+      "at": "2026-12-09T01:03:57.495Z"
     }
   ],
   "screenshots": [
@@ -77,5 +77,5 @@
   "consoleErrors": [],
   "pass": 7,
   "fail": 2,
-  "finishedAt": "2026-12-09T00:56:51.999Z"
+  "finishedAt": "2026-12-09T01:03:57.564Z"
 }

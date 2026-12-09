@@ -340,6 +340,12 @@ TOPIC_CONTRACTS = {
 # Topico de gravacao de configuracao (Q2): POST/PUT/GET /config/{id} gravam
 # no SQLite do kernel e publicam source.config.v1 pela ingestao normal.
 TOPIC_CONTRACTS["source.config"] = "source.config.v1.json"
+# Contratos comuns de governanca de fontes (Fase B/C+): o kernel publica,
+# o relay valida e republica. Sem estes, o kernel publica e o relay descarta
+# (desconexao backend/frontend / VaporWare).
+TOPIC_CONTRACTS["source.type"] = "source.type.v1.json"
+TOPIC_CONTRACTS["source.instance"] = "source.instance.v1.json"
+TOPIC_CONTRACTS["source.payload"] = "source.payload.v1.json"
 # Topico de probe de fontes (Q4): o source-kernel publica source.probe.v1 pela
 # ingestao; o relay armazena o ultimo probe por instance_id e expõe via GET /sources.
 TOPIC_CONTRACTS["source.probe"] = "source.probe.v1.json"

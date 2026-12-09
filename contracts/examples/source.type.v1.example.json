@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "type": "source.type.v1",
+  "ts_utc": "2026-12-08T12:00:00Z",
+  "type_id": "adsbfi",
+  "source_id": "adsbfi",
+  "label": "adsb.fi",
+  "capability": "traffic.vectors",
+  "auth_mode": "none",
+  "license": {
+    "attribution": "adsb.fi",
+    "commercial": "verify"
+  },
+  "defaults": {
+    "lat": -23.43,
+    "lon": -46.47,
+    "radius_nm": 60
+  },
+  "ui_schema": [
+    {
+      "key": "radius_nm",
+      "label": "Raio",
+      "unit": "NM"
+    }
+  ],
+  "provenance": {
+    "source": "registry/sources.yaml"
+  },
+  "redacted_fields": []
+}

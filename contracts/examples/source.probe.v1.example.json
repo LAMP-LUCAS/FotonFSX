@@ -1,0 +1,18 @@
+{
+  "version": "1.0",
+  "type": "source.probe.v1",
+  "ts_utc": "2026-12-08T12:00:00Z",
+  "instance_id": "adsbfi@default",
+  "type_id": "adsbfi",
+  "ok": true,
+  "status": 200,
+  "latency_ms": 120,
+  "rate_limit_remaining": 999,
+  "resposta": "HTTP 200 JSON",
+  "parecer": "fonte respondeu com dados reais.",
+  "timestamp": "2026-12-08T12:00:00Z",
+  "provenance": {
+    "source": "source-validator"
+  },
+  "redacted_fields": []
+}

@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "type": "source.config.v1",
+  "ts_utc": "2026-12-08T12:00:00Z",
+  "instance_id": "adsbfi@default",
+  "type_id": "adsbfi",
+  "params": {
+    "radius_nm": 60
+  },
+  "config_hash": "a1b2c3d4",
+  "provenance": {
+    "source": "ws-relay"
+  },
+  "redacted_fields": []
+}

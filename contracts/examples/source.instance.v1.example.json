@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "type": "source.instance.v1",
+  "ts_utc": "2026-12-08T12:00:00Z",
+  "instance_id": "adsbfi@default",
+  "type_id": "adsbfi",
+  "label": "adsb.fi (padrao)",
+  "enabled": true,
+  "params": {
+    "lat": -23.43,
+    "lon": -46.47
+  },
+  "secretRef": null,
+  "priority": 10,
+  "config_hash": "a1b2c3d4",
+  "provenance": {
+    "source": "kernel-sqlite"
+  },
+  "redacted_fields": []
+}
