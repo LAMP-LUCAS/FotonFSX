@@ -690,21 +690,41 @@
   function closeSourceAudit(){ $('sourceAuditModal')?.classList.remove('open'); }
   function renderSourceAudit(id){
     ensureSourceAuditModal();
-    const inst = getSourceInstances().find(function(i){ return i.instance_id===id; }); const body = $('sourceAuditBody');
+    const body = $('sourceAuditBody');
     if(!body) return;
-    if(!inst){ body.innerHTML = '<div class="empty-state">Instancia nao encontrada.</div>'; return; }
+    let inst = getSourceInstances().find(function(i){ return i.instance_id===id; });
+    var isDeclaredCatalog = false;
+    var catSrc = null;
+    var cat = window.FOTON_SOURCES_CATALOG || null;
+    if(!inst && String(id||'').indexOf('declared:')===0){
+      isDeclaredCatalog = true;
+      var tid = String(id).slice('declared:'.length);
+      catSrc = cat && cat.allSources ? cat.allSources().find(function(s){ return (s.type_id||s.id)===tid; }) : null;
+      if(catSrc){
+        inst = { instance_id: id, type_id: catSrc.type_id||tid, label: catSrc.label||tid, enabled: false, params: {}, secretRef: '', _declaredCatalog: true };
+      }
+    }
+    if(!inst){ body.innerHTML = '<div class="empty-state">sem inst\u00e2ncia - sem payload publicado</div>'; return; }
     const t = SOURCE_TYPE_BY_ID[inst.type_id] || {label:inst.type_id,capability:'-',defaults:{},ui_schema:[]};
+    var contract = t.contract || (cat && typeof cat.contractFor === 'function' ? cat.contractFor(catSrc) : null) || '-';
     const rt = sourceRuntimeForInstance(inst);
     const audit = window.FOTON_SOURCE_AUDIT || null;
-    const rawPayload = (rt.health && rt.health.payload) || null;
-    const hasReal = !!rawPayload;
+    // Payload real primeiro no store (source.payload, indexado por instance_id/source_id);
+    // somente depois usa rt.health.payload.
+    var storePayload = getStorePayload('source.payload');
+    var storeMatch = storePayload && (String(storePayload.instance_id||'') === id || String(storePayload.source_id||'') === id);
+    var healthPayload = (rt.health && rt.health.payload) || null;
+    var rawPayload = storeMatch ? storePayload : healthPayload;
+    var hasReal = !!rawPayload;
+    var storeHas = !!storeMatch;
+    var healthHas = !!healthPayload;
     let clean, fields, exportObj;
     if(audit && rawPayload){
       clean = audit.sanitize(rawPayload);
       fields = audit.auditFields(clean);
-      exportObj = audit.buildExport({source_id:inst.instance_id, instance_id:inst.instance_id, contract:t.contract, timestamp:rt.health.ts_utc||null, provenance:{source:inst.type_id,capability:t.capability}}, rawPayload);
+      exportObj = audit.buildExport({source_id:inst.instance_id, instance_id:inst.instance_id, contract:contract, timestamp:rt.health.ts_utc||null, provenance:{source:inst.type_id,capability:t.capability}}, rawPayload);
     } else {
-      clean = { mensagem: hasReal?'payload nao serializavel':'sem payload publicado pelo runtime (source-kernel/relay)' };
+      clean = { mensagem: hasReal?'payload nao serializavel':'sem payload publicado pelo runtime' };
       fields = [{ path:'$', type:'string', value:clean.mensagem, unit:'', truncated:false, secret:false }];
       exportObj = null;
     }
@@ -713,9 +733,13 @@
       var secretMark = f.secret?' <span style="color:var(--red);font-size:9px">[SECRETO]</span>':''; var truncMark = f.truncated?' <span style="color:var(--txt-3);font-size:9px">[truncado]</span>':''; var unit = f.unit?' <span style="color:var(--txt-3);font-size:9px">('+f.unit+')</span>':''; return '<tr><td style="padding:4px 8px;border-bottom:1px solid var(--border)"><code style="color:var(--txt-2)">'+esc(f.path)+'</code></td><td style="padding:4px 8px;border-bottom:1px solid var(--border);color:var(--txt-2)">'+esc(f.type)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);word-break:break-all">'+esc(f.value)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);text-align:right;color:var(--txt-3);font-size:11px">'+esc(unit)+'</td><td style="padding:4px 8px;border-bottom:1px solid var(--border);text-align:center">'+(f.secret?'sim':'nao')+secretMark+(f.truncated?truncMark:'')+'</td></tr>';
     }).join('');
     var jsonPreview = audit?audit.sanitizeJson(clean):JSON.stringify(clean,null,2);
+    var payloadRealTxt;
+    if(!hasReal){ payloadRealTxt = 'sem payload publicado pelo runtime'; }
+    else if(storeHas && !healthHas){ payloadRealTxt = 'payload publicado, mas n\u00e3o exposto pela health'; }
+    else { payloadRealTxt = 'sim (publicado via sources.health/quota.event)'; }
     body.innerHTML = ''+
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Proveniencia</div></div>' +
-      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">contrato</span><span class="diag-v">'+esc(t.contract||'-')+'</span><span class="diag-k">secretRef</span><span class="diag-v">'+esc(secretTxt)+' (mascarado)</span><span class="diag-k">payload real</span><span class="diag-v">'+(hasReal?'sim (publicado via sources.health/quota.event)':'nao - amostra local')+'</span><span class="diag-k">timestamp</span><span class="diag-v">'+esc(rt.health&&rt.health.ts_utc?rt.health.ts_utc:'-')+'</span></div></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">contrato</span><span class="diag-v">'+esc(contract)+'</span><span class="diag-k">secretRef</span><span class="diag-v">'+esc(secretTxt)+' (mascarado)</span><span class="diag-k">payload real</span><span class="diag-v">'+esc(payloadRealTxt)+'</span><span class="diag-k">timestamp</span><span class="diag-v">'+esc(rt.health&&rt.health.ts_utc?rt.health.ts_utc:'-')+'</span></div></div>' +
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Payload completo (sanitizado)</div></div>' +
       '<pre style="white-space:pre-wrap;font-size:10px;color:var(--txt-2);margin:0;max-height:220px;overflow:auto;background:var(--panel-bg);padding:8px;border:1px solid var(--border);border-radius:6px">'+esc(jsonPreview)+'</pre></div>' +
       '<div class="panel"><div class="panel-head"><div class="panel-title">Tabela por campo (auditavel)</div></div>' +
@@ -1046,6 +1070,24 @@
       renderLegend();
     }catch(e){}
     setTxt('utc', hhmmssZ(new Date())); setInterval(()=>setTxt('utc', hhmmssZ(new Date())), 1000);
+    // Liga a ponte de overlays (dados reais) uma unica vez no boot, ANTES do refresh.
+    // Nunca religar dentro de refresh(): guard S.overlayBridgeStarted.
+    if(!S.overlayBridgeStarted){
+      S.overlayBridgeStarted = true;
+      (function(){
+        if(typeof window !== 'undefined' && window.HUD_OVERLAY_BRIDGE){
+          try{ window.HUD_OVERLAY_BRIDGE.start(); }catch(e){}
+          return;
+        }
+        // bridge.js pode ainda nao estar carregado via index.html: injeta se necessario.
+        var el = document.createElement('script');
+        el.src = 'js/overlays/bridge.js';
+        el.onload = function(){ try{ if(window.HUD_OVERLAY_BRIDGE) window.HUD_OVERLAY_BRIDGE.start(); }catch(e2){} };
+        el.onerror = function(){ try{ console.warn('[overlay-bridge] falha ao carregar js/overlays/bridge.js'); }catch(e3){} };
+        var host = document.head || document.documentElement;
+        if(host) host.appendChild(el);
+      })();
+    }
     refresh(); setInterval(refresh, 1000);
     if(!prefs.seenHelp){ prefs.seenHelp=true; savePrefs(); setTimeout(()=>toast('info','Bem-vindo ao Companion','Pressione ? para ver atalhos. Âmbar = simulado; verde = ao vivo.'), 1200); }
   }
