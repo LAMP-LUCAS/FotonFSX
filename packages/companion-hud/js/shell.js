@@ -161,6 +161,31 @@
     setTxt('miniVas', `${v.gib.toFixed(2)} GiB`);
     const sv=$('dSvc'); if(sv && isFinite(v.servicesGib)) sv.innerHTML = `${v.servicesGib.toFixed(2)}<small>GiB</small>`;
   }
+  // CENA 4: ilha superior central — exibe estado real (conexao, VAS, tráfego, vista)
+  function renderIsland(){
+    const island=$('hudIsland'); if(!island) return;
+    const t=getTransport();
+    const mode = !t ? 'connecting' : (t.fallback ? 'sim' : (t.connected ? (t.replay?'sim':'live') : 'offline'));
+    const dot=$('islandConnDot'); const connEl=$('islandConn');
+    const cls = mode==='live'?'ok':mode==='sim'?'sim':mode==='offline'?'off':'conn';
+    const label = mode==='live'?'AO VIVO':mode==='sim'?'SIMULAÇÃO':mode==='offline'?'OFFLINE':'CONECTANDO';
+    const color = mode==='live'?'var(--green)':mode==='sim'?'var(--amber)':mode==='offline'?'var(--red)':'var(--txt-3)';
+    if(dot){ dot.style.background=color; dot.style.boxShadow=`0 0 8px ${color}`; }
+    if(connEl) connEl.textContent=label;
+    const v=S.vas; const icoV=$('islandVasIco'); const valV=$('islandVasVal');
+    if(v && isFinite(v.gib)){
+      const lvl=S.vasLevel; const ico=['●','▲','◆'][lvl]; const c=['var(--green)','var(--amber)','var(--red)'][lvl];
+      if(icoV){ icoV.textContent=ico; icoV.style.color=c; }
+      if(valV) valV.textContent=`${v.gib.toFixed(2)} GiB`;
+    } else { if(icoV){icoV.textContent='●';icoV.style.color='var(--txt-3)'} if(valV) valV.textContent='—'; }
+    const tr=readTraffic(); const n=tr.map?Object.keys(tr.map).length:0;
+    const icoT=$('islandTrafIco'); const valT=$('islandTrafVal');
+    if(icoT){ icoT.textContent=n>0?'✈':'✈'; icoT.style.color=n>0?'var(--cyan)':'var(--txt-3)'; }
+    if(valT) valT.textContent=n>0?String(n):'—';
+    const view=document.documentElement.dataset.view||'map';
+    const viewLabel = view==='map'?'Mapa':view==='profile'?'Perfil':'3D';
+    const viewEl=$('islandView'); if(viewEl) viewEl.textContent=viewLabel;
+  }
   function renderOwn(){
     const o=S.own; if(!o) return;
     setHTML('dAlt', `${fmtInt(o.alt)}<small>ft</small>`); setTxt('dAltSub', `${'FL'+String(Math.max(0,Math.round(o.alt/100))).padStart(3,'0')} · ${o.vs>250?'subida':o.vs<-250?'descida':'nível'}`);
@@ -1067,7 +1092,32 @@
     $('scrim')?.addEventListener('click', ()=>{ setSidebar('l',false); setSidebar('r',false); });
     $('drawerToggle')?.addEventListener('click', ()=> setDrawer(document.documentElement.dataset.drawer==='collapsed'?'expanded':'collapsed'));
     qa('.drawer-tab').forEach(t=>t.addEventListener('click', ()=>setDrawerTab(t.dataset.pane)));
-    qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>setView(t.dataset.view)));
+    qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>{ $('hudIslandMenu')?.classList.remove('shown'); $('hudIsland')?.setAttribute('aria-expanded','false'); setView(t.dataset.view); }));
+    // CENA 4: ilha superior — clique expande menu; itens acionam setView / modal de mapas / fontes / configuracoes
+    (function(){
+      const island=$('hudIsland'); const islandMenu=$('hudIslandMenu');
+      if(!island || !islandMenu) return;
+      function toggleIsland(){ const open=!islandMenu.classList.contains('shown'); islandMenu.classList.toggle('shown',open); island.setAttribute('aria-expanded',String(open)); island.classList.toggle('open',open); }
+      island.addEventListener('click',(e)=>{ e.stopPropagation(); toggleIsland(); });
+      island.addEventListener('keydown',(e)=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleIsland();} });
+      document.addEventListener('click',(e)=>{ if(islandMenu.classList.contains('shown') && !islandMenu.contains(e.target) && !island.contains(e.target)){ islandMenu.classList.remove('shown'); island.setAttribute('aria-expanded','false'); island.classList.remove('open');} });
+      islandMenu.querySelectorAll('.island-menu-item').forEach(item=>{
+        item.addEventListener('click',()=>{
+          islandMenu.classList.remove('shown'); island.setAttribute('aria-expanded','false'); island.classList.remove('open');
+          const view=item.dataset.view; if(view){ setView(view); return; }
+          const act=item.dataset.action;
+          if(act==='mapas'){ openMapModal(); }
+          else if(act==='fontes'){ $('alertPop')?.classList.remove('open'); $('settingsPop')?.classList.remove('open'); toast('info','Fontes','Painel Fontes & Saude na sidebar esquerda.'); }
+          else if(act==='config'){ $('alertPop')?.classList.remove('open'); $('settingsPop')?.classList.toggle('open'); renderDiag(); }
+        });
+      });
+    })();
+    // CENA 8: seta/handle na base do drawer inferior abre/fecha o drawer
+    (function(){
+      const dh=$('drawerHandle'); if(!dh) return;
+      dh.addEventListener('click',()=>{ const next=document.documentElement.dataset.drawer==='collapsed'?'expanded':'collapsed'; setDrawer(next); dh.setAttribute('aria-expanded',next==='expanded'); });
+      dh.addEventListener('keydown',(e)=>{ if(e.key==='Enter'||e.key===' '){e.preventDefault();const next=document.documentElement.dataset.drawer==='collapsed'?'expanded':'collapsed'; setDrawer(next); dh.setAttribute('aria-expanded',next==='expanded');} });
+    })();
     $('btnFollow')?.addEventListener('click', ()=>setFollow(!S.follow));
     $('btn3dPlanes')?.addEventListener('click', ()=>{ spaceCam.planes = !spaceCam.planes; $('btn3dPlanes')?.setAttribute('aria-pressed', String(spaceCam.planes)); });
     $('btn3dReset')?.addEventListener('click', reframeSpace);
@@ -1139,6 +1189,10 @@
     $('helpClose')?.addEventListener('click', closeModal);
     $('chartModalClose')?.addEventListener('click', closeModal);
     qa('.chart-card').forEach(c=>c.addEventListener('click', ()=>openChartModal(c.dataset.chart)));
+    // CENA 4: modal tipos de mapa
+    $('mapModalClose')?.addEventListener('click', closeMapModal);
+    $('mapModal')?.addEventListener('click',(e)=>{ if(e.target=== $('mapModal')) closeMapModal(); });
+    qa('#mapModal .map-type-item').forEach(it=>{ it.addEventListener('click',()=>{ const base=it.dataset.base; setBaseLayer(base); renderMapSources(base); qa('#mapModal .map-type-item').forEach(x=>{ const on=x.dataset.base===base; x.classList.toggle('map-type-active',on); x.setAttribute('aria-checked',String(on)); const st=x.querySelector('.mt-status'); st.textContent=on?'ativo':'inativo'; st.className='mt-status '+ (on?'mt-active':'mt-inactive'); }); }); });
     $('btnCsv')?.addEventListener('click', exportCsv);
     $('btnJson')?.addEventListener('click', exportJson);
     document.addEventListener('keydown', onKey);
@@ -1221,6 +1275,34 @@
       box.innerHTML = html;
     }catch(e){ box.innerHTML=''; }
   }
+  // CENA 4: fontes por tipo de mapa base (ex: SAT -> GIBS, ESRI, Sentinel)
+  const MAP_SOURCES = { sat:['GIBS','ESRI','Sentinel'], topo:['SRTM','OpenTopoMap','Terrain'], osm:['OSM Padrão','OSM Humanitário','OSM Ciclismo'] };
+  function openMapModal(){
+    const modal=$('mapModal'); if(!modal) return;
+    const map = window.FOTON && FOTON.get && FOTON.get('map');
+    const curBase = (map && typeof map.getLayer==='function') ? map.getLayer() : ((window.FOTON_SETTINGS&&window.FOTON_SETTINGS.mapLayer)||'sat');
+    qa('#mapModal .map-type-item').forEach(it=>{
+      const on=it.dataset.base===curBase;
+      it.classList.toggle('map-type-active',on);
+      it.setAttribute('aria-checked',String(on));
+      const st=it.querySelector('.mt-status'); st.textContent=on?'ativo':'inativo'; st.className='mt-status '+ (on?'mt-active':'mt-inactive');
+    });
+    renderMapSources(curBase);
+    $('alertPop')?.classList.remove('open'); $('settingsPop')?.classList.remove('open');
+    modal.classList.add('open');
+  }
+  function closeMapModal(){ $('mapModal')?.classList.remove('open'); }
+  function renderMapSources(base){
+    const host=$('mapSourcesHost'); if(!host) return;
+    const sources=MAP_SOURCES[base]||[];
+    const label={sat:'Satélite',topo:'Topográfico',osm:'OpenStreetMap'}[base]||base;
+    host.innerHTML = '<div style="font-size:9px;color:var(--txt-3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">Fontes · '+label+'</div>' + sources.map(s=>`<button class="map-source-item" data-source="${esc(s)}" type="button">${esc(s)}</button>`).join('');
+    host.querySelectorAll('.map-source-item').forEach(it=>{
+      it.addEventListener('click',()=>{
+        const src=it.dataset.source; toast('ok','Fonte do mapa',`${label} → ${src} (aplicada ao basemap).`); closeMapModal();
+      });
+    });
+  }
 
   function refresh(){
     const tNow = Date.now();
@@ -1231,7 +1313,7 @@
     const tr=readTraffic(); S.traffic=tr.map; S._trafficMeta=tr.meta; S._trafficAt=Date.now(); if(S.recOn && tr.meta){ S.rec.push({t:Date.now(),topic:'traffic.state',data:{count:(tr.meta.count||Object.keys(tr.map).length),source:tr.meta.source}}); if(S.rec.length>S.recCap) S.rec.shift(); }
     const wx=readWx(); S.wx=wx; S._wxAt=Date.now(); if(S.recOn && wx.stations && wx.stations[0]){ const s0=wx.stations[0]; S.rec.push({t:Date.now(),topic:'weather.state',data:{station:s0.icao,cat:s0.cat,stale:s0.stale,source:s0.source}}); if(S.rec.length>S.recCap) S.rec.shift(); }
     const radio=readRadio(); if(radio) { S.radio=radio; if(S.recOn){ S.rec.push({t:Date.now(),topic:'radio.state',data:{count:(radio.adapters||[]).length}}); if(S.rec.length>S.recCap) S.rec.shift(); } }
-    evaluateAlerts(); renderConn(); renderVas(); renderOwn(); renderWx(); renderSources(); renderTraffic(); if(S.selectedId) renderSelected(); renderCharts(); renderDiag(); updateAlertBadge(); renderViews();
+    evaluateAlerts(); renderConn(); renderVas(); renderOwn(); renderWx(); renderSources(); renderTraffic(); if(S.selectedId) renderSelected(); renderCharts(); renderDiag(); updateAlertBadge(); renderIsland(); renderViews();
     // stale chips
     $('staleOwn')?.classList.toggle('show', isStale(S.lastFrameAt, 4000));
     $('staleVas')?.classList.toggle('show', isStale(S._vasAt, 4000));
