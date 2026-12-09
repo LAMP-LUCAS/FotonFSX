@@ -1,0 +1,90 @@
+# Wave — Camadas visuais de dados no Companion HUD (2026-12-09)
+
+**Status:** planejada, pronta para execução em 3 worktrees.  
+**Base:** `main@4bc532a` (`main...origin/main`, `git status --porcelain` vazio no snapshot).
+
+## 1. Objetivo
+
+Fazer o mapa do HUD entregar **camadas sobrepostas com alpha e contraste** — queimadas, nuvens, ventos, termais e plot dos dados já existentes — com **degradação graciosa e sem dado fabricado**. O foco não é criar botões: é ligar os que já existem e fechar a desconexão entre contratos, relay e renderização.
+
+## 2. Decisões do operador (2026-12-09)
+
+| ID | Decisão |
+|---|---|
+| D1 | Subset funcional primeiro: **queimadas + ventos + radar**; nuvens/termais na esteira seguinte. |
+| D2 | Satélite real quando o probe dispara disponível; na ausência, **proxy de modelo honesto** (`cloud_cover` / índice derivado) com selo `derivado` e proveniência. Degradação graciosa sempre entregando dados — nunca imagem inventada. |
+| D3 | "Print/plot no mapa" = **heatmap + marcadores** e **séries do kernel** no mapa. Sem export PNG/PDF. |
+| D4 | **Validação online real** com limite de **2 chamadas/min por fonte**, parecer visível no HUD. |
+| D5 | Cadeia de modelos: **DeepSeek V4.1 Flash → Big Pickle → Flint 40B → Nemotron 3.5 Super VL Free**. |
+
+## 3. Evidência de inventário (por que esta wave existe)
+
+| Achado | Evidência rastreável |
+|---|---|
+| 11 botões de camada, **8 sem implementação** | `packages/companion-hud/index.html:41-55`; `js/shell.js:860` chama `setShowFires/Wind/...`; `js/map.js:573-598` não implementa nenhum desses setters |
+| Compositor é DOM/SVG hand-rolled, sem WebGL | `js/map.js:39-60` (tiles + SVG z 12/15); `js/kneeboard/panels/basemap.js:40-45` (ESRI z 2); faixa livre **z 3–11** |
+| Só tráfego e basemap são overlays reais | `panels/traffic.js:116-122` → `HUD_MAP.setTraffic`; `panels/weather.js:119-155` só escreve texto |
+| Contratos de overlay não existem | `contracts/` tem 15 schemas; ausentes `fires.state`, `imagery.layer`, `wx.aloft`, `thermal.index`, `catalog.scene`, `terrain.tile` |
+| Relay não aceita esses tópicos | `packages/ws-relay/relay.py:332-351` (`TOPIC_CONTRACTS`) |
+| Fase D (tiles/SWR) não ligada | `docs/source-kernel/STATUS.md:49`; `docs/audits/audit-fontes-externas-2026-12-07.md:34-36` |
+| Suíte de camadas está silenciosa | `packages/companion-hud/tests/e2e/test_hud_layers_e2e.py:42` — `pytestmark = pytest.mark.skip` em todo o módulo |
+| Blueprint visual existe, mas é mockup | `mockups/mockup_CompanionHUD_2026-12-06_01.html:1128-1230` (`L.layerGroup`, `opacity`, `fillOpacity`, setas de vento) |
+
+## 4. Escopo
+
+| Item | Entrega | Verificador |
+|---|---|---|
+| **M1** | Contratos + exemplos + allowlist do relay para `fires.state`, `imagery.layer`, `wx.aloft`, `thermal.index`; reuso de `source.series` | A |
+| **M2** | `window.HUD_OVERLAYS` (`register/setAlpha/setContrast/setVisible/getState/list`), faixa z 3–11, CSS custom properties por camada | A + reviewer cego |
+| **M3** | Subset real: heatmap de queimadas com FRP, setas de vento por nível, tiles de radar RainViewer + legenda | B (crítico visual cego) |
+| **M4** | Nuvens e termais com satélite → proxy `derivado` na ausência | A + B |
+| **M5** | Plot de séries do kernel no mapa (canvas 2D já existente em `shell.js:774-775`) | B + analista de dados |
+| **CENA** | 0 toggles cegos, legenda, chips de proveniência, contraste legível em 4 viewports, 0 erros de console | B (cego) + A |
+| **DATASETS** | Probe online real 2/min com parecer; séries no SQLite; nenhum valor fabricado | A (analista de dados) |
+
+## 5. Matriz de posse (disjunta — L7/G18)
+
+| Lane | Missão | Posse exclusiva | Não pode tocar | Modelo principal | Fallback | Timeout |
+|---|---|---|---|---|---|---|
+| **A — Dados/contratos** | M1 + DATASETS | `contracts/**`, `source-kernel/registry/sources.yaml`, `source-kernel/src/adapters/**`, bloco de validação de `source-kernel/src/publish.mjs`, `packages/ws-relay/relay.py`, `packages/ws-relay/tests/**`, `source-kernel/tests/**` | `packages/companion-hud/**` | DeepSeek V4.1 Flash | Big Pickle → Flint 40B → Nemotron 3.5 Super VL Free | 60 min |
+| **B — Compositor visual** | M2–M5 + CENA (código) | `packages/companion-hud/js/map.js`, `js/overlays/**`, `css/layers.css`, faixa de mapa em `css/style.css`, `index.html` (layer bar/controles), `js/shell.js` (wiring), `js/kneeboard/panels/basemap.js` | `contracts/**`, `source-kernel/**`, `packages/ws-relay/**` | DeepSeek V4.1 Flash | Big Pickle → Flint 40B → Nemotron 3.5 Super VL Free | 60 min |
+| **C — Verificação cega** | E2E + capturas + manifesto cego | `packages/companion-hud/tests/e2e/test_hud_overlays_e2e.py`, `tests/e2e/hud_overlays_capture.mjs`, `tests/unit/overlays.test.mjs`, `docs/screenshots/overlays/**`, `docs/audits/audit-visual-overlays-2026-12-09.md` | Código, commits e raciocínio das Lanes A/B; recebe só A/B embaralhado + contrato de interface | Big Pickle | Flint 40B → Nemotron 3.5 Super VL Free → DeepSeek V4.1 Flash | 60 min |
+
+Regra de ouro: interseção de `git diff main...<lane> --name-only` entre lanes deve estar **vazia** antes de cada merge.
+
+## 6. Hub, worktrees e resume
+
+- Hub: `C:\Users\Lucas\AppData\Local\Temp\opencode\fotonfsx-overlays-hub\` (`STATE.md`, `prompt.md`, `lacunas.md`, `guards.md`, `laneX/status.json`, `laneX/lane.log`).
+- Worktrees: `L:\LABORATORIO\foton-overlays-laneA`, `...laneB`, `...laneC`, branches `feat/overlays-laneA/B/C`, criados de `main@4bc532a`.
+- `status.json`: `{lane, state: MILESTONE|DONE|FAIL, milestone, ts, note, pid}` — escrito ao iniciar e ao terminar; `pid` do processo headless.
+- Resume: **sempre** ler `STATE.md` do hub; nunca memória da conversa.
+- Watcher: aguarda as 3 lanes, timeout 60 min/lane, kill por `pid`; não aceita `DONE` sem conferir `pid`/evidência (teste de não-vacuidade: status fake `DONE` e `MILESTONE` expirado devem ser acusados).
+
+## 7. Gates (artefato + comando reproduzível)
+
+| Gate | Comando | Falha plantada que deve ser acusada |
+|---|---|---|
+| G-A1 | `py -3 scripts/validate_contracts.py` → 19 pares; `kernel:once` online → 0 rejeições | Remover `fires.state` do `TOPIC_CONTRACTS` → `400 topico desconhecido` |
+| G-A2 | `parecer`/`provenance`/`basis` + chip `derivado` no HUD; analista reproduz do probe | Fixar hotspot em lat/lon constante no adapter |
+| G-B1 | `pytest .../test_hud_overlays_e2e.py -q` | Comentar corpo de `setShowFires` → contagem de marks não muda |
+| G-B2 | E2E lê `getComputedStyle().opacity`/`filter` antes/depois do slider | Slider só altera `aria-pressed` |
+| G-B3 | E2E com `imagery.truecolor` ausente exige proxy visível e rotulado | Proxy condicionado ao sucesso do satélite |
+| G-C1 | `docs/screenshots/overlays/blind-manifest.json` com A/B embaralhado | Entregar commit/diff ao crítico cego |
+| G-C2 | `node tests/e2e/hud_sources_navigation.mjs` → 0 erros; `node tests/contrast.mjs`; `node tests/bundle-size.mjs` | `console.error` no toggle |
+| G-FINAL | Todos acima + HUD 133/133 + novos, kernel 56/56, relay 50/50, contratos 19/19, `git status --porcelain` limpo | `basis:'derived'` sem chip na tela |
+
+## 8. Rollback
+
+Qualquer item aprovado que regressar: `git revert` do **commit inteiro**, reabertura do item e motivo em `docs/audits/audit-visual-overlays-2026-12-09.md`. Nunca "corrigir com outro commit". Se uma lane falhar, rollback apenas daquela lane e merge abortado.
+
+## 9. Ordem de merge
+
+A → B → C. Antes de cada merge: diff-intersection vazio. Depois do merge final: G-FINAL. Nenhum push antes de G-FINAL verde.
+
+## 10. Premissas (`a ratificar`)
+
+P-1 DOM/SVG hand-rolled com faixa z 3–11 (não trocar por Leaflet/MapLibre); P-2 1 iteração por item; P-3 duplo-cego; P-4 worktrees + headless; P-5 resume por `STATE.md`; P-6 sem export PNG/PDF.
+
+## 11. Artefatos do planejamento
+
+Prompt completo, `lacunas.md` (14 lacunas), `guards.md` (18/18 aprovados com receitas de plantio de defeito) e `STATE.md` estão no hub (seção 6). A instalação local da skill `prompt-architect` não contém `references/`; a estrutura canônica de 9 blocos foi extraída do próprio `SKILL.md` (lacuna L14).
