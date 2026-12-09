@@ -51,7 +51,11 @@
   }
   function setOverlayData(id, data) {
     var m = getMapApi();
-    if (m && typeof m.setData === 'function') m.setData(id, data);
+    // API real exposta por map.js e setOverlayData; setData existe em HUD_OVERLAYS.
+    if (m && typeof m.setOverlayData === 'function') { m.setOverlayData(id, data); return; }
+    if (typeof window !== 'undefined' && window.HUD_OVERLAYS && typeof window.HUD_OVERLAYS.setData === 'function') {
+      window.HUD_OVERLAYS.setData(id, data);
+    }
   }
   function getFeed() {
     var f = getFoton();
