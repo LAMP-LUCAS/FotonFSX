@@ -24,6 +24,13 @@ A entrega da Lane B ainda é **desenho sem dado**. A integração abaixo é part
 
 **Lição de processo:** gates que dependem de integração entre lanes não podem rodar dentro de uma lane paralela. O watcher deve liberar o merge antes de I-1…I-4.
 
+### 0.2 Merges realizados e lanes de fechamento
+
+- Merges em `main`: A `6212845`, B `54fcb65`, C `e8256cf` (`--no-ff`, posse disjunta confirmada: A∩B=A∩C=B∩C=0).
+- Baseline pós-merge verde: contratos **19/19**, HUD **133/133**, kernel **60/60**, relay **56/56**.
+- **LANE I (integração):** worktree `L:\LABORATORIO\foton-overlays-integration`, branch `feat/overlays-integration`, prompt em `C:\Users\Lucas\AppData\Local\Temp\opencode\fotonfsx-overlays-hub\integration\prompt.md`. Escopo fechado: ligar `setData` aos tópicos reais via store/barramento, registrar `radar`/`series`, corrigir a auditoria de payload e o detalhe de fonte declarada. Métricas anti-storm obrigatórias: `stats().fetches === 0` e `stats().newSockets === 0`. Modelo único `openrouter/nvidia/nemotron-3.5-super-vl:free`.
+- **LANE V (verificação cega):** worktree `L:\LABORATORIO\foton-overlays-verify`, prompt em `...\hub\verify\prompt.md`. Não lê código, diffs nem commits — só comandos, manifests e capturas A/B embaralhadas. Fail imediato se `fetches`/`newSockets` diferentes de zero.
+
 ## 1. Objetivo
 
 Fazer o mapa do HUD entregar **camadas sobrepostas com alpha e contraste** — queimadas, nuvens, ventos, termais e plot dos dados já existentes — com **degradação graciosa e sem dado fabricado**. O foco não é criar botões: é ligar os que já existem e fechar a desconexão entre contratos, relay e renderização.

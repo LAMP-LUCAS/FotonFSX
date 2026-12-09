@@ -110,6 +110,8 @@ O mesmo conjunto NO-OP se repete na lista lateral (`js/shell.js:970-973`).
 | Nenhum link para a fonte real; `sources.yaml` só tem `url` esparso em blocos de registro/licença | NO-OP | Média | `source-kernel/registry/sources.yaml:314,433,623,790,909`; nenhum `<a>` no detalhe |
 | Sem submenu por tipo: selecionar Satélite não permite escolher GIBS / ESRI / Sentinel | NO-OP | **Alta** | `js/shell.js:985`; `SOURCE_TYPES :236-246`; `index.html:240` |
 | `ui_schema` rico do `source.type.v1` não dirige a UI; o HUD usa `SOURCE_TYPES` local reduzido | PARCIAL | Média | `contracts/source.type.v1.json` vs `js/shell.js:236-246` |
+| Auditoria de payload repete `sem payload publicado pelo runtime` mesmo quando há dado: lê `rt.health.payload`, mas o kernel publica no tópico `source.payload` do store | NO-OP / enganoso | **Alta** | `js/shell.js:699-707`; `getStorePayload('source.probe')` em `:337` mostra o caminho correto |
+| Drawers `radar` e `series` existem, mas não foram registrados em `overlaySpecs` — não há como desenhá-los | PARCIAL | Média | `js/overlays/radar.js`, `series.js` vs `js/map.js:749-765` |
 
 **Correção alocada:** população de dados e revalidação da Lane C são etapa pós-merge da wave de camadas (`wave-camadas-visuais-2026-12-09.md`, §0.1); submenus por tipo, links, CTA de instância e fim da duplicação são o Módulo I da wave de saneamento (`wave-saneamento-frontend-2026-12-09.md`, §4.7).
 
