@@ -1,0 +1,44 @@
+{
+  "source": "firms-wms",
+  "observed_at": "2026-12-05T16:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "bbox": {
+    "lat_min": -24.0,
+    "lat_max": -23.0,
+    "lon_min": -47.0,
+    "lon_max": -46.0
+  },
+  "count": 2,
+  "hotspots": [
+    {
+      "lat": -23.4356,
+      "lon": -46.4731,
+      "frp": 24.5,
+      "brightness": 330.1,
+      "confidence": "h",
+      "acq_date": "2026-12-05",
+      "acq_time": "1540",
+      "satellite": "VIIRS_SNPP",
+      "instrument": "VIIRS",
+      "daynight": "D"
+    },
+    {
+      "lat": -23.6278,
+      "lon": -46.6553,
+      "frp": null,
+      "brightness": null,
+      "confidence": null,
+      "acq_date": null,
+      "acq_time": null,
+      "satellite": null,
+      "instrument": null,
+      "daynight": null
+    }
+  ],
+  "integrity": {
+    "fabricated": false,
+    "complete": true
+  }
+}

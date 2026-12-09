@@ -1,0 +1,13 @@
+{
+  "source": "open-meteo",
+  "observed_at": "2026-12-05T12:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "basis": "derived:open-meteo",
+  "lat": -23.43,
+  "lon": -46.47,
+  "thermal_index": 4.2,
+  "lift_kt": 3.1,
+  "level": "850 hPa"
+}

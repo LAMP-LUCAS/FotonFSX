@@ -29,6 +29,7 @@
         "open-meteo",
         "awc-metar",
         "openmeteo-current",
+        "noaa-tgftp",
         "none"
       ],
       "description": "Fonte que originou os valores exibidos. 'none' quando nenhuma fonte respondeu e nao ha dado anterior."

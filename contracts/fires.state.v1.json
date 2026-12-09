@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fotonfsx.local/contracts/fires.state.v1.json",
+  "title": "FireStateV1",
+  "description": "Focos de queimada (hotspots) lidos de fontes externas (ex.: NASA FIRMS) e publicados no topico 'fires.state'. Read-only: nunca inventa foco, coordenada ou FRP. Quando indisponivel, array vazio + degraded com motivo. Proveniencia e selo de derivacao aparecem no HUD da Lane B.",
+  "type": "object",
+  "required": [
+    "source",
+    "observed_at",
+    "degraded",
+    "reason",
+    "stale",
+    "bbox",
+    "count",
+    "hotspots"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "firms-area",
+        "firms-wms",
+        "none"
+      ],
+      "description": "Fonte dos focos exibidos. 'none' quando nenhuma fonte respondeu e nao ha dado anterior."
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp UTC ISO-8601 da observacao mais recente na fonte (nao do momento da publicacao)."
+    },
+    "degraded": {
+      "type": "boolean",
+      "description": "true quando a fonte primaria falhou ou quando nao ha dado fresco; nunca false para dado stale."
+    },
+    "reason": {
+      "type": ["string", "null"],
+      "maxLength": 500,
+      "description": "Motivo legivel da degradacao (ex.: 'MAP_KEY nao configurada; firmes-wms indisponivel'). null quando degraded == false."
+    },
+    "stale": {
+      "type": "boolean",
+      "description": "true quando os focos exibidos sao o ultimo dado conhecido e nenhuma fonte respondeu no ciclo atual."
+    },
+    "bbox": {
+      "type": "object",
+      "description": "Caixa geografica consultada (derivada de lat/lon/raio fornecidos pelo consumidor, nao fabricada).",
+      "required": ["lat_min", "lat_max", "lon_min", "lon_max"],
+      "additionalProperties": false,
+      "properties": {
+        "lat_min": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
+        "lat_max": { "type": "number", "minimum": -90.0, "maximum": 90.0 },
+        "lon_min": { "type": "number", "minimum": -180.0, "maximum": 180.0 },
+        "lon_max": { "type": "number", "minimum": -180.0, "maximum": 180.0 }
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5000,
+      "description": "Numero de focos em 'hotspots'; 0 e valido e distinguivel de 'sem feed' por source/degraded."
+    },
+    "hotspots": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "object",
+        "required": ["lat", "lon"],
+        "additionalProperties": false,
+        "properties": {
+          "lat": { "type": "number", "minimum": -90.0, "maximum": 90.0, "description": "Latitude do foco (WGS84)." },
+          "lon": { "type": "number", "minimum": -180.0, "maximum": 180.0, "description": "Longitude do foco (WGS84)." },
+          "frp": { "type": ["number", "null"], "minimum": 0.0, "description": "Potencia radiativa do fogo (MW) quando a fonte informa; null quando ausente." },
+          "brightness": { "type": ["number", "null"], "description": "Temperatura de brilho em K quando a fonte informa; null quando ausente." },
+          "confidence": { "type": ["string", "null"], "description": "Nivel de confianca da fonte (ex.: 'l','n','h' ou percentual); null quando ausente." },
+          "acq_date": { "type": ["string", "null"], "description": "Data de aquisicao do foco." },
+          "acq_time": { "type": ["string", "null"], "description": "Hora de aquisicao do foco (HHMM)." },
+          "satellite": { "type": ["string", "null"], "description": "Satelite de origem (ex.: VIIRS_SNPP, MODIS)." },
+          "instrument": { "type": ["string", "null"], "description": "Instrumento de origem (ex.: VIIRS, MODIS)." },
+          "daynight": { "type": ["string", "null"], "description": "D/N (dia/noite) quando informado pela fonte." }
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "description": "Auditoria de fabricacao: fabricated deve ser sempre false em dado publicado.",
+      "additionalProperties": false,
+      "properties": {
+        "fabricated": { "type": "boolean", "const": false },
+        "complete": { "type": "boolean" }
+      }
+    }
+  }
+}

@@ -301,7 +301,13 @@ export function createGenericAdapter(type, { vault = null, fetchImpl = null, off
         const dataOut = applyUiSchema(type.ui_schema, data, prep.params);
         return {
           ok: true, status: res.status, state: 'ok', data: dataOut,
-          raw: kind === 'binary' ? { byte_length: body?.byte_length ?? null, content_type: body?.content_type ?? null } : body,
+          // `raw` e objeto (ou null) por contrato: JSON fica no objeto, binario em metadados,
+          // texto ja normalizado em `data` (nunca string crua em `raw`).
+          raw: kind === 'binary'
+            ? { byte_length: body?.byte_length ?? null, content_type: body?.content_type ?? null }
+            : kind === 'json'
+              ? body
+              : null,
           quality: dataOut?.quality ?? data?.quality ?? null,
           note: dataOut?.note ?? data?.note ?? null,
         };
