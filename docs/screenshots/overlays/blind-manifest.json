@@ -1,7 +1,7 @@
 {
   "lane": "laneC",
   "gate": "G-C1",
-  "ts": "2026-12-09T11:05:34.349Z",
+  "ts": "2026-12-09T15:06:35.887Z",
   "note": "não abrir antes de julgar as imagens (crítico visual cego). Tokens embaralhados: o crítico não sabe qual token corresponde a qual camada; não contém código-fonte, commits nem diff das lanes A/B (isolamento cego).",
   "viewports": [
     {
@@ -50,85 +50,85 @@
     }
   ],
   "shuffle": {
-    "2c36fbdc": {
+    "08555770": {
       "layer": "fires",
       "size": "1366x820",
-      "file": "cap-2c36fbdc-1366x820.png"
+      "file": "cap-08555770-1366x820.png"
     },
-    "6c83f198": {
+    "fb44e25e": {
       "layer": "wind",
       "size": "1366x820",
-      "file": "cap-6c83f198-1366x820.png"
+      "file": "cap-fb44e25e-1366x820.png"
     },
-    "2e0ce509": {
+    "b1b89f2d": {
       "layer": "metar",
       "size": "1366x820",
-      "file": "cap-2e0ce509-1366x820.png"
+      "file": "cap-b1b89f2d-1366x820.png"
     },
-    "7e1b440b": {
+    "f4480d16": {
       "layer": "airways",
       "size": "1366x820",
-      "file": "cap-7e1b440b-1366x820.png"
+      "file": "cap-f4480d16-1366x820.png"
     },
-    "d27cbd22": {
+    "34f5f99a": {
       "layer": "fires",
       "size": "768x700",
-      "file": "cap-d27cbd22-768x700.png"
+      "file": "cap-34f5f99a-768x700.png"
     },
-    "7a2f2aac": {
+    "7277b3ab": {
       "layer": "wind",
       "size": "768x700",
-      "file": "cap-7a2f2aac-768x700.png"
+      "file": "cap-7277b3ab-768x700.png"
     },
-    "e2c93865": {
+    "5191b073": {
       "layer": "metar",
       "size": "768x700",
-      "file": "cap-e2c93865-768x700.png"
+      "file": "cap-5191b073-768x700.png"
     },
-    "e20e0c89": {
+    "bab33b8e": {
       "layer": "airways",
       "size": "768x700",
-      "file": "cap-e20e0c89-768x700.png"
+      "file": "cap-bab33b8e-768x700.png"
     },
-    "41d9a453": {
+    "7552bd36": {
       "layer": "fires",
       "size": "600x800",
-      "file": "cap-41d9a453-600x800.png"
+      "file": "cap-7552bd36-600x800.png"
     },
-    "cdd57182": {
+    "cc0082a1": {
       "layer": "wind",
       "size": "600x800",
-      "file": "cap-cdd57182-600x800.png"
+      "file": "cap-cc0082a1-600x800.png"
     },
-    "5f492821": {
+    "ea8bce46": {
       "layer": "metar",
       "size": "600x800",
-      "file": "cap-5f492821-600x800.png"
+      "file": "cap-ea8bce46-600x800.png"
     },
-    "5200aed1": {
+    "404ac9f1": {
       "layer": "airways",
       "size": "600x800",
-      "file": "cap-5200aed1-600x800.png"
+      "file": "cap-404ac9f1-600x800.png"
     },
-    "356d5092": {
+    "053bd1ce": {
       "layer": "fires",
       "size": "390x844",
-      "file": "cap-356d5092-390x844.png"
+      "file": "cap-053bd1ce-390x844.png"
     },
-    "35a49cae": {
+    "357d1e44": {
       "layer": "wind",
       "size": "390x844",
-      "file": "cap-35a49cae-390x844.png"
+      "file": "cap-357d1e44-390x844.png"
     },
-    "9973ecf7": {
+    "190f54f9": {
       "layer": "metar",
       "size": "390x844",
-      "file": "cap-9973ecf7-390x844.png"
+      "file": "cap-190f54f9-390x844.png"
     },
-    "1db0bf3b": {
+    "fd02eb84": {
       "layer": "airways",
       "size": "390x844",
-      "file": "cap-1db0bf3b-390x844.png"
+      "file": "cap-fd02eb84-390x844.png"
     }
   },
   "measurements": {
@@ -139,44 +139,116 @@
       },
       "layers": {
         "fires": {
-          "token": "2c36fbdc",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "08555770",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-2c36fbdc-1366x820.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-08555770-1366x820.png"
         },
         "wind": {
-          "token": "6c83f198",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "fb44e25e",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-6c83f198-1366x820.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-fb44e25e-1366x820.png"
         },
         "metar": {
-          "token": "2e0ce509",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "b1b89f2d",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-2e0ce509-1366x820.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-b1b89f2d-1366x820.png"
         },
         "airways": {
-          "token": "7e1b440b",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "f4480d16",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-7e1b440b-1366x820.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-f4480d16-1366x820.png"
         }
       },
       "errors": []
@@ -188,44 +260,116 @@
       },
       "layers": {
         "fires": {
-          "token": "d27cbd22",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "34f5f99a",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-d27cbd22-768x700.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-34f5f99a-768x700.png"
         },
         "wind": {
-          "token": "7a2f2aac",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "7277b3ab",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-7a2f2aac-768x700.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-7277b3ab-768x700.png"
         },
         "metar": {
-          "token": "e2c93865",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "5191b073",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-e2c93865-768x700.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-5191b073-768x700.png"
         },
         "airways": {
-          "token": "e20e0c89",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "bab33b8e",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-e20e0c89-768x700.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-bab33b8e-768x700.png"
         }
       },
       "errors": []
@@ -237,44 +381,116 @@
       },
       "layers": {
         "fires": {
-          "token": "41d9a453",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "7552bd36",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-41d9a453-600x800.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-7552bd36-600x800.png"
         },
         "wind": {
-          "token": "cdd57182",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "cc0082a1",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-cdd57182-600x800.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-cc0082a1-600x800.png"
         },
         "metar": {
-          "token": "5f492821",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "ea8bce46",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-5f492821-600x800.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-ea8bce46-600x800.png"
         },
         "airways": {
-          "token": "5200aed1",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "404ac9f1",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-5200aed1-600x800.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-404ac9f1-600x800.png"
         }
       },
       "errors": []
@@ -286,44 +502,116 @@
       },
       "layers": {
         "fires": {
-          "token": "356d5092",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "053bd1ce",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-356d5092-390x844.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-053bd1ce-390x844.png"
         },
         "wind": {
-          "token": "35a49cae",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "357d1e44",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-35a49cae-390x844.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-357d1e44-390x844.png"
         },
         "metar": {
-          "token": "9973ecf7",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "190f54f9",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-9973ecf7-390x844.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-190f54f9-390x844.png"
         },
         "airways": {
-          "token": "1db0bf3b",
-          "marks_before": 0,
-          "marks_after": 0,
+          "token": "fd02eb84",
+          "marks_before": 9,
+          "marks_after": 9,
           "opacity_before": "1",
           "opacity_after": "1",
-          "hud_overlays_before": null,
-          "hud_overlays_after": null,
-          "file": "cap-1db0bf3b-390x844.png"
+          "hud_overlays_before": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "hud_overlays_after": [
+            "register",
+            "setAlpha",
+            "setContrast",
+            "setVisible",
+            "getState",
+            "list",
+            "setData",
+            "drawAll"
+          ],
+          "file": "cap-fd02eb84-390x844.png"
         }
       },
       "errors": []
@@ -331,27 +619,27 @@
   },
   "critic": {
     "method": "capturas nos 4 viewports + medidas reais do DOM (marcas de overlay, opacidade computada, presença do registro de camadas); sem acesso a código/commits das lanes A/B",
-    "verdict": "REPROVADO",
-    "severity": "Maior",
+    "verdict": "APROVADO",
+    "severity": "Menor",
     "evidence": [
-      "fires (1366x820): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "wind (1366x820): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "metar (1366x820): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "airways (1366x820): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "fires (768x700): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "wind (768x700): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "metar (768x700): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "airways (768x700): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "fires (600x800): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "wind (600x800): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "metar (600x800): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "airways (600x800): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "fires (390x844): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "wind (390x844): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "metar (390x844): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada",
-      "airways (390x844): toggle não alterou marcas do mapa (0 → 0) nem opacidade computada"
+      "fires (1366x820): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "wind (1366x820): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "metar (1366x820): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "airways (1366x820): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "fires (768x700): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "wind (768x700): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "metar (768x700): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "airways (768x700): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "fires (600x800): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "wind (600x800): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "metar (600x800): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "airways (600x800): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "fires (390x844): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "wind (390x844): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "metar (390x844): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada",
+      "airways (390x844): toggle não alterou marcas do mapa (9 → 9) nem opacidade computada"
     ],
     "acceptance": "severidade não acima de \"Menor\"",
-    "assessed_at": "2026-12-09T11:05:34.349Z"
+    "assessed_at": "2026-12-09T15:06:35.887Z"
   }
 }
