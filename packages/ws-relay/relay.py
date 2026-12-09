@@ -357,6 +357,7 @@ TOPIC_CONTRACTS["fires.state"] = "fires.state.v1.json"
 TOPIC_CONTRACTS["imagery.layer"] = "imagery.layer.v1.json"
 TOPIC_CONTRACTS["wx.aloft"] = "wx.aloft.v1.json"
 TOPIC_CONTRACTS["thermal.index"] = "thermal.index.v1.json"
+TOPIC_CONTRACTS["source.series"] = "source.series.v1.json"
 
 # Roteamento por path do WebSocket. Path desconhecido recebe todos os topicos.
 PATH_TOPICS: dict[str, set[str]] = {
