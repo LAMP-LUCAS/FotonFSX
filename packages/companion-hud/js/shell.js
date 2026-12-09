@@ -856,7 +856,7 @@
     qa('.drawer-tab').forEach(t=>t.addEventListener('click', ()=>setDrawerTab(t.dataset.pane)));
     qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>{ const v=t.dataset.view; if(v==='map') setDrawer('collapsed'); else if(v==='profile') setDrawerTab('altimetry'); else if(v==='3d') setDrawerTab('3d'); }));
     $('btnFollow')?.addEventListener('click', ()=>setFollow(!S.follow));
-    qa('#layerBar .layer-btn[data-layer]').forEach(btn=>btn.addEventListener('click', ()=>{ const layer=btn.dataset.layer; const on = !prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); const item=q(`#layerList .layer-item[data-layer="${layer}"]`); if(item){item.classList.toggle('on',on);item.classList.toggle('off',!on);item.setAttribute('aria-checked',String(on));} syncLayerToMap(layer,on); }));
+    qa('#layerBar .layer-btn[data-layer]').forEach(btn=>btn.addEventListener('click', ()=>{ const layer=btn.dataset.layer; const on = !prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); const item=q(`#layerList .layer-item[data-layer="${layer}"]`); if(item){item.classList.toggle('on',on);item.classList.toggle('off',!on);item.setAttribute('aria-checked',String(on));} syncLayerToMap(layer,on); renderLegend(); }));
     function syncLayerToMap(layer,on){ try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(!map) return; if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='traffic-enr' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='route' && map.setShowRoute) map.setShowRoute(on); if(layer==='wx' && map.setShowWeather) map.setShowWeather(on); if(layer==='wind' && map.setShowWind) map.setShowWind(on); if(layer==='airways' && map.setShowAirways) map.setShowAirways(on); if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); } if(layer==='sat' && map.setLayer) map.setLayer('sat'); if(layer==='osm' && map.setLayer) map.setLayer('osm'); if(layer==='elev' && map.setShowTerrain) map.setShowTerrain(on); if(layer==='fires' && map.setShowFires) map.setShowFires(on); if(layer==='metar' && map.setShowMetar) map.setShowMetar(on); }catch(e){} }
     $('trafficSort')?.addEventListener('change', (e)=>{ S.sort=e.target.value; prefs.sort=S.sort; savePrefs(); renderTraffic(); });
     $('backBtn')?.addEventListener('click', deselectAircraft);
@@ -886,6 +886,21 @@
     }
     $('cfg-map-layer')?.addEventListener('change', (e)=>setBaseLayer(e.target.value));
     qa('#mapBaseCtl [data-base]').forEach(b=>b.addEventListener('click', ()=>setBaseLayer(b.dataset.base)));
+    // controle de alfa / contraste das sobreposicoes (M2; G-B2 valida opacity/filter via slider)
+    var ovlAlpha = $('ovl-alpha'); var ovlContrast = $('ovl-contrast');
+    function applyOverlayStyle(){
+      try{
+        var map = window.FOTON && FOTON.get && FOTON.get('map');
+        if(!map) return;
+        var a = Number(ovlAlpha && ovlAlpha.value)/100;
+        var c = Number(ovlContrast && ovlContrast.value)/100;
+        if(!isFinite(a)) a = 1; if(!isFinite(c)) c = 1;
+        var list = map.getOverlays ? map.getOverlays() : [];
+        list.forEach(function(o){ map.setOverlayAlpha(o.id, a); map.setOverlayContrast(o.id, c); });
+      }catch(e){}
+    }
+    ovlAlpha?.addEventListener('input', applyOverlayStyle);
+    ovlContrast?.addEventListener('input', applyOverlayStyle);
     $('btnZoomEnr')?.addEventListener('click', ()=>{ try{ const map=window.FOTON&&FOTON.get&&FOTON.get('map'); if(map&&map.setZoom) map.setZoom(8);}catch(e){} });
     $('btnZoomTma')?.addEventListener('click', ()=>{ try{ const map=window.FOTON&&FOTON.get&&FOTON.get('map'); if(map&&map.setZoom) map.setZoom(11);}catch(e){} });
     $('btnZoomApp')?.addEventListener('click', ()=>{ try{ const map=window.FOTON&&FOTON.get&&FOTON.get('map'); if(map&&map.setZoom) map.setZoom(14);}catch(e){} });
@@ -970,7 +985,24 @@
   function buildLayerList(){
     const layers=[{id:'route',name:'Rota ativa',sub:'flightplan (aguarda fonte)'},{id:'wx',name:'Clima',sub:'weather.state / METAR'},{id:'wind',name:'Vento em altitude',sub:'camada (aguarda fonte)'},{id:'traffic',name:'Tráfego',sub:'traffic.state / ADS-B'},{id:'airways',name:'Aerovias',sub:'camada (aguarda fonte)'},{id:'rings',name:'Anéis de alcance',sub:'anéis NM (mapa legado)'},{id:'sat',name:'Satélite (GIBS/OSM)',sub:'base crucial — onde está a aeronave',base:true},{id:'elev',name:'Elevação',sub:'terrarium / SRTM — enriquecimento de relevo'},{id:'fires',name:'Queimadas (FIRMS)',sub:'focos de calor — enriquecimento de risco'},{id:'metar',name:'METAR',sub:'observações de superfície — enriquecimento de clima'},{id:'traffic-enr',name:'Tráfego enriquecido',sub:'ADS-B + OpenSky — enriquecimento de tráfego'}];
     const box=$('layerList'); if(!box) return; box.innerHTML = layers.map(l=>`<button class="layer-item ${prefs.layers[l.id]!==false?'on':'off'}" data-layer="${l.id}" role="switch" aria-checked="${prefs.layers[l.id]!==false}"><div class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div><div class="layer-info"><div class="layer-name">${l.name}</div><div class="layer-sub">${l.sub}</div></div><div class="layer-count" data-cnt="${l.id}">—</div></button>`).join('');
-    box.querySelectorAll('.layer-item').forEach(el=>el.addEventListener('click', ()=>{ const layer=el.dataset.layer; const on=!prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); el.classList.toggle('on',on); el.classList.toggle('off',!on); el.setAttribute('aria-checked',String(on)); const btn=q(`#layerBar .layer-btn[data-layer="${layer}"]`); if(btn){btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on));} syncLayerToMap(layer,on); }));
+    box.querySelectorAll('.layer-item').forEach(el=>el.addEventListener('click', ()=>{ const layer=el.dataset.layer; const on=!prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); el.classList.toggle('on',on); el.classList.toggle('off',!on); el.setAttribute('aria-checked',String(on)); const btn=q(`#layerBar .layer-btn[data-layer="${layer}"]`); if(btn){btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on));} syncLayerToMap(layer,on); renderLegend(); }));
+  }
+
+  function renderLegend(){
+    const box=$('hudLegend'); if(!box) return;
+    try{
+      const map = window.FOTON && FOTON.get && FOTON.get('map');
+      const list = map && map.getOverlays ? map.getOverlays() : [];
+      const visible = list.filter(o=>o.visible);
+      if(!visible.length){ box.innerHTML=''; return; }
+      const swatch = {fires:'fires',wind:'wind',radar:'radar',clouds:'clouds',series:'series'};
+      const html = visible.map(o=>{
+        const s = swatch[o.kind]||'';
+        const basis = (o.sourceContract||'').indexOf('fires')>=0?'fires.state.v1':(o.sourceContract||'');
+        return `<div class="row"><span class="swatch ${s}"></span><span class="label">${esc(o.title||o.id)}</span><span class="basis">${esc(basis)}</span></div>`;
+      }).join('');
+      box.innerHTML = html;
+    }catch(e){ box.innerHTML=''; }
   }
 
   function refresh(){
@@ -999,6 +1031,20 @@
     syncAdvancedSettingsUI();
     const base = (window.FOTON_SETTINGS && window.FOTON_SETTINGS.mapLayer) || 'sat';
     qa('#mapBaseCtl [data-base]').forEach(b=>{ const on=b.dataset.base===base; b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
+    // inicializa alfa/contraste das sobreposicoes e renderiza legenda inicial (M2 / CENA)
+    try{
+      var map = window.FOTON && FOTON.get && FOTON.get('map');
+      var aEl = $('ovl-alpha'); var cEl = $('ovl-contrast');
+      if(map && aEl && cEl){
+        aEl.value = String(prefs.ovlAlpha !== undefined ? prefs.ovlAlpha : 100);
+        cEl.value = String(prefs.ovlContrast !== undefined ? prefs.ovlContrast : 100);
+        var a = Number(aEl.value)/100; var c = Number(cEl.value)/100;
+        var list = map.getOverlays ? map.getOverlays() : [];
+        list.forEach(function(o){ map.setOverlayAlpha(o.id, a); map.setOverlayContrast(o.id, c); });
+        prefs.ovlAlpha = Number(aEl.value); prefs.ovlContrast = Number(cEl.value); savePrefs();
+      }
+      renderLegend();
+    }catch(e){}
     setTxt('utc', hhmmssZ(new Date())); setInterval(()=>setTxt('utc', hhmmssZ(new Date())), 1000);
     refresh(); setInterval(refresh, 1000);
     if(!prefs.seenHelp){ prefs.seenHelp=true; savePrefs(); setTimeout(()=>toast('info','Bem-vindo ao Companion','Pressione ? para ver atalhos. Âmbar = simulado; verde = ao vivo.'), 1200); }

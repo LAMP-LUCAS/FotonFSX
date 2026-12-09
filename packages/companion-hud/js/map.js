@@ -421,6 +421,7 @@
       planeEl.style.display = 'none';
     }
 
+    drawAllOverlays(w, h);
     notifyViewChange();
   }
 
@@ -570,6 +571,148 @@
     render(container.clientWidth, container.clientHeight);
   }
 
+  // ===== M2: registro de overlays (HUD_OVERLAYS) =====
+  // Faixa z 3-11, entre o basemap gerenciado (z2) e o SVG principal (z12) / trafego (z15).
+  // Cada overlay e um <div class="hud-overlay"> contendo um <canvas>, posicionado
+  // sobre #map e redesenhado a cada mudanca de viewport.
+  var overlayLayers = {};
+  var overlayOrder = [];
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+  function ensureOverlayRoot() {
+    var root = document.getElementById('hud-overlays-root');
+    if (root) return root;
+    root = document.createElement('div');
+    root.id = 'hud-overlays-root';
+    root.style.position = 'absolute';
+    root.style.inset = '0';
+    root.style.pointerEvents = 'none';
+    var svg = container.querySelector('svg');
+    if (svg) container.insertBefore(root, svg);
+    else container.appendChild(root);
+    return root;
+  }
+
+  function resizeOverlayCanvas(canvas) {
+    var r = container.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+      canvas.width = w * dpr; canvas.height = h * dpr;
+    }
+    canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+    return { w: w, h: h, dpr: dpr };
+  }
+
+  function registerOverlay(spec) {
+    if (!spec || !spec.id) return null;
+    var id = String(spec.id);
+    if (overlayLayers[id]) return overlayLayers[id].api;
+    ensureOverlayRoot();
+    var zIndex = typeof spec.zIndex === 'number' ? spec.zIndex : (overlayOrder.length % 9) + 3;
+    zIndex = Math.max(3, Math.min(11, zIndex));
+    var alpha = clamp01(typeof spec.alpha === 'number' ? spec.alpha : 1);
+    var contrast = clamp01(typeof spec.contrast === 'number' ? spec.contrast : 1);
+    var visible = spec.visible !== false;
+    var el = document.createElement('div');
+    el.id = 'hud-overlay-' + id;
+    el.className = 'hud-overlay';
+    el.style.zIndex = String(zIndex);
+    el.style.opacity = String(alpha);
+    el.style.setProperty('--hud-overlay-' + id + '-alpha', String(alpha));
+    el.style.setProperty('--hud-overlay-' + id + '-contrast', String(contrast));
+    if (!visible) el.setAttribute('aria-hidden', 'true');
+    var canvas = document.createElement('canvas');
+    canvas.className = 'hud-overlay-canvas';
+    el.appendChild(canvas);
+    document.getElementById('hud-overlays-root').appendChild(el);
+    resizeOverlayCanvas(canvas);
+    window.addEventListener('resize', function () { resizeOverlayCanvas(canvas); drawOverlay(id); });
+
+    var state = {
+      id: id, kind: spec.kind || '', zIndex: zIndex, alpha: alpha, contrast: contrast,
+      visible: visible, sourceContract: spec.sourceContract || '', presenceTopic: spec.presenceTopic || '',
+      title: spec.title || '', legend: spec.legend || '', data: null,
+      el: el, canvas: canvas,
+      setData: function (data) { state.data = data; drawOverlay(id); }
+    };
+    state.api = {
+      setAlpha: function (v) {
+        alpha = clamp01(v);
+        el.style.opacity = String(alpha);
+        el.style.setProperty('--hud-overlay-' + id + '-alpha', String(alpha));
+        drawOverlay(id);
+      },
+      setContrast: function (v) {
+        contrast = clamp01(v);
+        el.style.setProperty('--hud-overlay-' + id + '-contrast', String(contrast));
+        el.style.filter = 'contrast(' + String(contrast) + ')';
+        drawOverlay(id);
+      },
+      setVisible: function (v) {
+        visible = !!v;
+        if (visible) el.removeAttribute('aria-hidden'); else el.setAttribute('aria-hidden', 'true');
+        drawOverlay(id);
+      },
+      getState: function () {
+        return { id: id, kind: state.kind, zIndex: zIndex, alpha: alpha, contrast: contrast,
+          visible: visible, sourceContract: state.sourceContract, presenceTopic: state.presenceTopic,
+          title: state.title, legend: state.legend };
+      },
+      setData: state.setData
+    };
+    overlayLayers[id] = state;
+    overlayOrder.push(id);
+    drawOverlay(id);
+    return state.api;
+  }
+
+  function drawOverlay(id, w, h) {
+    var st = overlayLayers[id]; if (!st) return;
+    var geo = resizeOverlayCanvas(st.canvas);
+    w = w || geo.w; h = h || geo.h;
+    var ctx = st.canvas.getContext('2d');
+    var dpr = geo.dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (!st.visible || !st.data) return;
+    var drawer = (window.HUD_OVERLAY_DRAWERS && window.HUD_OVERLAY_DRAWERS[st.kind]) || null;
+    if (typeof drawer === 'function') {
+      try {
+        drawer(ctx, st.data, {
+          w: w, h: h, dpr: dpr,
+          worldToScreen: worldToScreen,
+          screenToLatLon: screenToLatLon,
+          center: { lat: center.lat, lon: center.lon },
+          zoom: zoom
+        });
+      } catch (e) {
+        console.error('[overlay ' + id + '] draw error', String(e && e.message ? e.message : e));
+      }
+    }
+  }
+
+  function drawAllOverlays(w, h) {
+    for (var i = 0; i < overlayOrder.length; i++) drawOverlay(overlayOrder[i], w, h);
+  }
+
+  window.HUD_OVERLAYS = {
+    register: registerOverlay,
+    setAlpha: function (id, v) { var st = overlayLayers[id]; if (st) st.api.setAlpha(v); },
+    setContrast: function (id, v) { var st = overlayLayers[id]; if (st) st.api.setContrast(v); },
+    setVisible: function (id, v) { var st = overlayLayers[id]; if (st) st.api.setVisible(v); },
+    getState: function (id) { var st = overlayLayers[id]; return st ? st.api.getState() : null; },
+    list: function () {
+      var out = [];
+      for (var i = 0; i < overlayOrder.length; i++) out.push(overlayLayers[overlayOrder[i]].api.getState());
+      return out;
+    },
+    setData: function (id, data) { var st = overlayLayers[id]; if (st) st.setData(data); },
+    drawAll: function (w, h) { drawAllOverlays(w, h); }
+  };
+  if (window.FOTON) window.FOTON.register('overlays', window.HUD_OVERLAYS);
+
   var api = {
     getCenter: function () { return { lat: center.lat, lon: center.lon }; },
     getZoom: function () { return zoom; },
@@ -599,6 +742,41 @@
 
   window.HUD_MAP = api; // compatibilidade
   if (window.FOTON) window.FOTON.register('map', api);
+
+  // ===== M2 + CENA: registra overlays da faixa z 3-11 e expõe setters =====
+  // Cada toggle do layer bar (index.html:41-55) agora mapeia para um overlay
+  // de verdade. Sem dado publicado, a camada desenha vazia (nada fabricado).
+  var overlaySpecs = [
+    { id: 'route', kind: 'route', zIndex: 3, alpha: 0.85, contrast: 1,
+      sourceContract: 'flightplan.v1', presenceTopic: 'flightplan.state', title: 'Rota ativa', legend: 'linha da rota de voo' },
+    { id: 'clouds', kind: 'clouds', zIndex: 4, alpha: 0.7, contrast: 1,
+      sourceContract: 'imagery.layer.v1', presenceTopic: 'imagery.layer', title: 'Nuvens / termais', legend: 'satelite ou proxy derivado' },
+    { id: 'wind', kind: 'winds', zIndex: 5, alpha: 0.85, contrast: 1,
+      sourceContract: 'weather.state.v1', presenceTopic: 'wx.winds_aloft', title: 'Vento em altitude', legend: 'setas por nivel (wx.winds_aloft)' },
+    { id: 'airways', kind: 'airways', zIndex: 6, alpha: 0.7, contrast: 1,
+      sourceContract: 'airway.v1', presenceTopic: 'airway.state', title: 'Aerovias', legend: 'fixos e rotas ATS' },
+    { id: 'elev', kind: 'elev', zIndex: 7, alpha: 0.8, contrast: 1,
+      sourceContract: 'terrain.tile.v1', presenceTopic: 'terrain.elevation', title: 'Elevação', legend: 'relevo (SRTM/terrarium)' },
+    { id: 'fires', kind: 'fires', zIndex: 8, alpha: 0.85, contrast: 1,
+      sourceContract: 'fires.state.v1', presenceTopic: 'fires.state', title: 'Queimadas (FIRMS)', legend: 'heatmap por FRP' },
+    { id: 'metar', kind: 'metar', zIndex: 9, alpha: 0.9, contrast: 1,
+      sourceContract: 'weather.state.v1', presenceTopic: 'weather.state', title: 'METAR (superfície)', legend: 'observacoes de aerodromos' }
+  ];
+  overlaySpecs.forEach(function (s) { registerOverlay(s); });
+
+  // Setters reutilizados pelo wiring de camadas em shell.js (syncLayerToMap).
+  api.setShowFires = function (on) { HUD_OVERLAYS.setVisible('fires', !!on); };
+  api.setShowWind = function (on) { HUD_OVERLAYS.setVisible('wind', !!on); };
+  api.setShowWeather = function (on) { HUD_OVERLAYS.setVisible('clouds', !!on); };
+  api.setShowMetar = function (on) { HUD_OVERLAYS.setVisible('metar', !!on); };
+  api.setShowRoute = function (on) { HUD_OVERLAYS.setVisible('route', !!on); };
+  api.setShowAirways = function (on) { HUD_OVERLAYS.setVisible('airways', !!on); };
+  api.setShowTerrain = function (on) { HUD_OVERLAYS.setVisible('elev', !!on); };
+  api.getOverlays = function () { return HUD_OVERLAYS.list(); };
+  api.getOverlay = function (id) { return HUD_OVERLAYS.getState(id); };
+  api.setOverlayData = function (id, data) { HUD_OVERLAYS.setData(id, data); };
+  api.setOverlayAlpha = function (id, v) { HUD_OVERLAYS.setAlpha(id, v); };
+  api.setOverlayContrast = function (id, v) { HUD_OVERLAYS.setContrast(id, v); };
 
   render(container.clientWidth, container.clientHeight);
 })();
