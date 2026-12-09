@@ -53,6 +53,27 @@
       <button class="view-tab" data-view="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/></svg>Perfil</button>
       <button class="view-tab" data-view="3d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>3D</button>
     </nav>
+    <div class="hud-island" id="hudIsland" role="button" aria-expanded="false" aria-haspopup="menu" aria-label="Ilha superior — estado do voo" tabindex="0">
+      <div class="island-body">
+        <span class="island-dot" id="islandConnDot" aria-hidden="true"></span>
+        <span class="island-text" id="islandConn">—</span>
+        <span class="island-sep" aria-hidden="true">·</span>
+        <span class="island-text" id="islandVas"><span class="island-ico" id="islandVasIco" aria-hidden="true">●</span><span id="islandVasVal">—</span></span>
+        <span class="island-sep" aria-hidden="true">·</span>
+        <span class="island-text" id="islandTraf"><span class="island-ico" id="islandTrafIco" aria-hidden="true">✈</span><span id="islandTrafVal">—</span></span>
+        <span class="island-sep" aria-hidden="true">·</span>
+        <span class="island-text" id="islandView">Mapa</span>
+      </div>
+      <svg class="island-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </div>
+    <div class="hud-island-menu" id="hudIslandMenu" hidden role="menu" aria-label="Menu da ilha superior">
+      <button class="island-menu-item" data-view="map" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2V6z"/></svg><span>Mapa</span></button>
+      <button class="island-menu-item" data-view="profile" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l6-6 4 4 8-8"/></svg><span>Perfil</span></button>
+      <button class="island-menu-item" data-view="3d" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg><span>3D</span></button>
+      <button class="island-menu-item" data-action="mapas" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-6 9 6M21 12l-9 6-9-6"/></svg><span>Mapas</span></button>
+      <button class="island-menu-item" data-action="fontes" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33-1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>Fontes</span></button>
+      <button class="island-menu-item" data-action="config" type="button"><svg class="im-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg><span>Configurações</span></button>
+    </div>
     <div class="spacer"></div>
     <button class="icon-btn" id="btnAlerts" title="Central de alertas (A)" aria-label="Central de alertas" aria-expanded="false" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 10-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg><span class="badge hidden" id="alertCount" aria-hidden="true">0</span></button>
     <button class="pill conn" id="connPill" title="Estado da conexão — clique para diagnóstico" aria-label="Estado da conexão"><span class="dot" aria-hidden="true"></span><strong id="connMode">CONECTANDO</strong><span class="lat" id="connLat"></span></button>
@@ -78,8 +99,6 @@
     <div class="sep-v" aria-hidden="true"></div>
     <button class="layer-btn active" id="btnFollow" title="Seguir aeronave própria (F)" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Seguir</span></button>
   </nav>
-  <div id="sourceControlsHost" aria-label="Controles de fonte"></div>
-
   <div class="scrim" id="scrim" aria-hidden="true"></div>
 
   <aside class="sidebar sidebar-l glass" id="sidebarL" aria-label="Plano de voo, aeronave e clima">
@@ -113,6 +132,7 @@
           <button class="btn" id="btnDetailTraffic" type="button">Detalhe tráfego</button>
           <button class="btn" id="btnDetailSdr" type="button">Detalhe SDR</button>
         </div>
+        <div id="sourceControlsHost" aria-label="Controles de fonte" style="margin-top:10px"></div>
       </section>
     </div>
   </aside>
@@ -207,6 +227,7 @@
         <button class="chart-card" data-chart="vs" aria-label="Expandir gráfico de razão de subida"><div class="chart-head"><div class="chart-title">Razão · 60s</div><div class="chart-value" id="chartVsVal">—</div></div><div class="chart-body"><canvas id="chartVs"></canvas></div></button>
       </div></div>
     </div>
+    <div class="drawer-handle" id="drawerHandle" role="button" aria-label="Recolher/expandir drawer inferior" aria-expanded="true" tabindex="0"><svg class="dh-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 9l-6 6-6-6"/></svg></div>
   </div>
 
   <div class="popover glass" id="alertPop" role="dialog" aria-label="Central de alertas" aria-modal="false">
@@ -315,6 +336,34 @@
       <div class="help-note"><strong style="color:var(--txt-1)">Proveniência sempre visível:</strong> âmbar = dados simulados, verde = ao vivo, vermelho = offline. O HUD nunca exibe um dado sem saber de onde veio.<br/><br/><strong style="color:var(--txt-1)">Onda 0:</strong> somente leitura. Controles de rádio aparecerão na Onda 1 — por ora, os cadeados nos adaptadores são intencionais.<br/><br/><strong style="color:var(--txt-1)">Drill-down:</strong> Contexto (topbar/pills) → Evidências (painéis/listas/gráficos) → Detalhes (popovers/modais/inspector/diagnóstico).</div>
     </div>
   </div></div>
+
+  <!-- CENA 4: modal inferior com tipos de mapa (SAT / TOPO / OSM) + fontes por tipo -->
+  <div class="modal-backdrop" id="mapModal" role="dialog" aria-modal="true" aria-label="Tipos de mapa base">
+    <div class="modal" style="max-width:540px;width:min(540px,92vw)">
+      <div class="modal-head"><div class="modal-title">Tipos de mapa</div><button class="icon-btn" id="mapModalClose" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+      <div class="modal-body">
+        <div class="map-type-list" role="radiogroup" aria-label="Tipo de mapa base">
+          <div class="map-type-item map-type-active" data-base="sat" role="radio" aria-checked="true" tabindex="0">
+            <div class="mt-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12l10-10 10 10M2 22l10-10 10 10"/></svg></div>
+            <div class="mt-label">Satélite</div>
+            <div class="mt-status mt-active">ativo</div>
+          </div>
+          <div class="map-type-item" data-base="topo" role="radio" aria-checked="false" tabindex="0">
+            <div class="mt-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 16l4-8 4 5 4-6M7 20l4-4 3 3 5-6"/></svg></div>
+            <div class="mt-label">Topográfico</div>
+            <div class="mt-status mt-inactive">inativo</div>
+          </div>
+          <div class="map-type-item" data-base="osm" role="radio" aria-checked="false" tabindex="0">
+            <div class="mt-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm0-2h16v-2H4v2zm0-4h16v-2H4v2zm0-4h16v-2H4v2zm4-8h6v-6h-6v6z"/></svg></div>
+            <div class="mt-label">OpenStreetMap</div>
+            <div class="mt-status mt-inactive">inativo</div>
+          </div>
+        </div>
+        <div id="mapSourcesHost" class="map-sources-host" style="margin-top:12px"></div>
+        <div class="panel-meta" style="margin-top:8px;text-align:left;font-size:9.5px;color:var(--txt-3)">Clique em um tipo para ver as fontes disponíveis (ex: SAT → GIBS, ESRI, Sentinel).</div>
+      </div>
+    </div>
+  </div>
 
   <div class="toast-stack" id="toastStack" role="region" aria-label="Notificações" aria-live="polite"></div>
   <div class="sr-only" id="liveAssertive" aria-live="assertive"></div>
