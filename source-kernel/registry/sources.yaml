@@ -647,6 +647,8 @@ sources:
     date: '2026-12-07'
     status: 400
     result: 400 invalid-key contract
+  homepage: https://firms.modaps.eosdis.nasa.gov/
+  docs_url: https://firms.modaps.eosdis.nasa.gov/api/
 - id: firms-wms
   capability:
   - fires.hotspots
