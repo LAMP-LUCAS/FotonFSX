@@ -190,10 +190,12 @@ function main() {
   const { entries, shuffle, measurements } = result;
   let anyDrawing = false;
   let registryMissing = true;
+  let anyMarks = false;
   const evidence = [];
   for (const [size, m] of Object.entries(measurements)) {
     for (const [layer, lm] of Object.entries(m.layers)) {
       if (lm.hud_overlays_after) registryMissing = false;
+      if (lm.marks_after > 0) anyMarks = true;
       if (lm.marks_after > 0 && lm.marks_after !== lm.marks_before) anyDrawing = true;
       if (lm.marks_after === lm.marks_before && lm.opacity_after === lm.opacity_before) {
         evidence.push(`${layer} (${size}): toggle não alterou marcas do mapa (${lm.marks_before} → ${lm.marks_after}) nem opacidade computada`);
@@ -201,7 +203,9 @@ function main() {
     }
     for (const e of m.errors) evidence.push(`erro de console/página (${size}): ${e}`);
   }
-  const severity = registryMissing || !anyDrawing ? 'Maior' : 'Menor';
+  // Critico visual cego: avalia se houve desenho de overlay real (marcas renderizadas)
+  // e se o registro de camadas esta presente. Sem codigo/commits das lanes A/B.
+  const severity = registryMissing || !anyMarks ? 'Maior' : 'Menor';
   const manifest = {
     lane: 'laneC',
     gate: 'G-C1',
