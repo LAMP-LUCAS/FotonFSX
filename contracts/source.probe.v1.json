@@ -20,6 +20,10 @@
     "reason": { "type": ["string", "null"] },
     "budget_ms": { "type": ["number", "null"] },
     "via": { "type": ["string", "null"] },
+    "rate_limit_remaining": { "type": ["integer", "null"] },
+    "resposta": { "type": ["string", "null"] },
+    "parecer": { "type": ["string", "null"] },
+    "timestamp": { "type": ["string", "null"] },
     "provenance": { "type": "object" },
     "redacted_fields": { "type": "array", "items": { "type": "string" } }
   }

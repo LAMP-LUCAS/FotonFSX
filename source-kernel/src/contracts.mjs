@@ -211,7 +211,7 @@ export function buildPayloadContract({ instance, type, capability = null, data =
   });
 }
 
-export function buildProbeContract({ instance, type, result = {}, offline = false, budgetMs = 2500, vault = null } = {}) {
+export function buildProbeContract({ instance, type, result = {}, offline = false, budgetMs = 2500, vault = null, rateLimitRemaining = null, resposta = null, parecer = null, timestamp = null } = {}) {
   const state = result.state || (result.ok ? 'ok' : 'error');
   const status = result.status ?? null;
   const latencyMs = result.latency_ms ?? null;
@@ -226,6 +226,7 @@ export function buildProbeContract({ instance, type, result = {}, offline = fals
     note: result.reason || (result.declared_sem_runtime ? 'declarado_sem_runtime' : null),
   };
   const cleanReason = result.reason ? sanitizeForPublish(String(result.reason), { vault }).value : null;
+  const cleanResposta = resposta == null ? null : sanitizeForPublish(String(resposta), { vault }).value;
   return envelope('source.probe.v1', {
     ...common({ instance, type, provenance: prov, latencyClass: prov.latency_class, ageS: prov.age_s, license: prov.license, quality: prov.quality }),
     instance_id: instance?.instance_id || null,
@@ -234,13 +235,18 @@ export function buildProbeContract({ instance, type, result = {}, offline = fals
     state,
     ok: !!result.ok,
     status,
+    status_code: status,
     offline: !!offline,
     budget_ms: budgetMs,
     latency_ms: latencyMs,
     age_s: prov.age_s,
     checked_at: result.checked_at || isoNow(),
+    timestamp: timestamp || isoNow(),
     reason: cleanReason,
     expect: type?.probe?.expect || null,
+    rate_limit_remaining: rateLimitRemaining != null ? Number(rateLimitRemaining) : null,
+    resposta: cleanResposta,
+    parecer: parecer == null ? null : String(parecer),
     provenance: prov,
   });
 }

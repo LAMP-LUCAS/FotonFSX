@@ -266,6 +266,63 @@ def build_config_payload(store: KernelConfigStore, instance_id: str, patch: dict
         "redacted_fields": applied["redacted_fields"],
     }
 
+class KernelSeriesStore:
+    """Le o historico de series do kernel (tabela source_series) sem escrever.
+
+    A tabela e criada pelo kernel (catalog.mjs / InstanceStore.appendSeries).
+    Aqui apenas consultamos: se nao existir, devolvemos lista vazia (estado
+    honesto, sem dado fabricado).
+    """
+
+    def __init__(self, db_path: Path = CONFIG_DB_PATH) -> None:
+        self.db_path = db_path
+
+    def series(self, instance_id: str, limit: int = 100) -> list[dict]:
+        if not instance_id or "/" in instance_id:
+            return []
+        try:
+            with sqlite3.connect(str(self.db_path)) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute(
+                    "SELECT id, instance_id, type_id, ts_utc, payload_sanitizado, provenance, latency_ms "
+                    "FROM source_series WHERE instance_id=? ORDER BY ts_utc DESC LIMIT ?",
+                    (instance_id, max(1, min(limit, 1000))),
+                ).fetchall()
+        except sqlite3.Error:
+            return []
+        out: list[dict] = []
+        for row in rows:
+            payload = row["payload_sanitizado"]
+            try:
+                payload = json.loads(payload) if isinstance(payload, str) else payload
+            except (ValueError, TypeError):
+                payload = None
+            prov = row["provenance"]
+            try:
+                prov = json.loads(prov) if isinstance(prov, str) else prov
+            except (ValueError, TypeError):
+                prov = None
+            out.append(
+                {
+                    "id": row["id"],
+                    "instance_id": row["instance_id"],
+                    "type_id": row["type_id"],
+                    "ts_utc": row["ts_utc"],
+                    "payload": payload,
+                    "provenance": prov,
+                    "latency_ms": row["latency_ms"],
+                }
+            )
+        return out
+
+
+CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+}
+
 LOG = logging.getLogger("ws-relay")
 
 # Topicos do sim-bridge: o relay NUNCA aceita escrita neles pela ingestao.
@@ -283,6 +340,9 @@ TOPIC_CONTRACTS = {
 # Topico de gravacao de configuracao (Q2): POST/PUT/GET /config/{id} gravam
 # no SQLite do kernel e publicam source.config.v1 pela ingestao normal.
 TOPIC_CONTRACTS["source.config"] = "source.config.v1.json"
+# Topico de probe de fontes (Q4): o source-kernel publica source.probe.v1 pela
+# ingestao; o relay armazena o ultimo probe por instance_id e expõe via GET /sources.
+TOPIC_CONTRACTS["source.probe"] = "source.probe.v1.json"
 
 # Roteamento por path do WebSocket. Path desconhecido recebe todos os topicos.
 PATH_TOPICS: dict[str, set[str]] = {
@@ -291,7 +351,7 @@ PATH_TOPICS: dict[str, set[str]] = {
     "/traffic": {"traffic.state"},
     "/sdr": {"sdr.monitor"},
     "/basemap": {"ortho.basemap"},
-    "/sources": {"sources.health"},
+    "/sources": {"sources.health", "source.probe"},
     "/quota": {"quota.event"},
 }
 
@@ -395,8 +455,10 @@ class Relay:
         self.contratos = contratos
         self.clients: dict[ServerConnection, str] = {}
         self.config_store = KernelConfigStore()
+        self.series_store = KernelSeriesStore()
         self.published: dict[str, int] = {topic: 0 for topic in contratos}
         self.last_raw: dict[str, str] = {}
+        self.probes: dict[str, dict] = {}
         self.upstream_connected = False
         self.upstream_last_error: str | None = None
         self.seq_counter: dict[str, int] = {}
@@ -476,9 +538,33 @@ class Relay:
 
     # ---- Ingestao ------------------------------------------------------
     def publish(self, envelope: dict) -> tuple[str, int]:
-        topic, _payload = validate_envelope(envelope, self.contratos)
+        topic, payload = validate_envelope(envelope, self.contratos)
         self.published[topic] = self.published.get(topic, 0) + 1
+        if topic == "source.probe":
+            iid = payload.get("instance_id")
+            if isinstance(iid, str) and iid:
+                self.probes[iid] = payload
         return topic, envelope["seq"]
+
+    @staticmethod
+    def _parecer_observado(probe: dict) -> str:
+        """Parecer honesto derivado da observacao REAL do probe (nunca inventa dados).
+
+        Preenche apenas quando o kernel nao enviou um parecer, usando os campos
+        realmente observados (state/status/latencia/rate_limit_remaining).
+        """
+        ok = probe.get("ok")
+        status = probe.get("status")
+        state = probe.get("state")
+        latency = probe.get("latency_ms")
+        rl = probe.get("rate_limit_remaining")
+        if ok is True:
+            base = f"fonte respondeu HTTP {status} em {latency}ms"
+        else:
+            base = f"fonte sem resposta OK (state={state}, status={status})"
+        if isinstance(rl, (int, float)):
+            base += f"; rate_limit_remaining={rl}"
+        return base + "."
 
     async def handle_publish(self, request: web.Request) -> web.Response:
         try:
@@ -556,6 +642,109 @@ class Relay:
                 "updated_at": row["updated_at"],
             }
         )
+
+    # ---- Consulta de status/parecer das fontes (Q4) -----------------------
+    # Os dados vem do source.probe.v1 publicado pelo kernel via ingestao e
+    # armazenados em self.probes (ultimo probe por instance_id).
+
+    async def handle_sources_list_status(self, request: web.Request) -> web.Response:
+        """GET /sources/status — status de todas as fontes com probe armazenado."""
+        items = [
+            {
+                "instance_id": iid,
+                "type_id": probe.get("type_id"),
+                "state": probe.get("state"),
+                "probe_ok": probe.get("ok"),
+                "status": probe.get("status"),
+                "rate_limit_remaining": probe.get("rate_limit_remaining"),
+                "parecer": probe.get("parecer") or self._parecer_observado(probe),
+                "timestamp": probe.get("ts_utc") or probe.get("timestamp"),
+            }
+            for iid, probe in self.probes.items()
+        ]
+        items.sort(key=lambda item: str(item["instance_id"] or ""))
+        return web.json_response(
+            {
+                "ok": True,
+                "source": "ws-relay",
+                "count": len(items),
+                "sources": items,
+            },
+            status=200,
+        )
+
+    async def handle_sources_status(self, request: web.Request) -> web.Response:
+        """GET /sources/{instance_id}/status — status detalhado de uma fonte."""
+        instance_id = (request.match_info.get("instance_id") or "").strip()
+        if not instance_id:
+            return web.json_response({"ok": False, "error": "instance_id ausente"}, status=400)
+        probe = self.probes.get(instance_id)
+        if probe is None:
+            return web.json_response(
+                {"ok": False, "error": f"fonte sem probe armazenado: {instance_id}"}, status=404
+            )
+        return web.json_response(
+            {
+                "ok": True,
+                "source": "ws-relay",
+                "instance_id": instance_id,
+                "type_id": probe.get("type_id"),
+                "state": probe.get("state"),
+                "probe_ok": probe.get("ok"),
+                "status": probe.get("status"),
+                "latency_ms": probe.get("latency_ms"),
+                "rate_limit_remaining": probe.get("rate_limit_remaining"),
+                "resposta": probe.get("resposta"),
+                "parecer": probe.get("parecer") or self._parecer_observado(probe),
+                "timestamp": probe.get("ts_utc") or probe.get("timestamp"),
+                "reason": probe.get("reason"),
+                "provenance": probe.get("provenance"),
+            },
+            status=200,
+        )
+
+    async def handle_sources_parecer(self, request: web.Request) -> web.Response:
+        """GET /sources/{instance_id}/parecer — parecer de uma fonte."""
+        instance_id = (request.match_info.get("instance_id") or "").strip()
+        if not instance_id:
+            return web.json_response({"ok": False, "error": "instance_id ausente"}, status=400)
+        probe = self.probes.get(instance_id)
+        if probe is None:
+            return web.json_response(
+                {"ok": False, "error": f"fonte sem probe armazenado: {instance_id}"}, status=404
+            )
+        return web.json_response(
+            {
+                "ok": True,
+                "source": "ws-relay",
+                "instance_id": instance_id,
+                "type_id": probe.get("type_id"),
+                "parecer": probe.get("parecer") or self._parecer_observado(probe),
+                "timestamp": probe.get("ts_utc") or probe.get("timestamp"),
+            },
+            status=200,
+        )
+
+    async def handle_series(self, request: web.Request) -> web.Response:
+        """GET /series/{instance_id} — historico real da tabela source_series do kernel."""
+        instance_id = (request.match_info.get("instance_id") or "").strip()
+        if not instance_id or "/" in instance_id:
+            return web.json_response({"ok": False, "error": "instance_id invalido"}, status=400)
+        series = self.series_store.series(instance_id)
+        return web.json_response(
+            {
+                "ok": True,
+                "source": "kernel-sqlite",
+                "instance_id": instance_id,
+                "series": series,
+                "count": len(series),
+            },
+            status=200,
+        )
+
+    async def handle_options(self, _request: web.Request) -> web.Response:
+        """Preflight CORS para os endpoints HTTP do relay."""
+        return web.Response(status=204, headers=CORS_HEADERS)
 
     async def _handle_config(self, request: web.Request, method: str) -> web.Response:
         instance_id = (request.match_info.get("instance_id") or "").strip()
@@ -639,7 +828,16 @@ async def run(args: argparse.Namespace) -> None:
     relay.ingest_port = args.ingest_port
     relay.upstream_url = args.upstream
 
-    app = web.Application()
+    @web.middleware
+    async def cors_middleware(request: web.Request, handler):
+        if request.method == "OPTIONS":
+            return web.Response(status=204, headers=CORS_HEADERS)
+        response = await handler(request)
+        for key, value in CORS_HEADERS.items():
+            response.headers[key] = value
+        return response
+
+    app = web.Application(middlewares=[cors_middleware])
     app.router.add_post("/publish", relay.handle_publish)
     app.router.add_get("/health", relay.handle_health)
     app.router.add_get("/topics", relay.handle_topics)
@@ -647,6 +845,10 @@ async def run(args: argparse.Namespace) -> None:
     app.router.add_put("/config/{instance_id}", relay.handle_config_put)
     app.router.add_post("/config/{instance_id}", relay.handle_config_post)
     app.router.add_get("/config/{instance_id}", relay.handle_config_get)
+    app.router.add_get("/sources/status", relay.handle_sources_list_status)
+    app.router.add_get("/sources/{instance_id}/status", relay.handle_sources_status)
+    app.router.add_get("/sources/{instance_id}/parecer", relay.handle_sources_parecer)
+    app.router.add_get("/series/{instance_id}", relay.handle_series)
 
     runner = web.AppRunner(app)
     await runner.setup()

@@ -223,9 +223,12 @@ export class SourceKernel {
     if (!cap) throw new Error(`capability desconhecida: ${capabilityId}`);
     const chain = cap.chain || [];
     const errors = [];
+    // fontes cujas instâncias estão desabilitadas (subset funcional) não entram na esteira
+    const disabled = new Set((this.store ? this.store.list() : []).filter((i) => i.enabled === false).map((i) => i.type_id));
     for (const sourceId of chain) {
       const sourceDef = this.registry.sources.find((s) => s.id === sourceId);
       if (!sourceDef) { errors.push({ sourceId, reason: 'source-not-in-registry' }); continue; }
+      if (disabled.has(sourceId)) { errors.push({ sourceId, reason: 'instância desabilitada' }); continue; }
       // skip stub/offline-only sources that have no adapter registered
       if (!this.adapters.has(sourceId)) { errors.push({ sourceId, reason: 'no-adapter' }); continue; }
       const r = await this._fetchOne({ capabilityId, sourceDef, req, instance });

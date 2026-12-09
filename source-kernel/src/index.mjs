@@ -18,8 +18,9 @@ export {
 } from './contracts.mjs';
 export {
   buildTypes, assertKnownTypeIds, InstanceStore, buildCatalog, applyInstanceConfig, applyConfigPatch,
-  normalizeCapability,
+  normalizeCapability, runtimeFor, defaultEnabledFor,
 } from './catalog.mjs';
+export { SourceValidator } from './source-validator.mjs';
 export { KeyVault, SECRET_PATTERNS, sanitizeForPublish, REDACTED_MARK } from './vault.mjs';
 export { createGenericAdapter, buildAdapters, KNOWN_NORMALIZERS } from './adapters/generic.mjs';
 export { probeInstance, probeAll } from './probe.mjs';

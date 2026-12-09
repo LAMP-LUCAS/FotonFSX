@@ -158,7 +158,7 @@ function secretRefsFor(typeDef) {
   return [...new Set(refs)];
 }
 
-function runtimeFor(typeDef, deferred) {
+export function runtimeFor(typeDef, deferred) {
   if (deferred) return 'deferred';
   const ep = typeDef?.endpoint || typeDef?.catalog_endpoint || typeDef?.tile_template;
   if (!ep) return 'none';
@@ -166,6 +166,25 @@ function runtimeFor(typeDef, deferred) {
   if (typeDef?.tile_template) return 'tile';
   if (/^https?:\/\//i.test(ep)) return 'http';
   return 'none';
+}
+
+/**
+ * Default de `enabled` para instâncias semeadas, com estado honesto:
+ *  - fonte diferida -> desabilitada;
+ *  - probe_status 200/ok -> habilitada por padrão (subset funcional);
+ *  - probe_status 401/403/400/inconclusive/erro -> desabilitada (estado honesto);
+ *  - sem probe_status -> habilitada somente se o runtime for local/offline (file://),
+ *    caso contrário desabilitada (não se confirma que responde).
+ */
+export function defaultEnabledFor(def, { runtime, deferred = def?.deferred === true } = {}) {
+  if (deferred) return false;
+  const ps = def?.probe_status || null;
+  if (ps) {
+    const status = Number(ps.status);
+    if (status === 200 || String(ps.status).toLowerCase() === 'ok') return true;
+    if ([401, 403, 400].includes(status) || /inconclusive/i.test(String(ps.status || '')) || /erro/i.test(String(ps.status || ''))) return false;
+  }
+  return runtime === 'file';
 }
 
 /** Deriva um SourceType versionado para cada source + deferred do registry. */
@@ -184,6 +203,7 @@ export function buildTypes(registry) {
     const capId = normalizeCapability(def.capability);
     const capability = capId ? registry.capabilities?.[capId] || null : null;
     const runtime = runtimeFor(def, deferred);
+    const enabled_default = defaultEnabledFor(def, { runtime, deferred });
     const authMode = String(def.auth?.mode || (typeof def.auth === 'string' ? def.auth : 'none') || 'none');
     const declaredSemRuntime = deferred || runtime === 'none' || runtime === 'file';
     const type = {
@@ -197,6 +217,7 @@ export function buildTypes(registry) {
       tier: def.tier ?? null,
       declared_status: def.status || null,
       runtime,
+      enabled_default,
       declared_sem_runtime: declaredSemRuntime,
       state: declaredSemRuntime ? 'declarado_sem_runtime' : (authMode !== 'none' && !def.auth?.anon && !authMode.includes('none-or') ? 'auth_required' : 'declarado'),
       endpoint: def.endpoint || null,
@@ -391,7 +412,7 @@ export class InstanceStore {
         instance_id: id,
         type_id: type.type_id,
         label: `${type.label} (padrão)`,
-        enabled: true,
+        enabled: type.enabled_default ?? true,
         params: type.defaults,
         secretRef: type.secretRefs?.[0] || null,
         priority: type.tier == null ? 100 : 10 * Number(type.tier),

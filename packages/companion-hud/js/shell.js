@@ -12,7 +12,7 @@
   const hhmmssZ = (d)=>`${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}:${String(d.getUTCSeconds()).padStart(2,'0')}Z`;
   const reducedMotion = ()=> document.documentElement.dataset.motion==='reduced' || (document.documentElement.dataset.motion==='auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const PREFS_KEY='fotonfsx.hud.prefs.v4';
-  const prefs = { motion:'auto', contrast:false, trails:true, labels:true, sort:'dist', source:'auto', wsUrl:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.wsUrl)||'ws://127.0.0.1:9001/sim', drawer:'expanded', drawerTab:'avionics', follow:true, layers:{route:true,wx:true,wind:false,traffic:true,airways:false,rings:true}, leftOpen:true, rightOpen:true, seenHelp:false };
+  const prefs = { motion:'auto', contrast:false, trails:true, labels:true, sort:'dist', source:'auto', wsUrl:(window.FOTON_SETTINGS&&window.FOTON_SETTINGS.wsUrl)||'ws://127.0.0.1:9001/sim', drawer:'expanded', drawerTab:'avionics', follow:true, layers:{route:true,wx:true,wind:false,traffic:true,airways:false,rings:true,sat:true,elev:true,fires:true,metar:true,'traffic-enr':true}, leftOpen:true, rightOpen:true, seenHelp:false };
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS_KEY)||'{}')); } catch(e){}
   prefs.layers = Object.assign({route:true,wx:true,wind:false,traffic:true,airways:false,rings:true}, prefs.layers);
   const savePrefs=()=>{ try{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }catch(e){} };
@@ -236,20 +236,75 @@
       ui_schema:[
         {key:'endpoint',label:'Endpoint',type:'string',group:'request'},{key:'enabled',label:'Habilitado',type:'boolean',group:'request'},
         {key:'timeout_s',label:'Timeout (s)',type:'number',min:1,max:60,group:'budget'},{key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:10000,group:'budget'}
+      ]},
+    { type_id:'catalog.source', capability:'catalog.declared', label:'Fonte do registry (declarativa)', license:'conforme fonte', auth_mode:'none',
+      defaults:{ probe_url:'', poll_s:3600, timeout_s:10, max_requests_h:60, fields:'', stale_after_s:3600 },
+      ui_schema:[
+        {key:'probe_url',label:'URL de probe',type:'string',group:'request'},{key:'poll_s',label:'Poll (s)',type:'number',min:60,max:86400,group:'budget'},
+        {key:'timeout_s',label:'Timeout (s)',type:'number',min:2,max:60,group:'budget'},{key:'max_requests_h',label:'Max req/hora',type:'number',min:1,max:10000,group:'budget'},
+        {key:'fields',label:'Campos (csv)',type:'string',group:'payload'},{key:'stale_after_s',label:'Stale apos (s)',type:'number',min:30,max:86400,group:'qualidade'}
       ]}
   ];
   const SOURCE_TYPE_BY_ID = Object.fromEntries(SOURCE_TYPES.map(function(t){ return [t.type_id,t]; }));
   function sourceTypeDefault(typeId){ const t=SOURCE_TYPE_BY_ID[typeId]; return t ? JSON.parse(JSON.stringify(t.defaults||{})) : {}; }
   function sourceInstanceId(){ return 'src_' + Math.random().toString(36).slice(2,10); }
+  const CATALOG_TYPE_MAP = {
+    'sdr-local': 'sdr.catalog',
+    'adsbfi': 'traffic.opensky',
+    'airplanes-live': 'traffic.opensky',
+    'adsb-lol': 'traffic.opensky',
+    'opensky': 'traffic.opensky',
+    'awc-metar': 'weather.metar_noaa',
+    'noaa-tgftp': 'weather.metar_noaa',
+    'checkwx': 'weather.metar_noaa',
+    'openmeteo-current': 'weather.openmeteo',
+    'openmeteo-pressure': 'weather.openmeteo',
+    'openmeteo-aq': 'weather.openmeteo',
+    'rainviewer': 'catalog.source',
+    'firms-area': 'catalog.source',
+    'firms-wms': 'catalog.source',
+    'gibs': 'catalog.source',
+    'aws-terrain': 'map.tiles',
+    'srtm-local': 'map.tiles',
+    'opentopography': 'map.tiles',
+    'celestrak': 'catalog.source',
+    'earth-search': 'catalog.source',
+    'openaq': 'weather.openmeteo'
+  };
+  function probeStatusOk(src){
+    var ps = src && src.probeStatus; if(!ps) return true;
+    var st = String(ps.status||'').toLowerCase();
+    return st==='200' || st==='ok' || st==='';
+  }
+  function catalogDefaultsFor(src){
+    var out = Object.create(null);
+    (src&&src.ui||[]).forEach(function(f){ if(f && f.defaultValue!==undefined) out[f.key]=f.defaultValue; });
+    return out;
+  }
   function defaultSourceInstances(){
     const s = window.FOTON_SETTINGS || {};
-    return [
+    const cat = window.FOTON_SOURCES_CATALOG || null;
+    var instances = [];
+    // Instancias de runtime do proprio HUD (sempre presentes)
+    instances.push(
       { instance_id:'sim-ws-local', type_id:'sim.ws', label:'Sim/WS local', enabled:true, params:{ ws_url:s.wsUrl||'ws://127.0.0.1:9001/sim', reconnect_s:5, topics:'sim.state,vas.metrics,radio.state', max_msgs_s:30, stale_after_s:5 }, secretRef:'' },
-      { instance_id:'wx-metar-primary', type_id:'weather.metar_noaa', label:'METAR '+(s.metarStation||'SBGR'), enabled:true, params:Object.assign(sourceTypeDefault('weather.metar_noaa'), { station:s.metarStation||'SBGR', poll_s:s.weatherPollSec||60 }), secretRef:'' },
-      { instance_id:'traffic-primary', type_id:'traffic.opensky', label:'Traffic OpenSky', enabled:true, params:Object.assign(sourceTypeDefault('traffic.opensky'), { radius_nm:s.trafficRadiusNm||60, poll_s:s.trafficPollSec||15, max_alt_ft:s.trafficAltMaxFt||'' }), secretRef:'' },
-      { instance_id:'sdr-local', type_id:'sdr.catalog', label:'SDR local', enabled:true, params:sourceTypeDefault('sdr.catalog'), secretRef:'' },
       { instance_id:'map-basemap', type_id:'map.tiles', label:'Mapa base', enabled:true, params:Object.assign(sourceTypeDefault('map.tiles'), { map_layer:s.mapLayer||'sat' }), secretRef:'' }
-    ];
+    );
+    if(cat && cat.sources){
+      cat.sources.forEach(function(src){
+        if(src.deferred) return;
+        var tid = CATALOG_TYPE_MAP[src.id] || 'catalog.source';
+        instances.push({
+          instance_id: 'src-' + src.id,
+          type_id: tid,
+          label: src.label || src.id,
+          enabled: probeStatusOk(src),
+          params: Object.assign({}, sourceTypeDefault(tid), catalogDefaultsFor(src)),
+          secretRef: ''
+        });
+      });
+    }
+    return instances;
   }
   function normalizeSourceInstance(raw){
     const t = SOURCE_TYPE_BY_ID[raw && raw.type_id]; if(!t) return null;
@@ -271,13 +326,16 @@
   S.sourceHealthById = S.sourceHealthById || loadObs().health || Object.create(null);
   S.quotaById = S.quotaById || loadObs().quota || Object.create(null);
   S.sourceTests = S.sourceTests || loadObs().tests || Object.create(null);
-  function persistObs(){ saveObs({ health:S.sourceHealthById, quota:S.quotaById, tests:S.sourceTests }); }
+  S.sourceProbeById = S.sourceProbeById || loadObs().probe || Object.create(null);
+  function persistObs(){ saveObs({ health:S.sourceHealthById, quota:S.quotaById, tests:S.sourceTests, probe:S.sourceProbeById }); }
   function observeSourceRuntime(){
     try {
       const h = getStorePayload('sources.health');
       if(h && typeof h==='object'){ const items = Array.isArray(h) ? h : (Array.isArray(h.sources) ? h.sources : [h]); items.forEach(function(it){ if(!it || typeof it!=='object') return; const id = it.source_id || it.instance_id || it.id; if(!id) return; S.sourceHealthById[id] = Object.assign({ _observedAt: Date.now() }, S.sourceHealthById[id]||{}, it); }); }
       const q = getStorePayload('quota.event');
       if(q && typeof q==='object'){ const items = Array.isArray(q) ? q : (Array.isArray(q.events) ? q.events : [q]); items.forEach(function(it){ if(!it || typeof it!=='object') return; const id = it.source_id || it.instance_id || it.id; if(!id) return; S.quotaById[id] = Object.assign({ _observedAt: Date.now() }, S.quotaById[id]||{}, it); }); }
+      const pr = getStorePayload('source.probe');
+      if(pr && typeof pr==='object'){ const items = Array.isArray(pr) ? pr : (Array.isArray(pr.probes) ? pr.probes : [pr]); items.forEach(function(it){ if(!it || typeof it!=='object') return; const id = it.source_id || it.instance_id || it.id; if(!id) return; S.sourceProbeById[id] = Object.assign({ _observedAt: Date.now() }, S.sourceProbeById[id]||{}, it); }); }
       persistObs();
     } catch(e){}
   }
@@ -308,10 +366,12 @@
     if(!q2){ for(const k in S.quotaById){ const v=S.quotaById[k]; if(v && (v.source_id===inst.instance_id || v.instance_id===inst.instance_id || v.type_id===inst.type_id)) { q2=v; break; } } }
     const known = runtimeKnownRows().find(function(r){ return r.type_id===inst.type_id; }) || null;
     const localTest = (S.sourceTests||{})[inst.instance_id] || null;
-    if(!inst.enabled) return { state:'disabled', reason:'instancia desativada', age_s:null, latency_ms:null, quota:q2, health:h2, known:known, localTest:localTest };
-    if(h2) return { state:h2.state||'ok', reason:h2.reason||'', age_s: ageSecFromTs(h2.ts_utc), latency_ms: h2.latency_ms ?? h2.latencyMs ?? null, quota:q2, health:h2, known:known, localTest:localTest };
-    if(known) return { state:known.state, reason:known.reason|| (known.state==='awaiting'?'aguardando sources.health/quota.event (source-kernel)':''), age_s:known.age_s, latency_ms:known.latency_ms, quota:q2, health:null, known:known, localTest:localTest };
-    return { state:'awaiting', reason:'aguardando sources.health/quota.event (source-kernel)', age_s:null, latency_ms:null, quota:q2, health:null, known:null, localTest:localTest };
+    const probe = (S.sourceProbeById||{})[inst.instance_id] || (S.sourceProbeById||{})[inst.type_id] || null;
+    if(!inst.enabled) return { state:'disabled', reason:'instancia desativada', age_s:null, latency_ms:null, quota:q2, health:h2, probe:probe, known:known, localTest:localTest };
+    if(h2) return { state:h2.state||'ok', reason:h2.reason||'', age_s: ageSecFromTs(h2.ts_utc), latency_ms: h2.latency_ms ?? h2.latencyMs ?? null, quota:q2, health:h2, probe:probe, known:known, localTest:localTest };
+    if(probe) return { state:probe.state||'awaiting', reason:probe.reason||'parecer publicado via source.probe.v1', age_s: ageSecFromTs(probe.ts_utc), latency_ms: probe.latency_ms ?? null, quota:q2, health:null, probe:probe, known:known, localTest:localTest };
+    if(known) return { state:known.state, reason:known.reason|| (known.state==='awaiting'?'aguardando sources.health/quota.event (source-kernel)':''), age_s:known.age_s, latency_ms:known.latency_ms, quota:q2, health:null, probe:probe, known:known, localTest:localTest };
+    return { state:'awaiting', reason:'aguardando sources.health/quota.event (source-kernel)', age_s:null, latency_ms:null, quota:q2, health:null, probe:probe, known:null, localTest:localTest };
   }
   function applyInstanceConfigToRuntime(inst){
     const p = inst.params || {};
@@ -354,18 +414,27 @@
     return res;
   }
   S.sourceSeriesCache = S.sourceSeriesCache || Object.create(null);
+  S.sourceSeriesInflight = S.sourceSeriesInflight || Object.create(null);
   async function fetchSourceSeries(inst){
+    const id = inst.instance_id;
+    if(S.sourceSeriesInflight[id]) return;   // guard: uma requisicao por instancia por vez
+    S.sourceSeriesInflight[id] = true;
+    S.sourceSeriesCache[id] = 'carregando';
     const base = configRelayBase();
-    const url = base + '/series/' + encodeURIComponent(inst.instance_id);
-    S.sourceSeriesCache[inst.instance_id] = 'carregando';
+    const url = base + '/series/' + encodeURIComponent(id);
+    const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 4000) : null;
     try {
       if(typeof fetch !== 'function') throw new Error('fetch indisponível');
-      const res = await fetch(url);
-      if(!res.ok) { S.sourceSeriesCache[inst.instance_id] = []; return; }
+      const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if(!res.ok) { S.sourceSeriesCache[id] = []; return; }
       const data = await res.json();
-      S.sourceSeriesCache[inst.instance_id] = Array.isArray(data) ? data : (data && Array.isArray(data.series) ? data.series : []);
+      S.sourceSeriesCache[id] = Array.isArray(data) ? data : (data && Array.isArray(data.series) ? data.series : []);
     } catch(e){
-      S.sourceSeriesCache[inst.instance_id] = [];
+      S.sourceSeriesCache[id] = [];
+    } finally {
+      if(timer) clearTimeout(timer);
+      S.sourceSeriesInflight[id] = false;
     }
   }
   function seriesHtml(series){
@@ -420,22 +489,36 @@
       const rt = sourceRuntimeForInstance(inst);
       const badge = stateBadgeInfo(rt.state);
       const quotaTxt = rt.quota ? (rt.quota.remaining!=null ? ('quota ' + rt.quota.remaining + (rt.quota.limit!=null?'/'+rt.quota.limit:'')) : (rt.quota.kind||'')) : '';
+      const probe = rt.probe || null;
+      const probeTxt = probe ? ((probe.rate_limit_remaining!=null ? ('rate ' + probe.rate_limit_remaining + (probe.rate_limit_limit!=null?'/'+probe.rate_limit_limit:'')) : '') + (probe.latency_ms!=null ? (' . lat ' + Math.round(probe.latency_ms) + 'ms') : '') + (probe.resposta ? (' . resp ' + esc(String(probe.resposta)).slice(0,60)) : '')) : '';
       const metaParts = [t?t.capability:inst.type_id];
       if(rt.latency_ms!=null) metaParts.push('lat ' + Math.round(rt.latency_ms) + 'ms');
       if(rt.age_s!=null) metaParts.push('idade ' + fmtAge(rt.age_s));
       if(quotaTxt) metaParts.push(quotaTxt);
+      if(probeTxt) metaParts.push(probeTxt);
       if(rt.reason) metaParts.push(rt.reason);
-      if(rt.localTest && rt.localTest.at) metaParts.push('probe ' + fmtAge((Date.now()-rt.localTest.at)/1000) + ' atras');
-      return { inst:inst, t:t, rt:rt, badge:badge, meta: metaParts.filter(Boolean).join(' . ') };
+      if(rt.localTest && rt.localTest.at) metaParts.push('probe-local ' + fmtAge((Date.now()-rt.localTest.at)/1000) + ' atras');
+      const chainParts = [];
+      if(rt.health && rt.health.chain && Array.isArray(rt.health.chain)){
+        rt.health.chain.forEach(function(cid, idx){
+          var mark = (rt.health.active && rt.health.active===cid) ? ' [ATIVA]' : '';
+          chainParts.push((idx+1) + ':' + esc(String(cid)) + mark);
+        });
+      }
+      return { inst:inst, t:t, rt:rt, badge:badge, meta: metaParts.filter(Boolean).join(' . '), chain: chainParts.join(' -> '), enabled: inst.enabled };
     });
     const covered = new Set(instances.map(function(i){ return i.type_id; }));
-    const extra = runtimeRows.filter(function(r){ return !covered.has(r.type_id) && r.type_id!=='store' && r.type_id!=='loop'; }).map(function(r){ return { inst:null, t:{type_id:r.type_id,capability:r.type_id,label:r.name}, rt:r, badge:stateBadgeInfo(r.state), meta: r.meta + (r.reason? ' . '+r.reason : '') + ' . fallback runtime (sem instancia)' }; });
+    const extra = runtimeRows.filter(function(r){ return !covered.has(r.type_id) && r.type_id!=='store' && r.type_id!=='loop'; }).map(function(r){ return { inst:null, t:{type_id:r.type_id,capability:r.type_id,label:r.name}, rt:r, badge:stateBadgeInfo(r.state), meta: r.meta + (r.reason? ' . '+r.reason : '') + ' . fallback runtime (sem instancia)', chain: '', enabled: true }; });
     const all = rows.concat(extra);
-    box.innerHTML = all.map(function(r){ const id = r.inst ? r.inst.instance_id : r.rt.instance_id; const rt = r.rt; const b = r.badge; return '<div class="layer-item on source-row" data-source-inst="' + esc(id) + '" role="button" tabindex="0" style="cursor:pointer;align-items:flex-start">' +
-      '<div class="layer-check" style="background:' + b.color + ';border-color:transparent;min-width:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div>' +
-      '<div class="layer-info"><div class="layer-name">' + esc(r.inst?r.inst.label:r.t.label) + ' <span style="color:var(--txt-3);font-weight:400">. ' + esc(r.inst?r.inst.type_id:r.t.type_id) + '</span></div><div class="layer-sub">' + esc(r.meta) + '</div>' +
-      (r.inst?('<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-src-act="toggle" data-src-id="'+esc(id)+'" type="button">'+(r.inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" data-src-act="reset" data-src-id="'+esc(id)+'" type="button">Reset</button><button class="btn" data-src-act="detail" data-src-id="'+esc(id)+'" type="button">Detalhar</button></div>'):'') +
-      '</div><div class="layer-count" style="white-space:nowrap">' + esc(b.label) + '</div></div>'; }).join('') + (!all.length ? '<div class="empty-state">Aguardando sources.health/quota.event (source-kernel)</div>' : '');
+    box.innerHTML = all.map(function(r){
+      const id = r.inst ? r.inst.instance_id : r.rt.instance_id; const rt = r.rt; const b = r.badge;
+      const disabledCls = r.inst && !r.inst.enabled ? ' source-disabled' : '';
+      const chainHtml = r.chain ? '<div class="panel-meta" style="margin-top:4px;text-align:left;font-size:9.5px;color:var(--txt-3)">cadeia: ' + esc(r.chain) + '</div>' : '';
+      return '<div class="layer-item source-row' + disabledCls + '" data-source-inst="' + esc(id) + '" role="button" tabindex="0" style="cursor:pointer;align-items:flex-start' + (r.inst && !r.inst.enabled ? ';opacity:0.75' : '') + '">' +
+        '<div class="layer-check" style="background:' + b.color + ';border-color:transparent;min-width:18px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div>' +
+        '<div class="layer-info"><div class="layer-name">' + esc(r.inst?r.inst.label:r.t.label) + ' <span style="color:var(--txt-3);font-weight:400">. ' + esc(r.inst?r.inst.type_id:r.t.type_id) + '</span></div><div class="layer-sub">' + esc(r.meta) + '</div>' +
+        (r.inst?('<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn" data-src-act="toggle" data-src-id="'+esc(id)+'" type="button">'+(r.inst.enabled?'Desativar':'Ativar')+'</button><button class="btn" data-src-act="reset" data-src-id="'+esc(id)+'" type="button">Reset</button><button class="btn" data-src-act="detail" data-src-id="'+esc(id)+'" type="button">Detalhar</button></div>'):'') +
+        '</div><div class="layer-count" style="white-space:nowrap">' + esc(b.label) + '</div>' + chainHtml + '</div>'; }).join('') + (!all.length ? '<div class="empty-state">Aguardando sources.health/quota.event (source-kernel)</div>' : '');
     box.addEventListener('click', function(ev){
       var actBtn = ev.target && ev.target.closest ? ev.target.closest('[data-src-act]') : null;
       if(actBtn){ ev.stopPropagation(); var id=actBtn.getAttribute('data-src-id'); var act=actBtn.getAttribute('data-src-act'); if(act==='detail') return openSourceDetail(id); if(act==='toggle'){ const cur=getSourceInstances().find(function(i){return i.instance_id===id;}); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); toast('ok','Fonte atualizada',(cur.label)+' '+(!cur.enabled?'ativada':'desativada')); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } if(act==='reset'){ resetSourceInstance(id); toast('info','Padrao restaurado','Defaults do tipo aplicados (instance_id/secretRef preservados).'); renderSources(); if(S.selectedSourceId===id) renderSourceDetail(); } return; }
@@ -514,6 +597,25 @@
     }
     const quotaTxt = rt.quota ? ((rt.quota.remaining!=null?('remaining '+rt.quota.remaining):'') + (rt.quota.limit!=null?(' / '+rt.quota.limit):'') + (rt.quota.reset_at?(' . reset '+rt.quota.reset_at):'') + (rt.quota.kind?(' . '+rt.quota.kind):'')) : '-';
     const secretTxt = inst.secretRef ? 'configurado' : 'nao configurado';
+    const probe = rt.probe || null;
+    const probeHas = !!probe && (probe.state || probe.resposta || probe.timestamp || probe.rate_limit_remaining!=null || probe.parecer);
+    function probeRateTxt(p){ if(!p || p.rate_limit_remaining==null) return 'rate —'; var r='rate '+p.rate_limit_remaining; if(p.rate_limit_limit!=null) r+='/'+p.rate_limit_limit; return r; }
+    function probeLatTxt(p){ if(!p || p.latency_ms==null) return '—'; return Math.round(p.latency_ms)+' ms'; }
+    var probeTxt = '';
+    if(probeHas){
+      probeTxt = '<span class="diag-k">parecer-probe</span><span class="diag-v">' + esc(probe.state||'—') + ' . ' + esc(probe.timestamp||'—') + ' . ' + probeRateTxt(probe) + ' . lat ' + probeLatTxt(probe) + '</span>';
+    }
+    var parecerHtml = '';
+    if(probeHas){
+      var probePill = probe.state==='ok'?'ok':(probe.state==='degraded'||probe.state==='stale'?'warn':'crit');
+      parecerHtml = '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Parecer por fonte (source.probe.v1)</div><span class="pill '+probePill+'" style="height:24px;padding:0 8px">'+esc(probe.state||'aguardando')+'</span></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">fonte</span><span class="diag-v">'+esc(inst.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">o que respondeu</span><span class="diag-v">'+esc(probe.resposta||'sem resposta publicada')+'</span><span class="diag-k">quando</span><span class="diag-v">'+esc(probe.timestamp||'—')+'</span><span class="diag-k">estado</span><span class="diag-v">'+esc(probe.state||'—')+'</span><span class="diag-k">rate limit restante</span><span class="diag-v">'+(probe.rate_limit_remaining!=null?(probe.rate_limit_remaining+(probe.rate_limit_limit!=null?' / '+probe.rate_limit_limit:'')):'—')+'</span><span class="diag-k">latencia</span><span class="diag-v">'+(probe.latency_ms!=null?Math.round(probe.latency_ms)+' ms':'—')+'</span><span class="diag-k">parecer</span><span class="diag-v">'+esc(probe.parecer||'—')+'</span><span class="diag-k">motivo</span><span class="diag-v">'+esc(probe.reason||'—')+'</span></div>' +
+      (probe.cadeia && Array.isArray(probe.cadeia) ? '<div style="margin-top:6px;text-align:left;font-size:10px;color:var(--txt-3)">cadeia: ' + esc(probe.cadeia.join(' -> ')) + '</div>' : '') +
+      '</div>';
+    } else {
+      parecerHtml = '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Parecer por fonte (source.probe.v1)</div><span class="pill idle" style="height:24px;padding:0 8px">aguardando</span></div>' +
+      '<div class="panel-meta" style="text-align:left">Nenhum parecer publicado pelo source-kernel ainda. Aguardando source.probe.v1 via relay.</div></div>';
+    }
     const groups = {};
     (t.ui_schema||[]).forEach(function(f){ const g=f.group||'config'; (groups[g]=groups[g]||[]).push(f); });
     const configHtml = Object.keys(groups).map(function(g){
@@ -530,7 +632,8 @@
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Contexto</div><span class="pill '+(b.cls||'sim')+'" style="height:24px;padding:0 8px">'+esc(b.label)+'</span></div>' +
       '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">instancia</span><span class="diag-v">'+esc(inst.instance_id)+'</span><span class="diag-k">tipo</span><span class="diag-v">'+esc(t.label)+' ('+esc(inst.type_id)+')</span><span class="diag-k">capability</span><span class="diag-v">'+esc(t.capability||'-')+'</span><span class="diag-k">licenca/auth</span><span class="diag-v">'+esc(t.license||'-')+' / '+esc(t.auth_mode||'-')+'</span><span class="diag-k">segredo</span><span class="diag-v">'+esc(secretTxt)+' (secretRef mascarado; nunca expor)</span><span class="diag-k">aplicacao</span><span class="diag-v">config local/UI imediata; servicos externos (weather-svc/traffic-svc/source-kernel) requerem Fase B/C para aplicar runtime.</span></div></div>' +
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Evidencias (runtime)</div></div>' +
-      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">estado</span><span class="diag-v">'+esc(rt.state)+' '+(rt.reason?'. '+esc(rt.reason):'')+'</span><span class="diag-k">idade/latencia</span><span class="diag-v">'+esc(fmtAge(rt.age_s))+' / '+(rt.latency_ms!=null?esc(Math.round(rt.latency_ms))+' ms':'-')+'</span><span class="diag-k">quota</span><span class="diag-v">'+esc(quotaTxt)+'</span><span class="diag-k">breaker/cache</span><span class="diag-v">'+esc((rt.health&&rt.health.breaker_state)||'-')+' / '+esc((rt.health&&rt.health.cache)||'-')+'</span><span class="diag-k">last_ok</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_ok_at||rt.health.lastOkAt))||'-')+'</span><span class="diag-k">last_error</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_error||rt.health.lastError))||'-')+'</span><span class="diag-k">probe local</span><span class="diag-v">'+esc(rt.localTest && rt.localTest.at ? (fmtAge((Date.now()-rt.localTest.at)/1000)+' atras . '+(rt.localTest.note||'')) : '-')+'</span></div></div>' +
+      '<div class="kv-grid" style="grid-template-columns:140px 1fr"><span class="diag-k">estado</span><span class="diag-v">'+esc(rt.state)+' '+(rt.reason?'. '+esc(rt.reason):'')+'</span><span class="diag-k">idade/latencia</span><span class="diag-v">'+esc(fmtAge(rt.age_s))+' / '+(rt.latency_ms!=null?esc(Math.round(rt.latency_ms))+' ms':'-')+'</span><span class="diag-k">quota</span><span class="diag-v">'+esc(quotaTxt)+'</span><span class="diag-k">breaker/cache</span><span class="diag-v">'+esc((rt.health&&rt.health.breaker_state)||'-')+' / '+esc((rt.health&&rt.health.cache)||'-')+'</span><span class="diag-k">last_ok</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_ok_at||rt.health.lastOkAt))||'-')+'</span><span class="diag-k">last_error</span><span class="diag-v">'+esc((rt.health&&(rt.health.last_error||rt.health.lastError))||'-')+'</span><span class="diag-k">probe local</span><span class="diag-v">'+esc(rt.localTest && rt.localTest.at ? (fmtAge((Date.now()-rt.localTest.at)/1000)+' atras . '+(rt.localTest.note||'')) : '-')+'</span>' + probeTxt + '</div></div>' +
+      parecerHtml +
       '<div class="panel" style="margin-bottom:10px"><div class="panel-head"><div class="panel-title">Historico de coleta</div></div>' +
       '<div id="srcSeries" class="layer-list" style="font-size:10.5px">' + seriesHtml(S.sourceSeriesCache[id]) + '</div></div>' +
       '<div class="panel"><div class="panel-head"><div class="panel-title">Configuracao da instancia (maximo por payload)</div></div>' +
@@ -568,7 +671,8 @@
     $('srcToggle')?.addEventListener('click', function(){ const cur=getSourceInstances().find(function(i){ return i.instance_id===id; }); if(!cur) return; updateSourceInstance(id,{enabled:!cur.enabled}); renderSources(); renderSourceDetail(); });
     $('srcExport')?.addEventListener('click', exportSourceConfig);
     $('srcAudit')?.addEventListener('click', function(){ openSourceAudit(id); });
-    if(S.sourceSeriesCache[id] === 'carregando'){ fetchSourceSeries(inst); }
+    // Dispara o historico apenas uma vez por instancia (guard de in-flight evita tempestade de XHR).
+    if(S.sourceSeriesCache[id] === 'carregando' && !S.sourceSeriesInflight[id]){ fetchSourceSeries(inst); }
   }
 
   // ===== Modal de auditoria de payload (transparencia total sobre o dado) =====
@@ -622,7 +726,7 @@
     $('auditClose')?.addEventListener('click', closeSourceAudit);
   }
   function ensureSourceDefaultsSection(){
-    const pop = $('settingsPop'); if(!pop) return; if($('sourceTypeDefaultsSec')) { renderSourceTypeDefaults(); return; }
+    const pop = $('settingsPop'); if(!pop) return; if($('sourceTypeDefaultsSec')) return;
     const body = pop.querySelector('.pop-body'); if(!body) return;
     const sec = document.createElement('div'); sec.className='pop-section'; sec.id='sourceTypeDefaultsSec';
     sec.innerHTML = '<div class="pop-label">Padroes por tipo de fonte (read-mostly)</div>' + '<div class="panel-meta" style="text-align:left;margin-bottom:8px">Defaults locais do catalogo embarcado. Restaurar padrao reseta instancias desse tipo (mantem instance_id/secretRef). Para configuracao maxima, abra o drill-down da instancia em Fontes & Saude.</div>' + '<div id="sourceTypeDefaultsList" class="layer-list"></div>';
@@ -753,7 +857,7 @@
     qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>{ const v=t.dataset.view; if(v==='map') setDrawer('collapsed'); else if(v==='profile') setDrawerTab('altimetry'); else if(v==='3d') setDrawerTab('3d'); }));
     $('btnFollow')?.addEventListener('click', ()=>setFollow(!S.follow));
     qa('#layerBar .layer-btn[data-layer]').forEach(btn=>btn.addEventListener('click', ()=>{ const layer=btn.dataset.layer; const on = !prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); const item=q(`#layerList .layer-item[data-layer="${layer}"]`); if(item){item.classList.toggle('on',on);item.classList.toggle('off',!on);item.setAttribute('aria-checked',String(on));} syncLayerToMap(layer,on); }));
-    function syncLayerToMap(layer,on){ try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(!map) return; if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='route' && map.setShowRoute) map.setShowRoute(on); if(layer==='wx' && map.setShowWeather) map.setShowWeather(on); if(layer==='wind' && map.setShowWind) map.setShowWind(on); if(layer==='airways' && map.setShowAirways) map.setShowAirways(on); if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); } }catch(e){} }
+    function syncLayerToMap(layer,on){ try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(!map) return; if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='traffic-enr' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='route' && map.setShowRoute) map.setShowRoute(on); if(layer==='wx' && map.setShowWeather) map.setShowWeather(on); if(layer==='wind' && map.setShowWind) map.setShowWind(on); if(layer==='airways' && map.setShowAirways) map.setShowAirways(on); if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); } if(layer==='sat' && map.setLayer) map.setLayer('sat'); if(layer==='osm' && map.setLayer) map.setLayer('osm'); if(layer==='elev' && map.setShowTerrain) map.setShowTerrain(on); if(layer==='fires' && map.setShowFires) map.setShowFires(on); if(layer==='metar' && map.setShowMetar) map.setShowMetar(on); }catch(e){} }
     $('trafficSort')?.addEventListener('change', (e)=>{ S.sort=e.target.value; prefs.sort=S.sort; savePrefs(); renderTraffic(); });
     $('backBtn')?.addEventListener('click', deselectAircraft);
     qa('[data-sel-tab]').forEach(t=>t.addEventListener('click', ()=>{ S.selTab=t.dataset.selTab; qa('[data-sel-tab]').forEach(x=>{ const on=x===t; x.classList.toggle('active',on); x.setAttribute('aria-selected',String(on)); }); $('selTabFlight').style.display=S.selTab==='flight'?'':'none'; $('selTabWx').style.display=S.selTab==='wx'?'':'none'; $('selTabRadio').style.display=S.selTab==='radio'?'':'none'; if(S.selTab==='wx') renderSelWx(); if(S.selTab==='radio') renderRadioTab((selectedAc()||{}).isOwn); }));
@@ -864,8 +968,8 @@
   function exportJson(){ const data=modalData(); if(!data.length) return; const u=chartMetric==='alt'?'ft':chartMetric==='ias'?'kt':'fpm'; download(`fotonfsx_${chartMetric}_${Date.now()}.json`, JSON.stringify({meta:{app:'FotonFSX Companion HUD',version:'0.3',exportedAt:new Date().toISOString(),metric:chartMetric,unit:u,window_s:60,source:getTransport()?.fallback?'simulation':(getTransport()?.connected?'live':'offline')},values:data},null,2),'application/json'); toast('ok','JSON exportado','Série com metadados.'); }
 
   function buildLayerList(){
-    const layers=[{id:'route',name:'Rota ativa',sub:'flightplan (aguarda fonte)'},{id:'wx',name:'Clima',sub:'weather.state / METAR'},{id:'wind',name:'Vento em altitude',sub:'camada (aguarda fonte)'},{id:'traffic',name:'Tráfego',sub:'traffic.state / ADS-B'},{id:'airways',name:'Aerovias',sub:'camada (aguarda fonte)'},{id:'rings',name:'Anéis de alcance',sub:'anéis NM (mapa legado)'}];
-    const box=$('layerList'); if(!box) return; box.innerHTML = layers.map(l=>`<button class="layer-item ${prefs.layers[l.id]?'on':'off'}" data-layer="${l.id}" role="switch" aria-checked="${prefs.layers[l.id]}"><div class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div><div class="layer-info"><div class="layer-name">${l.name}</div><div class="layer-sub">${l.sub}</div></div><div class="layer-count" data-cnt="${l.id}">—</div></button>`).join('');
+    const layers=[{id:'route',name:'Rota ativa',sub:'flightplan (aguarda fonte)'},{id:'wx',name:'Clima',sub:'weather.state / METAR'},{id:'wind',name:'Vento em altitude',sub:'camada (aguarda fonte)'},{id:'traffic',name:'Tráfego',sub:'traffic.state / ADS-B'},{id:'airways',name:'Aerovias',sub:'camada (aguarda fonte)'},{id:'rings',name:'Anéis de alcance',sub:'anéis NM (mapa legado)'},{id:'sat',name:'Satélite (GIBS/OSM)',sub:'base crucial — onde está a aeronave',base:true},{id:'elev',name:'Elevação',sub:'terrarium / SRTM — enriquecimento de relevo'},{id:'fires',name:'Queimadas (FIRMS)',sub:'focos de calor — enriquecimento de risco'},{id:'metar',name:'METAR',sub:'observações de superfície — enriquecimento de clima'},{id:'traffic-enr',name:'Tráfego enriquecido',sub:'ADS-B + OpenSky — enriquecimento de tráfego'}];
+    const box=$('layerList'); if(!box) return; box.innerHTML = layers.map(l=>`<button class="layer-item ${prefs.layers[l.id]!==false?'on':'off'}" data-layer="${l.id}" role="switch" aria-checked="${prefs.layers[l.id]!==false}"><div class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4"><path d="M5 12l5 5L20 7"/></svg></div><div class="layer-info"><div class="layer-name">${l.name}</div><div class="layer-sub">${l.sub}</div></div><div class="layer-count" data-cnt="${l.id}">—</div></button>`).join('');
     box.querySelectorAll('.layer-item').forEach(el=>el.addEventListener('click', ()=>{ const layer=el.dataset.layer; const on=!prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); el.classList.toggle('on',on); el.classList.toggle('off',!on); el.setAttribute('aria-checked',String(on)); const btn=q(`#layerBar .layer-btn[data-layer="${layer}"]`); if(btn){btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on));} syncLayerToMap(layer,on); }));
   }
 

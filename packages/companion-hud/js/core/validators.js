@@ -376,6 +376,29 @@
     }
   };
 
+  var SOURCE_PROBE = {
+    required: ['version', 'type', 'ts_utc', 'source_id', 'state', 'resposta', 'timestamp'],
+    additional: true,
+    props: {
+      version: { type: 'string', const: 'v1' },
+      type: { type: 'string', const: 'source.probe.v1' },
+      ts_utc: { type: 'string', format: 'date-time' },
+      source_id: { type: 'string', minLength: 1 },
+      capability: { type: 'string', nullable: true },
+      chain: { type: 'array', maxItems: 20, items: { type: 'string' } },
+      active: { type: 'string', nullable: true },
+      state: { type: 'string', enum: ['ok', 'degraded', 'stale', 'exhausted', 'auth-required', 'offline', 'error', 'awaiting'] },
+      resposta: { type: 'string', nullable: true, maxLength: 2000 },
+      timestamp: { type: 'string', format: 'date-time', nullable: true },
+      rate_limit_remaining: { type: 'number', nullable: true, min: 0 },
+      rate_limit_limit: { type: 'number', nullable: true, min: 0 },
+      rate_limit_reset: { type: 'string', format: 'date-time', nullable: true },
+      latency_ms: { type: 'number', nullable: true, min: 0, max: 120000 },
+      parecer: { type: 'string', nullable: true, maxLength: 2000 },
+      reason: { type: 'string', nullable: true, maxLength: 500 }
+    }
+  };
+
   var TOPIC_ALIASES = {
     'sim.state': 'sim.state',
     'sim.state.v1': 'sim.state',
@@ -397,7 +420,9 @@
     'sources.health': 'sources.health',
     'sources.health.v1': 'sources.health',
     'quota.event': 'quota.event',
-    'quota.event.v1': 'quota.event'
+    'quota.event.v1': 'quota.event',
+    'source.probe': 'source.probe',
+    'source.probe.v1': 'source.probe'
   };
 
   function canonicalTopic(topic) {
@@ -439,6 +464,7 @@
     if (topic === 'ortho.basemap') return ORTHO_BASEMAP;
     if (topic === 'sources.health') return SOURCE_HEALTH;
     if (topic === 'quota.event') return QUOTA_EVENT;
+    if (topic === 'source.probe') return SOURCE_PROBE;
     return null;
   }
 

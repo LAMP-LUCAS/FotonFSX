@@ -100,7 +100,7 @@
 
     FOTON.ready(function () {
       var bound = FOTON.bindActions(document);
-      console.info('[main] ações declarativas vinculadas: ' + bound);
+      if (bound > 0) console.info('[main] ações declarativas vinculadas: ' + bound);
       loadDetailModule();
 
       // Transporte observa o HUD_WS existente (não abre um segundo socket) e
