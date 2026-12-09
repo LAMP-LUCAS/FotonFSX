@@ -16,6 +16,7 @@
 <body>
 <div class="app" id="app">
   <div id="map" aria-hidden="true"></div>
+  <div class="hud-legend" id="hudLegend" aria-label="Legenda das camadas de overlay"></div>
   <div class="map-fallback" id="mapFallback"><div>Mapa indisponível — o Leaflet não carregou (offline?).<br/>Todos os dados do HUD continuam ativos.</div></div>
   <div class="atmosphere" aria-hidden="true"></div>
 
@@ -220,6 +221,10 @@
         <div class="pop-row"><span class="lbl">Anéis de alcance (NM)</span><button class="switch" id="swRings" role="switch" aria-checked="true" aria-label="Anéis de alcance"></button></div>
         <div class="pop-row"><span class="lbl">Zoom rápido<span class="hint">presets antigos</span></span><div style="display:flex;gap:6px"><button class="btn" id="btnZoomEnr" type="button">ENR</button><button class="btn" id="btnZoomTma" type="button">TMA</button><button class="btn" id="btnZoomApp" type="button">APP</button></div></div>
       </div>
+      <div class="pop-section"><div class="pop-label">Camadas (alfa / contraste)</div>
+        <div class="pop-row"><span class="lbl">Alfa das sobreposicoes<span class="hint">opacidade de todas as camadas de overlay (faixa z 3-11)</span></span><input class="field" id="ovl-alpha" type="range" min="0" max="100" value="100" style="max-width:160px"></div>
+        <div class="pop-row"><span class="lbl">Contraste das sobreposicoes<span class="hint">filtro de contraste aplicado nas camadas de overlay</span></span><input class="field" id="ovl-contrast" type="range" min="50" max="200" value="100" style="max-width:160px"></div>
+      </div>
       <div class="pop-section"><div class="pop-label">Tráfego / Clima (config avançada)</div>
         <div class="pop-row"><span class="lbl">Raio tráfego (NM)</span><input class="field" id="cfg-traffic-radius" type="number" min="5" max="250" step="5" style="max-width:90px"></div>
         <div class="pop-row"><span class="lbl">Alt máx tráfego (ft)</span><input class="field" id="cfg-traffic-alt-max" type="number" min="0" max="60000" step="500" style="max-width:110px" placeholder="sem limite"></div>
@@ -319,6 +324,13 @@
   <script src="js/core/loop.js"></script>
   <script src="js/render/space3d.js"></script>
   <script src="js/map.js"></script>
+  <!-- Overlays (M2-M5): desenho de camadas sobre o mapa (faixa z 3-11). Carregado depois de map.js. -->
+  <script src="js/overlays/fires.js"></script>
+  <script src="js/overlays/winds.js"></script>
+  <script src="js/overlays/radar.js"></script>
+  <script src="js/overlays/clouds.js"></script>
+  <script src="js/overlays/series.js"></script>
+  <script src="js/overlays/enrichment.js"></script>
   <script src="js/vas-panel.js"></script>
   <script src="js/telemetry.js"></script>
   <script src="js/main.js"></script>
