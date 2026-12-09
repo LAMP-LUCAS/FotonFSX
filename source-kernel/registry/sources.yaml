@@ -489,6 +489,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://open-meteo.com/
+  docs_url: https://open-meteo.com/en/docs
 - id: openmeteo-pressure
   capability:
   - wx.winds_aloft
@@ -671,6 +673,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://firms.modaps.eosdis.nasa.gov/
+  docs_url: https://firms.modaps.eosdis.nasa.gov/api/
 - id: gibs
   capability:
   - imagery.truecolor
@@ -721,6 +725,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://earthdata.nasa.gov/gibs
+  docs_url: https://wiki.earthdata.nasa.gov/display/GIBS
 - id: aws-terrain
   capability:
   - terrain.elevation
@@ -751,6 +757,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://elevation-tiles-prod.s3.amazonaws.com/
+  docs_url: https://github.com/elevation-tiles/elevation-tiles-prod
 - id: srtm-local
   capability:
   - terrain.elevation
@@ -896,6 +904,8 @@ sources:
     date: '2026-12-07'
     status: 200
     result: shape-confirmed
+  homepage: https://earth-search.aws.element84.com/
+  docs_url: https://element-84.com/docs/earth-search/
 - id: openaq
   capability:
   - airquality

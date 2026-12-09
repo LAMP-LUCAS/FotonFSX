@@ -12,10 +12,34 @@
   <link rel="stylesheet" href="css/kneeboard.css">
   <link rel="stylesheet" href="css/radio.css">
   <link rel="stylesheet" href="css/source-audit.css">
+  <link rel="stylesheet" href="css/source-controls.css">
 </head>
 <body>
 <div class="app" id="app">
-  <div id="map" aria-hidden="true"></div>
+  <div id="map-view" class="view" data-view="map" style="display:block">
+    <div id="map" aria-hidden="true"></div>
+  </div>
+  <div id="profile-view" class="view" data-view="profile" style="display:none">
+    <div class="profile-header">
+      <div class="profile-title">Perfil — câmera congelada (motor 3D)</div>
+      <div class="profile-sub">XY · XZ · YZ — mesmo cenário e proveniência, sem interação</div>
+    </div>
+    <div class="profile-grid">
+      <div class="profile-cell"><div class="profile-cell-title">XY — Planta</div><canvas id="profileXY" class="profile-canvas" tabindex="0" aria-label="Perfil XY: planta leste × norte"></canvas></div>
+      <div class="profile-cell"><div class="profile-cell-title">XZ — Leste × Altitude</div><canvas id="profileXZ" class="profile-canvas" tabindex="0" aria-label="Perfil XZ: leste × altitude"></canvas></div>
+      <div class="profile-cell"><div class="profile-cell-title">YZ — Norte × Altitude</div><canvas id="profileYZ" class="profile-canvas" tabindex="0" aria-label="Perfil YZ: norte × altitude"></canvas></div>
+    </div>
+  </div>
+  <div id="space-view" class="view" data-view="3d" style="display:none">
+    <canvas class="stage" id="spaceCanvas" tabindex="0" aria-label="Espaço aéreo 3D. Arraste para orbitar, scroll/pinça para zoom, setas para orbitar, mais e menos para zoom."></canvas>
+    <div class="space-tools">
+      <button class="icon-btn" id="btn3dPlanes" title="Planos de nível de voo (FL100–400)" aria-pressed="false" aria-label="Alternar planos FL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h20M2 14h20M2 20h20"/></svg></button>
+      <button class="icon-btn" id="btn3dReset" title="Reenquadrar câmera" aria-label="Reenquadrar câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9"/><path d="M3 3v6h6"/></svg></button>
+    </div>
+    <div class="space-legend" id="spaceLegend"></div>
+    <div class="space-hint">arraste · scroll/pinça · setas · duplo clique reenquadra</div>
+    <div class="canvas-tip" id="spaceTip"></div>
+  </div>
   <div class="hud-legend" id="hudLegend" aria-label="Legenda das camadas de overlay"></div>
   <div class="map-fallback" id="mapFallback"><div>Mapa indisponível — o Leaflet não carregou (offline?).<br/>Todos os dados do HUD continuam ativos.</div></div>
   <div class="atmosphere" aria-hidden="true"></div>
@@ -54,6 +78,7 @@
     <div class="sep-v" aria-hidden="true"></div>
     <button class="layer-btn active" id="btnFollow" title="Seguir aeronave própria (F)" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Seguir</span></button>
   </nav>
+  <div id="sourceControlsHost" aria-label="Controles de fonte"></div>
 
   <div class="scrim" id="scrim" aria-hidden="true"></div>
 
@@ -156,9 +181,7 @@
   <div class="drawer glass" id="drawer">
     <div class="drawer-tabs" role="tablist" aria-label="Ferramentas analíticas">
       <button class="drawer-tab active" data-pane="avionics" role="tab" aria-selected="true" title="Aviônicos (1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 20h8M12 18v2"/></svg>Aviônicos</button>
-      <button class="drawer-tab" data-pane="altimetry" role="tab" aria-selected="false" title="Perfil vertical (2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 20L21 20M3 20L3 4"/><path d="M6 16l4-8 4 5 4-6"/></svg>Perfil Vertical</button>
-      <button class="drawer-tab" data-pane="3d" role="tab" aria-selected="false" title="Espaço aéreo 3D (3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>3D Airspace</button>
-      <button class="drawer-tab" data-pane="charts" role="tab" aria-selected="false" title="Gráficos (4)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Gráficos</button>
+      <button class="drawer-tab" data-pane="charts" role="tab" aria-selected="false" title="Gráficos (2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Gráficos</button>
       <div class="spacer"></div>
       <div class="drawer-mini" aria-hidden="true"><span><span class="mk">ALT</span> <strong id="miniAlt">—</strong></span><span><span class="mk">IAS</span> <strong id="miniIas">—</strong></span><span><span class="mk">VAS</span> <strong id="miniVas">—</strong></span></div>
       <button class="icon-btn" id="drawerToggle" title="Recolher/expandir (D)" aria-label="Recolher drawer" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" id="drawerChevron"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -178,17 +201,6 @@
           <div class="strip-cell c-svc"><div class="label">Serviços</div><div class="val" id="dSvc" style="font-size:17px">—</div><div class="sub" id="dSvcSub">bridge · radio-svc</div><div class="spark"><canvas id="spkRam"></canvas></div></div>
         </div>
       </div>
-      <div class="drawer-pane" data-pane="altimetry" role="tabpanel"><div class="canvas-wrap"><canvas class="stage" id="profileCanvas" tabindex="0" aria-label="Perfil vertical: aeronaves por distância ao longo da rota e altitude. Clique para selecionar."></canvas><div class="canvas-tip" id="profileTip"></div></div></div>
-      <div class="drawer-pane" data-pane="3d" role="tabpanel"><div class="canvas-wrap">
-        <canvas class="stage" id="spaceCanvas" tabindex="0" aria-label="Espaço aéreo 3D. Arraste para orbitar, scroll/pinça para zoom, setas para orbitar, mais e menos para zoom."></canvas>
-        <div class="space-tools">
-          <button class="icon-btn" id="btn3dPlanes" title="Planos de nível de voo (FL100–400)" aria-pressed="false" aria-label="Alternar planos FL"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 8h20M2 14h20M2 20h20"/></svg></button>
-          <button class="icon-btn" id="btn3dReset" title="Reenquadrar câmera" aria-label="Reenquadrar câmera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 109-9"/><path d="M3 3v6h6"/></svg></button>
-        </div>
-        <div class="space-legend" id="spaceLegend"></div>
-        <div class="space-hint">arraste · scroll/pinça · setas · duplo clique reenquadra</div>
-        <div class="canvas-tip" id="spaceTip"></div>
-      </div></div>
       <div class="drawer-pane" data-pane="charts" role="tabpanel"><div class="charts-grid">
         <button class="chart-card" data-chart="alt" aria-label="Expandir gráfico de altitude"><div class="chart-head"><div class="chart-title">Altitude · 60s</div><div class="chart-value" id="chartAltVal">—</div></div><div class="chart-body"><canvas id="chartAlt"></canvas></div></button>
         <button class="chart-card" data-chart="ias" aria-label="Expandir gráfico de velocidade"><div class="chart-head"><div class="chart-title">Velocidade · 60s</div><div class="chart-value" id="chartSpeedVal">—</div></div><div class="chart-body"><canvas id="chartSpeed"></canvas></div></button>
@@ -347,6 +359,7 @@
   <script src="js/sources-catalog.js"></script>
   <script src="js/source-audit.js"></script>
   <script src="js/shell.js"></script>
+  <script src="js/source-controls.js"></script>
 </div>
 </body>
 </html>

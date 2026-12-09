@@ -1,0 +1,63 @@
+/* ===== Módulo de interação por tipo de fonte (Passo 2 do saneamento) ===== */
+/* Painel de controles de fonte: submenus colapsáveis por tipo/capability,
+   seletor de provedor, camadas de enriquecimento, parâmetros ui_schema,
+   link para a fonte real e CTA de instância. */
+
+#sourceControlsHost{
+  position:absolute; bottom:8px; right:8px; z-index:42; display:flex; gap:6px; pointer-events:auto;
+}
+#sourceControlsBtn{
+  background:var(--glass-solid); border:1px solid var(--glass-border); color:var(--txt-1);
+  border-radius:6px; padding:6px 10px; font-size:11px; font-weight:600; cursor:pointer;
+  backdrop-filter:blur(6px); box-shadow:0 4px 16px rgba(0,0,0,.35);
+}
+#sourceControlsBtn.open{ background:var(--cyan); color:#04121a; }
+#sourceControlsBtn svg{width:14px;height:14px;display:block;margin-bottom:2px}
+
+#sourceControls{
+  position:absolute; bottom:36px; right:8px; z-index:42; width:340px; max-height:62vh; overflow:auto;
+  background:var(--glass-solid); border:1px solid var(--glass-border); border-radius:8px;
+  padding:10px; box-shadow:0 10px 40px rgba(0,0,0,.45); backdrop-filter:blur(12px);
+  display:none; flex-direction:column; gap:8px; pointer-events:auto;
+}
+#sourceControls.open{ display:flex; }
+#sourceControls .sc-title{ font-size:10px; font-weight:800; letter-spacing:.08em; color:var(--txt-3); text-transform:uppercase; margin-bottom:6px; border-bottom:1px solid var(--inner-border); padding-bottom:4px; }
+#sourceControls .sc-close{ align-self:flex-end; background:transparent; border:none; color:var(--txt-3); cursor:pointer; font-size:11px; padding:4px; }
+#sourceControls .sc-close:hover{ color:var(--txt-1); }
+
+.sc-group{ border:1px solid rgba(255,255,255,.08); border-radius:6px; overflow:hidden; display:flex; flex-direction:column; }
+.sc-group summary{
+  padding:6px 10px; font-size:10.5px; font-weight:700; color:var(--txt-1); background:rgba(255,255,255,.04);
+  cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+}
+.sc-group summary:hover{ background:rgba(255,255,255,.08); }
+.sc-group summary .sc-state{ font-size:8.5px; padding:1px 6px; border-radius:9px; background:rgba(255,255,255,.1); color:var(--txt-2); }
+.sc-group summary .sc-state.ok{ color:var(--green); }
+.sc-group summary .sc-state.warn{ color:var(--amber); }
+.sc-group summary .sc-state.crit,.sc-group summary .sc-state.off{ color:var(--red); }
+.sc-body{ padding:8px 10px 10px; display:flex; flex-direction:column; gap:7px; font-size:9.5px; color:var(--txt-2); }
+
+.sc-row{ display:flex; align-items:center; gap:8px; }
+.sc-row label{ flex:1; font-size:9px; color:var(--txt-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sc-row .sc-chip{ font-size:8px; padding:1px 6px; border-radius:9px; background:rgba(255,255,255,.1); color:var(--txt-3); }
+.sc-row .sc-chip.ok{ color:var(--green); }
+.sc-row .sc-chip.off{ color:var(--txt-3); }
+
+.sc-select,.sc-field{ font:inherit; font-size:9px; background:rgba(0,0,0,.25); border:1px solid var(--inner-border); border-radius:4px; color:var(--txt-1); padding:2px 6px; min-width:110px; }
+.sc-select:focus,.sc-field:focus{ border-color:var(--cyan); outline:none; }
+
+.sc-actions{ display:flex; gap:6px; margin-top:4px; }
+.sc-btn{ flex:1; background:rgba(255,255,255,.06); border:1px solid var(--inner-border); color:var(--txt-1); border-radius:4px; padding:3px 8px; font-size:9px; cursor:pointer; }
+.sc-btn:hover{ background:rgba(255,255,255,.12); }
+.sc-btn.primary{ background:var(--cyan); color:#04121a; border-color:transparent; }
+.sc-btn.primary:hover{ background:#4be3a3; }
+.sc-btn:disabled{ opacity:.5; cursor:not-allowed; }
+
+.sc-hint{ font-size:8px; color:var(--txt-3); margin-top:2px; }
+.sc-link{ color:var(--cyan); text-decoration:underline; font-size:9px; cursor:pointer; }
+.sc-link:hover{ color:#4be3a3; }
+.sc-link.none{ color:var(--txt-3); text-decoration:none; cursor:default; }
+
+@media (max-width: 700px){
+  #sourceControls{ width:calc(100vw - 16px); right:8px; left:8px; max-height:50vh; }
+}

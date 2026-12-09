@@ -530,8 +530,10 @@
     try {
       var cat = window.FOTON_SOURCES_CATALOG || null;
       if(cat && cat.allSources){
-        var configuredIds = new Set(getSourceInstances().map(function(i){ return i.type_id; }));
-        var declared = cat.allSources().filter(function(s){ return !configuredIds.has(s.type_id || s.id); });
+        // Instâncias são criadas com instance_id = 'src-' + s.id (defaultSourceInstances).
+        // Compara por instance_id para não duplicar fontes que já têm instância.
+        var configuredInstanceIds = new Set(getSourceInstances().map(function(i){ return i.instance_id; }));
+        var declared = cat.allSources().filter(function(s){ return !configuredInstanceIds.has('src-' + s.id); });
         if(declared.length){
           var declHtml = declared.map(function(s){
             var state = s.state || 'declarado_sem_runtime';
@@ -809,11 +811,7 @@
     // labels
     ctx.fillStyle='#9eb2cb'; ctx.fillText(opts.unit||'', w-padR-24, h-5); ctx.fillText(opts.leftLabel||'60s atrás', padL, h-5); ctx.fillText('agora', w-padR-30, h-5);
   }
-  function renderCharts(){ const o=S.own; if(!o) { renderSpace3d(); return; } const id=o.callsign; drawSpark($('spkAlt'), getHist(id,'alt'),'#5ed1ff'); drawSpark($('spkIas'), getHist(id,'ias'),'#4be3a3'); drawSpark($('spkVs'), getHist(id,'vs'),'#c3b1ff'); drawSpark($('spkRam'), S.hist.ram,'#ffc266'); drawLine($('chartAlt'), getHist(id,'alt'),'#5ed1ff',{unit:'ft',leftLabel:'60s'}); drawLine($('chartSpeed'), getHist(id,'ias'),'#4be3a3',{unit:'kt',leftLabel:'60s'}); drawLine($('chartVs'), getHist(id,'vs'),'#c3b1ff',{unit:'fpm',leftLabel:'60s'});
-    const pCanvas=$('profileCanvas'); drawLine(pCanvas, getHist(id,'alt'),'#4be3a3',{unit:'ft',leftLabel:'perfil 60s'});
-    // overlay profile labels
-    if(pCanvas){ const ctx=pCanvas.getContext('2d'); const r=pCanvas.getBoundingClientRect(); const w=Math.round(r.width), h=Math.round(r.height); ctx.save(); ctx.setTransform(Math.min(window.devicePixelRatio||1,2),0,0,Math.min(window.devicePixelRatio||1,2),0,0); ctx.fillStyle='#c3d0e2'; ctx.font='11px ui-monospace,monospace'; ctx.fillText(`ALT ${fmtInt(o.alt)} ft  |  VS ${fmtSigned(o.vs)} fpm  |  HDG ${pad3(o.hdg)}°`, 52, 14); ctx.restore(); }
-    renderSpace3d(); }
+  function renderCharts(){ const o=S.own; if(!o) { renderViews(); return; } const id=o.callsign; drawSpark($('spkAlt'), getHist(id,'alt'),'#5ed1ff'); drawSpark($('spkIas'), getHist(id,'ias'),'#4be3a3'); drawSpark($('spkVs'), getHist(id,'vs'),'#c3b1ff'); drawSpark($('spkRam'), S.hist.ram,'#ffc266'); drawLine($('chartAlt'), getHist(id,'alt'),'#5ed1ff',{unit:'ft',leftLabel:'60s'}); drawLine($('chartSpeed'), getHist(id,'ias'),'#4be3a3',{unit:'kt',leftLabel:'60s'}); drawLine($('chartVs'), getHist(id,'vs'),'#c3b1ff',{unit:'fpm',leftLabel:'60s'}); }
   function renderSpace3d(){
     const c=$('spaceCanvas'); if(!c) return;
     const r=c.getBoundingClientRect(); if(r.width<10||r.height<10) return;
@@ -864,6 +862,7 @@
       ctx.fillStyle='#97a9c4'; ctx.fillText(`3D: tráfego ${Object.keys(S.traffic||{}).length} · HDG ${pad3(o.hdg||0)} · câmera chase`,10,16);
       return;
     }
+
     // fallback 2D
     ctx.strokeStyle='rgba(255,255,255,0.08)'; for(let x=0;x<w;x+=40){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();} for(let y=0;y<h;y+=40){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
     const cx=w/2, cy=h/2; ctx.fillStyle='#5ed1ff'; ctx.beginPath(); ctx.arc(cx,cy,5,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#c3d0e2'; ctx.font='10px ui-monospace,monospace'; ctx.fillText('OWN',cx+8,cy-8);
@@ -872,13 +871,79 @@
     ctx.fillStyle='#97a9c4'; ctx.fillText(`Tráfego: ${Object.keys(S.traffic).length} (raio ${maxNm} NM)`,10,16);
   }
 
+  /* ===== View-troca de vistas inteiras ===== */
+  function setView(v){
+    if(v!=='map'&&v!=='profile'&&v!=='3d') v='map';
+    prefs.view=v; savePrefs();
+    document.documentElement.dataset.view=v;
+    syncViewTabs();
+    // colapsa drawer quando não é Mapa (aproveita a viewport)
+    if(v!=='map') setDrawer('collapsed'); else setDrawer(prefs.drawer);
+    renderViews();
+  }
+  function syncViewTabs(){
+    const view=document.documentElement.dataset.view||'map';
+    qa('.view-tab').forEach(t=>t.classList.toggle('active',t.dataset.view===view));
+  }
+  function renderViews(){
+    const view=document.documentElement.dataset.view||'map';
+    if(view==='map'){ renderMapView(); }
+    else if(view==='profile'){ renderProfileView(); }
+    else if(view==='3d'){ renderSpaceView(); }
+  }
+  function renderMapView(){
+    const map=window.FOTON&&FOTON.get&&FOTON.get('map');
+    if(map&&typeof map.drawAll==='function'){ try{ map.drawAll(); }catch(e){} }
+    renderLegend();
+  }
+  function renderProfileView(){
+    const o=S.own;
+    if(!o||!isFinite(o.lat)||!isFinite(o.lon)){
+      ['profileXY','profileXZ','profileYZ'].forEach(id=>{
+        const c=$(id); if(!c) return; const ctx=c.getContext('2d'); const r=c.getBoundingClientRect(); const dpr=Math.min(window.devicePixelRatio||1,2); const W=Math.round(r.width),H=Math.round(r.height); if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr;} ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); ctx.fillStyle='#0a1424'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#97a9c4'; ctx.font='11px ui-monospace,monospace'; ctx.fillText('Sem posição própria — aguardando sim.state',10,H-10);
+      });
+      return;
+    }
+    const S3=window.HUD_SPACE3D;
+    if(!S3||!S3.createCamera||!S3.createScene||!S3.project||!S3.drawScene){ return; }
+    const origin={lat:o.lat,lon:o.lon,altFt:o.alt||0};
+    const scene=S3.createScene();
+    scene.points.push({x:0,y:0,z:0,label:'OWN',color:'#5ed1ff',size:5});
+    Object.values(S.traffic||{}).forEach(a=>{
+      if(!isFinite(a.lat)||!isFinite(a.lon)) return;
+      const p=S3.localEnu(a.lat,a.lon,a.alt||0,origin);
+      scene.points.push({x:p.x,y:p.y,z:p.z,label:a.callsign,color:'#4be3a3',size:4});
+      scene.lines.push({from:{x:p.x,y:p.y,z:0},to:{x:p.x,y:p.y,z:p.z},color:'rgba(75,227,163,0.25)'});
+    });
+    const step=1852*5;
+    for(let i=-5;i<=5;i++){
+      scene.lines.push({from:{x:i*step,y:-5*step,z:0},to:{x:i*step,y:5*step,z:0},color:'rgba(255,255,255,0.06)'});
+      scene.lines.push({from:{x:-5*step,y:i*step,z:0},to:{x:5*step,y:i*step,z:0},color:'rgba(255,255,255,0.06)'});
+    }
+    // câmeras congeladas (ortográficas por eixo)
+    const cams={
+      xy:S3.createCamera({x:0,y:0,z:40000,headingDeg:0,pitchDeg:0,fovDeg:40}),
+      xz:S3.createCamera({x:0,y:-40000,z:12000,headingDeg:0,pitchDeg:-90,fovDeg:40}),
+      yz:S3.createCamera({x:-40000,y:0,z:12000,headingDeg:90,pitchDeg:-90,fovDeg:40})
+    };
+    const axes=[{id:'profileXY',cam:cams.xy},{id:'profileXZ',cam:cams.xz},{id:'profileYZ',cam:cams.yz}];
+    axes.forEach(({id,cam})=>{
+      const c=$(id); if(!c) return; const r=c.getBoundingClientRect(); const dpr=Math.min(window.devicePixelRatio||1,2); const W=Math.round(r.width),H=Math.round(r.height); if(c.width!==W*dpr||c.height!==H*dpr){c.width=W*dpr;c.height=H*dpr;} const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); ctx.fillStyle='#070c16'; ctx.fillRect(0,0,W,H); S3.drawScene(ctx,scene,cam,{width:W,height:H},{background:'#070c16',labels:prefs.labels!==false,horizon:false});
+      // label do eixo
+      ctx.fillStyle='#c3d0e2'; ctx.font='9px ui-monospace,monospace'; ctx.fillText(id==='profileXY'?'XY — Planta (E × N)':id==='profileXZ'?'XZ — Leste × Altitude':'YZ — Norte × Altitude',8,14);
+    });
+  }
+  function renderSpaceView(){
+    renderSpace3d();
+  }
+
   function bindUi(){
     $('btnLeft')?.addEventListener('click', ()=>setSidebar('l',!S.leftOpen));
     $('btnRight')?.addEventListener('click', ()=>setSidebar('r',!S.rightOpen));
     $('scrim')?.addEventListener('click', ()=>{ setSidebar('l',false); setSidebar('r',false); });
     $('drawerToggle')?.addEventListener('click', ()=> setDrawer(document.documentElement.dataset.drawer==='collapsed'?'expanded':'collapsed'));
     qa('.drawer-tab').forEach(t=>t.addEventListener('click', ()=>setDrawerTab(t.dataset.pane)));
-    qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>{ const v=t.dataset.view; if(v==='map') setDrawer('collapsed'); else if(v==='profile') setDrawerTab('altimetry'); else if(v==='3d') setDrawerTab('3d'); }));
+    qa('.view-tab').forEach(t=>t.addEventListener('click', ()=>setView(t.dataset.view)));
     $('btnFollow')?.addEventListener('click', ()=>setFollow(!S.follow));
     qa('#layerBar .layer-btn[data-layer]').forEach(btn=>btn.addEventListener('click', ()=>{ const layer=btn.dataset.layer; const on = !prefs.layers[layer]; prefs.layers[layer]=on; savePrefs(); btn.classList.toggle('active',on); btn.setAttribute('aria-pressed',String(on)); const item=q(`#layerList .layer-item[data-layer="${layer}"]`); if(item){item.classList.toggle('on',on);item.classList.toggle('off',!on);item.setAttribute('aria-checked',String(on));} syncLayerToMap(layer,on); renderLegend(); }));
     function syncLayerToMap(layer,on){ try{ const map = window.FOTON && FOTON.get && FOTON.get('map'); if(!map) return; if(layer==='traffic' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='traffic-enr' && map.setShowTraffic) map.setShowTraffic(on); if(layer==='route' && map.setShowRoute) map.setShowRoute(on); if(layer==='wx' && map.setShowWeather) map.setShowWeather(on); if(layer==='wind' && map.setShowWind) map.setShowWind(on); if(layer==='airways' && map.setShowAirways) map.setShowAirways(on); if(layer==='rings' && map.setShowRings){ map.setShowRings(on); if(window.FOTON_SETTINGS) window.FOTON_SETTINGS.showRings=!!on; const sw=$('swRings'); if(sw) sw.setAttribute('aria-checked', String(!!on)); persistAdvancedSettings(); } if(layer==='sat' && map.setLayer) map.setLayer('sat'); if(layer==='osm' && map.setLayer) map.setLayer('osm'); if(layer==='elev' && map.setShowTerrain) map.setShowTerrain(on); if(layer==='fires' && map.setShowFires) map.setShowFires(on); if(layer==='metar' && map.setShowMetar) map.setShowMetar(on); }catch(e){} }
@@ -1020,7 +1085,7 @@
       const visible = list.filter(o=>o.visible);
       if(!visible.length){ box.innerHTML=''; return; }
       const swatch = {fires:'fires',wind:'wind',radar:'radar',clouds:'clouds',series:'series'};
-      const html = visible.map(o=>{
+      const html = `<div class="hud-legend-title">Camadas ativas</div>` + visible.map(o=>{
         const s = swatch[o.kind]||'';
         const basis = (o.sourceContract||'').indexOf('fires')>=0?'fires.state.v1':(o.sourceContract||'');
         const derived = typeof o.basis==='string' && o.basis.indexOf('derived:')===0
@@ -1040,7 +1105,7 @@
     const tr=readTraffic(); S.traffic=tr.map; S._trafficMeta=tr.meta; S._trafficAt=Date.now(); if(S.recOn && tr.meta){ S.rec.push({t:Date.now(),topic:'traffic.state',data:{count:(tr.meta.count||Object.keys(tr.map).length),source:tr.meta.source}}); if(S.rec.length>S.recCap) S.rec.shift(); }
     const wx=readWx(); S.wx=wx; S._wxAt=Date.now(); if(S.recOn && wx.stations && wx.stations[0]){ const s0=wx.stations[0]; S.rec.push({t:Date.now(),topic:'weather.state',data:{station:s0.icao,cat:s0.cat,stale:s0.stale,source:s0.source}}); if(S.rec.length>S.recCap) S.rec.shift(); }
     const radio=readRadio(); if(radio) { S.radio=radio; if(S.recOn){ S.rec.push({t:Date.now(),topic:'radio.state',data:{count:(radio.adapters||[]).length}}); if(S.rec.length>S.recCap) S.rec.shift(); } }
-    evaluateAlerts(); renderConn(); renderVas(); renderOwn(); renderWx(); renderSources(); renderTraffic(); if(S.selectedId) renderSelected(); renderCharts(); renderDiag(); updateAlertBadge();
+    evaluateAlerts(); renderConn(); renderVas(); renderOwn(); renderWx(); renderSources(); renderTraffic(); if(S.selectedId) renderSelected(); renderCharts(); renderDiag(); updateAlertBadge(); renderViews();
     // stale chips
     $('staleOwn')?.classList.toggle('show', isStale(S.lastFrameAt, 4000));
     $('staleVas')?.classList.toggle('show', isStale(S._vasAt, 4000));
@@ -1071,6 +1136,8 @@
       }
       renderLegend();
     }catch(e){}
+    // inicializa a vista ativa (Mapa / Perfil / 3D) a partir da preferência salva
+    setView(prefs.view||'map');
     setTxt('utc', hhmmssZ(new Date())); setInterval(()=>setTxt('utc', hhmmssZ(new Date())), 1000);
     // Liga a ponte de overlays (dados reais) uma unica vez no boot, ANTES do refresh.
     // Nunca religar dentro de refresh(): guard S.overlayBridgeStarted.
@@ -1094,6 +1161,57 @@
         if(host) host.appendChild(el);
       })();
     }
+    // Expõe instâncias e criação de instância via FOTON para o módulo source-controls.
+    if (window.FOTON) {
+      window.FOTON.register('shell-instances', getSourceInstances);
+      window.FOTON.register('shell', {
+        createSourceInstance: function (typeId) {
+          try {
+            var t = SOURCE_TYPE_BY_ID[typeId];
+            if (!t) { toast('warn', 'Tipo desconhecido', typeId); return; }
+            var inst = {
+              instance_id: 'src_' + Math.random().toString(36).slice(2, 10),
+              type_id: t.type_id,
+              label: t.label || type_id,
+              enabled: true,
+              params: JSON.parse(JSON.stringify(t.defaults || {})),
+              secretRef: ''
+            };
+            var list = getSourceInstances();
+            list.push(inst);
+            setSourceInstances(list);
+            postConfigToRelay(inst.instance_id, inst.params).then(function () {
+              toast('ok', 'Instância criada', inst.label);
+              renderSources();
+            }).catch(function (e) {
+              toast('warn', 'Instância criada (local)', inst.label + ' — relay: ' + String(e && e.message || e));
+              renderSources();
+            });
+          } catch (e) {
+            toast('warn', 'Falha ao criar instância', String(e && e.message || e));
+          }
+        }
+      });
+    }
+
+    // Inicializa módulo de interação por tipo de fonte (botão + painel colapsável).
+    (function () {
+      var host = $('sourceControlsHost');
+      if (!host || typeof window.FOTON_SOURCE_CONTROLS === 'undefined') return;
+      var btn = document.createElement('button');
+      btn.id = 'sourceControlsBtn';
+      btn.title = 'Fontes por tipo';
+      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg><span>Fontes</span>';
+      btn.addEventListener('click', function () {
+        var open = host.classList.toggle('open');
+        btn.classList.toggle('open', open);
+        if (open) FOTON_SOURCE_CONTROLS.render(scContent);
+      });
+      var scContent = document.createElement('div');
+      host.appendChild(btn);
+      host.appendChild(scContent);
+    })();
+
     refresh(); setInterval(refresh, 1000);
     if(!prefs.seenHelp){ prefs.seenHelp=true; savePrefs(); setTimeout(()=>toast('info','Bem-vindo ao Companion','Pressione ? para ver atalhos. Âmbar = simulado; verde = ao vivo.'), 1200); }
   }
