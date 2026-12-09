@@ -43,6 +43,10 @@ const ingestBase = process.env.FOTON_INGEST_URL || 'http://127.0.0.1:9003';
 const offline = process.env.FOTON_OFFLINE === '1' || process.env.FOTON_OFFLINE === 'true';
 
 const seq = { 'sources.health': 0, 'quota.event': 0, 'traffic.state': 0, 'weather.state': 0, 'sdr.monitor': 0 };
+// Contrato -> topico para a path de publishContract (contratos source.*.v1).
+// Os topicos de dominio (traffic.state, weather.state, sdr.monitor, fires.state,
+// imagery.layer, wx.aloft, thermal.index) sao postados diretamente via postEnvelope
+// e validados pelo relay contra TOPIC_CONTRACTS em contracts/.
 const TOPIC_BY_CONTRACT = {
   'sources.health.v1': 'sources.health',
   'quota.event.v1': 'quota.event',
@@ -51,6 +55,11 @@ const TOPIC_BY_CONTRACT = {
   'source.config.v1': 'source.config',
   'source.payload.v1': 'source.payload',
   'source.probe.v1': 'source.probe',
+  // M1 (laneA): camadas de sobreposicao visuais — propostos a validar (L11).
+  'fires.state.v1': 'fires.state',
+  'imagery.layer.v1': 'imagery.layer',
+  'wx.aloft.v1': 'wx.aloft',
+  'thermal.index.v1': 'thermal.index',
 };
 
 function publishContract(msg) {
@@ -182,6 +191,131 @@ function toWeatherStatePayload(res, station) {
     temp_c: numOrNull(m.temp_c),
     dewpoint_c: numOrNull(m.dewpoint_c ?? m.dew_c),
     altim_hpa: numOrNull(m.altim_hpa ?? m.qnh_hpa),
+  };
+}
+
+/** Converte timestamp unix (s) ou string para ISO-8601; devolve null quando ausente. */
+function unixToIso(ts) {
+  if (ts == null) return null;
+  const n = Number(ts);
+  if (!Number.isFinite(n)) return String(ts);
+  return new Date(n * 1000).toISOString();
+}
+
+/** Mapeia o resultado de fires.hotspots para o contrato fires.state.v1 (sem fabricar foco). */
+function toFiresStatePayload(res, center) {
+  const radius = Number.isFinite(center?.radius_nm) ? center.radius_nm : 60;
+  const bbox = bboxFromCenter(center?.lat ?? -23.43, center?.lon ?? -46.47, radius);
+  const hotspots = Array.isArray(res?.data?.hotspots) ? res.data.hotspots : [];
+  const ok = !!res?.ok;
+  const stale = !!res?.provenance?.stale;
+  const degraded = !ok || stale || !!res?.provenance?.degraded || !!res?.error;
+  const source = ok && res?.active ? String(res.active) : 'none';
+  return {
+    source,
+    observed_at: res?.provenance?.fetched_at || res?.data?.observed_at || new Date().toISOString(),
+    degraded,
+    reason: degraded ? (res?.reason || res?.provenance?.note || res?.error || 'sem fonte de focos disponivel') : null,
+    stale,
+    bbox,
+    count: hotspots.length,
+    hotspots: hotspots.map((h) => ({
+      lat: Number.isFinite(h?.lat) ? h.lat : null,
+      lon: Number.isFinite(h?.lon) ? h.lon : null,
+      frp: h?.frp ?? null,
+      brightness: h?.brightness ?? null,
+      confidence: h?.confidence ?? null,
+      acq_date: h?.acq_date ?? null,
+      acq_time: h?.acq_time ?? null,
+      satellite: h?.satellite ?? null,
+      instrument: h?.instrument ?? null,
+      daynight: h?.daynight ?? null,
+    })),
+    integrity: { fabricated: false, complete: ok },
+  };
+}
+
+/** Mapeia o resultado de radar.precip para o contrato imagery.layer.v1 (sem inventar tile/pixel). */
+function toImageryLayerPayload(res) {
+  const ok = !!res?.ok;
+  const stale = !!res?.provenance?.stale;
+  const degraded = !ok || stale || !!res?.provenance?.degraded || !!res?.error;
+  const data = res?.data || {};
+  const source = ok && res?.active ? String(res.active) : 'none';
+  return {
+    source,
+    observed_at: res?.provenance?.fetched_at || data?.observed_at || unixToIso(data?.generated) || new Date().toISOString(),
+    degraded,
+    reason: degraded ? (res?.reason || res?.provenance?.note || res?.error || 'sem camada de imagem disponivel') : null,
+    stale,
+    layer: data?.layer || 'radar.precip',
+    tile_template: data?.tile_template ?? null,
+    attribution: data?.attribution ?? (source === 'rainviewer' ? 'RainViewer' : source === 'gibs' ? 'NASA GIBS/Worldview' : null),
+    timestamp: unixToIso(data?.timestamp ?? data?.last_time) ?? null,
+    ...(data?.z_range ? { z_range: { min: data.z_range.min ?? 1, max: data.z_range.max ?? 10 } } : {}),
+  };
+}
+
+/** Mapeia o resultado de wx.winds_aloft para o contrato wx.aloft.v1 (sem inventar vento/nivel). */
+function toWxAloftPayload(res, center) {
+  const ok = !!res?.ok;
+  const stale = !!res?.provenance?.stale;
+  const degraded = !ok || stale || !!res?.provenance?.degraded || !!res?.error;
+  const data = res?.data || {};
+  const levels = Array.isArray(data?.levels) ? data.levels : [];
+  return {
+    source: ok && res?.active ? String(res.active) : 'none',
+    observed_at: res?.provenance?.fetched_at || data?.observed_at || new Date().toISOString(),
+    degraded,
+    reason: degraded ? (res?.reason || res?.provenance?.note || res?.error || 'sem vento em altitude disponivel') : null,
+    stale,
+    lat: Number.isFinite(center?.lat) ? center.lat : (Number.isFinite(data?.lat) ? data.lat : null),
+    lon: Number.isFinite(center?.lon) ? center.lon : (Number.isFinite(data?.lon) ? data.lon : null),
+    levels: levels.map((l) => ({
+      hPa: Number.isFinite(l?.hPa) ? l.hPa : null,
+      wind_dir_deg: l?.wind_dir_deg ?? null,
+      wind_speed_kt: l?.wind_speed_kt ?? null,
+      temperature_c: l?.temperature_c ?? null,
+      geopotential_height_m: l?.geopotential_height_m ?? null,
+    })),
+  };
+}
+
+/** Indice termico derivado de wx.winds_aloft (nao e medida direta: carrega basis='derived:...'). */
+function toThermalIndexPayload(aloft, center) {
+  const ok = !!aloft?.ok && Array.isArray(aloft?.data?.levels) && aloft.data.levels.length > 0;
+  const stale = !!aloft?.provenance?.stale;
+  const degraded = !ok || stale || !!aloft?.error;
+  const lat = Number.isFinite(center?.lat) ? center.lat : (Number.isFinite(aloft?.data?.lat) ? aloft.data.lat : null);
+  const lon = Number.isFinite(center?.lon) ? center.lon : (Number.isFinite(aloft?.data?.lon) ? aloft.data.lon : null);
+  let thermalIndex = null;
+  let liftKt = null;
+  let level = null;
+  if (ok) {
+    // Derivacao honesta a partir do primeiro nivel disponível: diferenca termica
+    // entre o nivel mais baixo e o mais alto (proxy de estabilidade/convecção).
+    const lv = aloft.data.levels;
+    const baixo = lv.find((l) => Number.isFinite(l.temperature_c));
+    const alto = lv.slice().reverse().find((l) => Number.isFinite(l.temperature_c));
+    if (baixo && alto && Number.isFinite(baixo.temperature_c) && Number.isFinite(alto.temperature_c)) {
+      const delta = baixo.temperature_c - alto.temperature_c;
+      thermalIndex = +delta.toFixed(1);
+      liftKt = +(Math.max(0, delta) * 0.4).toFixed(1);
+      level = `${alto.hPa ?? '?'} hPa`;
+    }
+  }
+  return {
+    source: ok ? (aloft?.active ? String(aloft.active) : 'open-meteo') : 'none',
+    observed_at: aloft?.provenance?.fetched_at || aloft?.data?.observed_at || new Date().toISOString(),
+    degraded,
+    reason: degraded ? (aloft?.reason || aloft?.provenance?.note || aloft?.error || 'indice termico nao derivado (sem dado subjacente fresco)') : null,
+    stale,
+    basis: 'derived:open-meteo',
+    lat,
+    lon,
+    thermal_index: thermalIndex,
+    lift_kt: liftKt,
+    level,
   };
 }
 
@@ -387,9 +521,34 @@ async function main() {
     const wxPayload = toWeatherStatePayload(wx, station);
     await postEnvelope('weather.state', wxPayload);
 
-    // D: radar metadata (rainviewer) - health/proveniência real
-    const radar = await kernel.resolveCapability('radar.precip', {}).catch((e)=>({ok:false,error:e.message}));
+    // M1: camadas de sobreposicao visuais (fires / radar-imagem / ventos em altitude / indice termico derivado).
+    // Cada uma publica contrato próprio; falha de fonte resulta em payload degraded, nunca dado fabricado.
+    const firesReq = { lat: center.lat, lon: center.lon, radius_nm: center.radius_nm };
+    const fires = await kernel.resolveCapability('fires.hotspots', firesReq).catch((e) => ({
+      ok: false, error: e.message, active: null, data: null,
+      provenance: { source: null, latency_class: 'cached', age_s: null, license: null, quality: null, stale: false, degraded: true, note: 'no-source-no-cache' },
+    }));
+    console.log('[publish] fires.hotspots', fires.ok, fires.active, fires.error || '');
+    await postEnvelope('fires.state', toFiresStatePayload(fires, center));
+
+    const radar = await kernel.resolveCapability('radar.precip', {}).catch((e) => ({
+      ok: false, error: e.message, active: null, data: null,
+      provenance: { source: null, latency_class: 'cached', age_s: null, license: null, quality: null, stale: false, degraded: true, note: 'no-source-no-cache' },
+    }));
     console.log('[publish] radar.precip', radar.ok, radar.active, radar.error || '');
+    await postEnvelope('imagery.layer', toImageryLayerPayload(radar));
+
+    const wxReq = { lat: center.lat, lon: center.lon };
+    const aloft = await kernel.resolveCapability('wx.winds_aloft', wxReq).catch((e) => ({
+      ok: false, error: e.message, active: null, data: null,
+      provenance: { source: null, latency_class: 'cached', age_s: null, license: null, quality: null, stale: false, degraded: true, note: 'no-source-no-cache' },
+    }));
+    console.log('[publish] wx.winds_aloft', aloft.ok, aloft.active, aloft.error || '');
+    await postEnvelope('wx.aloft', toWxAloftPayload(aloft, center));
+
+    const thermal = toThermalIndexPayload(aloft, center);
+    console.log('[publish] thermal.index', 'ok=', thermal.ok, 'basis=', thermal.basis, thermal.degraded ? '(degraded)' : '');
+    await postEnvelope('thermal.index', thermal);
 
     // E: SDR online (sem hardware) - catálogo/streams online (honesto, sem áudio inventado)
     const sdrStreams = [

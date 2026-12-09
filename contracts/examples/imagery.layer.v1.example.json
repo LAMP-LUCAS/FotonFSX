@@ -1,0 +1,15 @@
+{
+  "source": "rainviewer",
+  "observed_at": "2026-12-05T16:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "layer": "radar.precip",
+  "tile_template": "https://tilecache.rainviewer.com/v1/radar/202612051600/256/{z}/{x}/{y}/2/1_1.png",
+  "attribution": "RainViewer",
+  "timestamp": "2026-12-05T15:50:00Z",
+  "z_range": {
+    "min": 1,
+    "max": 10
+  }
+}

@@ -349,6 +349,14 @@ TOPIC_CONTRACTS["source.payload"] = "source.payload.v1.json"
 # Topico de probe de fontes (Q4): o source-kernel publica source.probe.v1 pela
 # ingestao; o relay armazena o ultimo probe por instance_id e expõe via GET /sources.
 TOPIC_CONTRACTS["source.probe"] = "source.probe.v1.json"
+# Contratos de sobreposicao de dados visuais (M1, laneA): fires.state,
+# imagery.layer, wx.aloft e thermal.index. Propostos a validar (L11); o kernel
+# publica e o relay valida/republica. Sem estes, o kernel publica e o relay
+# descarta (desconexao backend/frontend).
+TOPIC_CONTRACTS["fires.state"] = "fires.state.v1.json"
+TOPIC_CONTRACTS["imagery.layer"] = "imagery.layer.v1.json"
+TOPIC_CONTRACTS["wx.aloft"] = "wx.aloft.v1.json"
+TOPIC_CONTRACTS["thermal.index"] = "thermal.index.v1.json"
 
 # Roteamento por path do WebSocket. Path desconhecido recebe todos os topicos.
 PATH_TOPICS: dict[str, set[str]] = {

@@ -1,0 +1,32 @@
+{
+  "source": "openmeteo-pressure",
+  "observed_at": "2026-12-05T12:00:00Z",
+  "degraded": false,
+  "reason": null,
+  "stale": false,
+  "lat": -23.43,
+  "lon": -46.47,
+  "levels": [
+    {
+      "hPa": 850,
+      "wind_dir_deg": 120.0,
+      "wind_speed_kt": 15.0,
+      "temperature_c": 18.0,
+      "geopotential_height_m": 1457.0
+    },
+    {
+      "hPa": 700,
+      "wind_dir_deg": 130.0,
+      "wind_speed_kt": 22.0,
+      "temperature_c": 5.0,
+      "geopotential_height_m": 3012.0
+    },
+    {
+      "hPa": 500,
+      "wind_dir_deg": 140.0,
+      "wind_speed_kt": 35.0,
+      "temperature_c": -15.0,
+      "geopotential_height_m": 5570.0
+    }
+  ]
+}
