@@ -1163,7 +1163,7 @@
     }
     // Expõe instâncias e criação de instância via FOTON para o módulo source-controls.
     if (window.FOTON) {
-      window.FOTON.register('shell-instances', getSourceInstances);
+      window.FOTON.register('shell-instances', { get: getSourceInstances });
       window.FOTON.register('shell', {
         createSourceInstance: function (typeId) {
           try {

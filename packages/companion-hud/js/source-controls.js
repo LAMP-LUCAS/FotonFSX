@@ -58,7 +58,9 @@
     // Tenta ler instâncias do shell (getSourceInstances) se exposto.
     var g = (typeof window !== 'undefined' && window.FOTON && typeof window.FOTON.get === 'function')
       ? window.FOTON.get('shell-instances') : null;
-    if (g) return g();
+    if (!g) return [];
+    if (typeof g.get === 'function') return g.get();
+    if (typeof g === 'function') return g();
     return [];
   }
 
